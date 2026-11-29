@@ -4,8 +4,8 @@ The words this library uses, one meaning each. Implementation lives in the tool'
 
 - **Library**: this repository. One place holding every skill Justin uses: the ones he writes and the ones he pins from others.
 - **Own skill**: a skill authored here, under `skills/`. Edited here and nowhere else.
-- **Group**: a folder directly under `skills/` that holds own skills rather than a `SKILL.md`. A group's name is a plugin id (`oneezy`, `trident`, `play`). A folder under `skills/` that holds `SKILL.md` itself is a **flat** own skill, still accepted.
-- **Playground**: the `play` group, where Justin tries a skill (his own idea, or one copied from another repo) before **promoting** it into `oneezy` or `trident`. Every skill in it is named `play-<name>`.
+- **Group**: a folder directly under `skills/` that holds own skills rather than a `SKILL.md`. A group's name is a plugin id (`oneezy`, `play`). A folder under `skills/` that holds `SKILL.md` itself is a **flat** own skill, still accepted.
+- **Playground**: the `play` group, where Justin tries a skill (his own idea, or one copied from another repo) before **promoting** it into `oneezy`. Every skill in it is named `play-<name>`.
 - **Source**: a third-party repository the library takes skills from (`matt-pocock`, `pstack`, `anthropic`, `diagram-design`), declared in the **config** with the `ref` it follows.
 - **Version**: a source's upstream release as plain semver (`1.3.1`, never `v1.3.1`): its nearest release tag, else its plugin or package manifest's version, else none. Shown as `1.3.1 (+4 commits)` when the commit is past the release.
 - **Hold**: a `version` on a source in the config; the source stays at that release until the config changes. No `version` means latest.

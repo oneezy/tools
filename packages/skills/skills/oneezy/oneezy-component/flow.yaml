@@ -1,5 +1,5 @@
 skill: oneezy-component
-purpose: Plan a component, utility, route or set of file changes in the fixed shape of PLAN.md and get Justin's A before building, then hand the build to the skill made for that folder.
+purpose: Plan a component, utility, route or remote function as a chat reply in one fixed shape, get Justin's A, then build it as a deep module from the example for its kind.
 runtime: [git, the repo's checkout]
 refs:
   - token: /ask-matt
@@ -11,27 +11,57 @@ refs:
     kind: skill
     id: codebase-design
     need: required
-    when: step design, for every new or changed piece
+    when: step design, for every new or changed piece; how Justin writes every component, utility and module
   - token: /blast-radius
     kind: skill
     id: blast-radius
     need: conditional
     when: the plan edits an existing piece; user-only, so its loaded SKILL.md is read
-  - token: PLAN.md
+  - token: references/examples/atom.md
     kind: file
-    id: skills/oneezy/oneezy-component/PLAN.md
-    need: required
-    when: show-plan
-  - token: /oneezy-ui-component
-    kind: skill
-    id: oneezy-ui-component
-    need: example
-    when: Trident's build skill for packages/ui, named by no file in this skill; found by its description in step build
-  - token: /oneezy-app-route
-    kind: skill
-    id: oneezy-app-route
-    need: example
-    when: Trident's build skill for apps/app and apps/site, found the same way
+    id: skills/oneezy/oneezy-component/references/examples/atom.md
+    need: conditional
+    when: steps design and build, for an atom, one element, its props handed to the base component
+  - token: references/examples/molecule.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/molecule.md
+    need: conditional
+    when: steps design and build, for a molecule, atoms inside, each set from outside through a prop
+  - token: references/examples/organism.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/organism.md
+    need: conditional
+    when: steps design and build, for an organism, several jobs behind small props, one file per job
+  - token: references/examples/app-component.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/app-component.md
+    need: conditional
+    when: steps design and build, for an app component, built on a library piece
+  - token: references/examples/route.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/route.md
+    need: conditional
+    when: steps design and build, for a route, a thin page file and the component it renders
+  - token: references/examples/remote.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/remote.md
+    need: conditional
+    when: steps design and build, for a remote function, the guarded server data layer
+  - token: references/examples/utility.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/utility.md
+    need: conditional
+    when: steps design and build, for a utility, plain functions, their constants and their test
+  - token: references/examples/state.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/state.md
+    need: conditional
+    when: steps design and build, for a state module, a class with rune fields
+  - token: references/examples/plan-reply.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/examples/plan-reply.md
+    need: optional
+    when: step show-plan, a filled plan reply
   - token: references/capabilities/contract.md
     kind: file
     id: skills/oneezy/oneezy-component/references/capabilities/contract.md
@@ -68,7 +98,7 @@ steps:
       done: the plan's Ask Matt line can name that skill and why it fits
   - id: read-rules
     after: ask-matt
-    does: read the root and scoped AGENTS.md of every folder the plan touches, the coding standards, the glossaries (through GLOSSARY-MAP.md) and the plan file AGENTS.md names
+    does: read the root and scoped AGENTS.md of every folder the plan touches, the coding standards, the glossaries (through GLOSSARY-MAP.md) and any plan format AGENTS.md names
     outcome:
       done: every word the plan uses matches the glossary
   - id: library-first
@@ -80,9 +110,9 @@ steps:
     after: library-first
     calls:
       skill: codebase-design
-    does: decide each new or changed piece's kind, copy that kind's reference from the repo's Pieces to copy table (saying so when it has none and copying the nearest), and shape it as a deep module
+    does: decide each new or changed piece's kind from the examples table and read that example; copy the repo's own reference for the kind when its rules name one, else the example, saying so in the section description; shape it as a deep module
     outcome:
-      done: every new or changed piece has a kind, a reference and props that pass the deletion test
+      done: every new or changed piece has a kind, an example or reference to copy, and an interface that passes the deletion test
   - id: blast-radius
     after: design
     if: the plan edits an existing piece
@@ -92,8 +122,7 @@ steps:
       done: every edited piece has its callers and their check; the plan holds only findings that change Justin's choice
   - id: show-plan
     after: [design, blast-radius]
-    does: show the Ask Matt line and the plan in PLAN.md's shape, then wait for Justin; under an autopilot grant the plan counts as answered A
-    needs: [PLAN.md]
+    does: reply in the chat with the Ask Matt line and the plan in the shape SKILL.md gives, and end the turn on its closing question; the plan goes into no file, commit or pull request; under an autopilot grant the plan counts as answered A
     returns: the plan, ending on the A, B and C answers
     outcome:
       done: Justin answers A
@@ -101,7 +130,7 @@ steps:
   - id: build
     after: show-plan
     if: Justin answered A, now or on an earlier plan for this same work
-    does: hand the build to the skill the repo's rules name for that folder, else a loaded skill whose description names it, else build it exactly as planned; follow the repo's proof rules for a changed piece in use
+    does: build exactly the plan, each piece in the shape of its example or the repo's reference (props or exports, file names, comments, a test beside it through its interface); follow the repo's proof rules for a changed piece in use
     outcome:
-      done: the build skill's own done criteria hold and every caller check from blast-radius passed
+      done: every planned piece exists in the shape of its example, the repo's checks pass, and every caller check from blast-radius passed
       fail: a file the plan does not show must change, so the changed plan goes back to show-plan first
