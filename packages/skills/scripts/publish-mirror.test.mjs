@@ -85,6 +85,22 @@ test("a run copies, deletes and commits one land/mirror branch, and a second run
   assert.equal(again.branch, null);
 });
 
+test("a dropped skill group leaves no empty folder behind", () => {
+  const source = repo({
+    "skills-sync.json": JSON.stringify({ library: { version: "1.2.4" } }),
+    "skills/oneezy/a/SKILL.md": "kept",
+  });
+  const skills = repo({
+    "skills/oneezy/a/SKILL.md": "kept",
+    "skills/trident/b/SKILL.md": "x",
+    "skills/trident/b/flow.yaml": "x",
+    "skills/trident/c/SKILL.md": "x",
+  });
+  publishMirror({ source, skills, build: false, log: () => {} });
+  assert.ok(!existsSync(join(skills, "skills/trident")));
+  assert.ok(existsSync(join(skills, "skills/oneezy/a/SKILL.md")));
+});
+
 test("an uncommitted package is refused", () => {
   const source = repo({ "skills-sync.json": "{}" });
   writeFileSync(join(source, "skills-sync.json"), '{"x":1}');
