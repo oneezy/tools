@@ -13,10 +13,10 @@
 //
 // What moves: every file git tracks in the package, except the tools-only files below. Files under mirror/ are the
 // mirror's own root files (README.md, AGENTS.md, CLAUDE.md) and land at the mirror's root. A tracked file in the
-// mirror that the package no longer has is deleted, unless the mirror owns it (its .github/, .legacy/, .gitignore)
-// or the build writes it (plugins/, dist/, the two marketplace catalogs).
+// mirror that the package no longer has is deleted, with any folder it leaves empty, unless the mirror owns it (its
+// .github/, .legacy/, .gitignore) or the build writes it (plugins/, dist/, the two marketplace catalogs).
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +48,15 @@ const MIRROR_KEEPS = [
 ];
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+/** Deletes a mirror file, then each parent folder it leaves empty, stopping at the mirror root. A dropped skill or
+ * plugin otherwise leaves its empty folder behind, and skills-sync check refuses a skill folder with no SKILL.md. */
+function removeFile(root, file) {
+  rmSync(join(root, file));
+  for (let dir = dirname(file); dir !== "." && readdirSync(join(root, dir)).length === 0; dir = dirname(dir)) {
+    rmdirSync(join(root, dir));
+  }
+}
 const lines = (text) => (text ? text.split("\n").filter(Boolean) : []);
 
 /**
@@ -97,7 +106,7 @@ export function publishMirror({ source, skills, build = true, push = false, log 
 
   const plan = mirrorPlan(lines(git(source, "ls-files", "--", ".")));
   const deletions = mirrorDeletions(lines(git(skills, "ls-files")), plan);
-  for (const file of deletions) rmSync(join(skills, file));
+  for (const file of deletions) removeFile(skills, file);
   for (const [to, from] of plan) {
     mkdirSync(dirname(join(skills, to)), { recursive: true });
     cpSync(join(source, from), join(skills, to));
