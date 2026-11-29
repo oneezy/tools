@@ -4,7 +4,7 @@
     "name": "skills",
     "owner": "oneezy",
     "homepage": "https://github.com/oneezy/skills",
-    "version": "0.52.0"
+    "version": "0.53.0"
   },
   "generate": {
     "skills": true,
@@ -396,7 +396,7 @@
   "plugins": {
     "oneezy": {
       "displayName": "Oneezy",
-      "description": "Justin's own skills: agents, brain, debug, estimate, meeting, merge, migrate, naming, remote, skills, status.",
+      "description": "Justin's own skills: agents, brain, component, debug, estimate, meeting, merge, migrate, naming, remote, skills, status.",
       "group": "oneezy"
     },
     "trident": {

@@ -66,6 +66,37 @@
         }
       ]
     },
+    "oneezy-component": {
+      "path": "skills/oneezy/oneezy-component",
+      "invocation": "follow installed host policy",
+      "dependencies": [
+        {
+          "id": "ask-matt",
+          "need": "required",
+          "when": "choosing the Matt Pocock skill that fits the request"
+        },
+        {
+          "id": "codebase-design",
+          "need": "required",
+          "when": "designing every new or changed piece"
+        },
+        {
+          "id": "blast-radius",
+          "need": "conditional",
+          "when": "the plan edits an existing piece"
+        },
+        {
+          "id": "shell",
+          "need": "required",
+          "when": "reading the repo's rules and checking every path on the branch"
+        },
+        {
+          "id": "github",
+          "need": "conditional",
+          "when": "the request is a ticket"
+        }
+      ]
+    },
     "oneezy-debug": {
       "path": "skills/oneezy/oneezy-debug",
       "invocation": "follow installed host policy",
@@ -339,6 +370,26 @@
       ],
       "state": "actual installed 0.25.0+05c4d1dd0761 and pinned source read",
       "source": "mattpocock/skills@321658273cb1d20b76026717d027d505790106d4/skills/productivity/writing-for-agents"
+    },
+    "ask-matt": {
+      "instructions": [
+        "matt-pocock:ask-matt"
+      ],
+      "invocation": "user-only: oneezy-component reads its loaded SKILL.md, because Justin asks for it there",
+      "state": "installed 1.3.2 copy read 2026-11-29"
+    },
+    "codebase-design": {
+      "instructions": [
+        "matt-pocock:codebase-design"
+      ],
+      "state": "installed 1.3.2 copy listed 2026-11-29"
+    },
+    "blast-radius": {
+      "instructions": [
+        "pstack:blast-radius"
+      ],
+      "invocation": "user-only: oneezy-component reads its loaded SKILL.md, because Justin asks for it there",
+      "state": "installed 0.15.48 copy read 2026-11-29"
     },
     "plugin-management": {
       "instructions": [

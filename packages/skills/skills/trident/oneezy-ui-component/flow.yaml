@@ -1,12 +1,17 @@
 skill: oneezy-ui-component
-purpose: Author a new @layerd/ui component in packages/ui of the Trident monorepo, from the folder to the generated barrel export.
+purpose: Author a new @layerd/ui component in packages/ui of the Trident monorepo from the plan Justin approved, from the folder to the generated barrel export.
 runtime: [a layerdbiz/tridentcubed checkout, pnpm]
 refs:
+  - token: /oneezy-component
+    kind: skill
+    id: oneezy-component
+    need: required
+    when: the approved plan this build starts from; with none, run it first
   - token: /tdd
     kind: skill
     id: tdd
-    need: conditional
-    when: writing <name>.test.ts, once Vitest is in the workspace (it is not as of 2026-09-28)
+    need: required
+    when: writing <name>.test.ts
 unresolved:
   - token: "@layerd/ui"
     note: the Trident UI package name, written as an import source; not a plugin or app
@@ -32,29 +37,34 @@ agents:
   max: 0
 steps:
   - id: read-rules
-    does: read packages/ui/AGENTS.md and skim packages/ui/GLOSSARY.md (tiers, rails, base props); the model to copy is the example atom, and the base component's API is component.svelte.ts and component.svelte
+    does: start from the plan Justin answered A to in /oneezy-component (run it first when there is none); read the root CODING_STANDARDS.md and packages/ui/AGENTS.md, skim packages/ui/GLOSSARY.md (Organization, Rails, base props); the piece to copy for each kind is in docs/agents/component-plans.md, Pieces to copy
     outcome:
-      done: the rules read
+      done: the plan approved and the rules read
   - id: place
     after: read-rules
     does: pick the tier by what the component is made of; folder and file share one lowercase word at packages/ui/src/lib/components/<tier>/<name>/<name>.svelte; <name>.svelte.ts only for rune state
     outcome:
-      done: folder and name chosen
+      done: folder and name chosen, as the plan shows them
   - id: open
     after: place
-    does: a JSDoc block with the story tags, imports from the bare @layerd/ui only, an exported <Name>Props extends ComponentProps, and a destructure with ...props last
+    does: a JSDoc block with the story tags, imports from the bare @layerd/ui only, an exported <Name>Props extends ComponentProps, and a destructure with ...props last (or props taken whole, as the Chip does)
     outcome:
-      done: the script block matches the example
+      done: the script block matches the piece copied
   - id: render
     after: open
-    does: spread props onto Component, set tag when the element is not a div, put content in the layout snippets; a root override only when the markup needs several elements or a native element with structured children, and then it renders layout too
+    does: spread props onto Component, set tag when the element is not a div, put content in the layout snippets; a root override only when the markup needs several elements or a native element with structured children, and then it spreads props on the element that shows and renders layout too
     outcome:
       done: the component renders through the default renderer, or its override renders layout
-  - id: style
+  - id: inner-pieces
     after: render
-    does: Tailwind utilities in class= with palette utilities left out (white and black allowed); raw CSS in a postcss style block opened with the ui.css reference; a rule for the root element is written global
+    does: every inner piece is a library piece (Button, Icon) the caller reaches through a prop whose values pass straight through, as the Accordion's deleteButton; the look lands on the element that shows
     outcome:
-      done: no palette utilities, no unused scoped rule
+      done: no inner piece drawn by hand, and color, appearance, size and class style what a person sees
+  - id: style
+    after: inner-pieces
+    does: colours from the color prop first, then a theme class, with a theme default as a prop default matching today's screen; Tailwind utilities in class=; raw CSS in a postcss style block opened with the ui.css reference; a rule for the root element is written global
+    outcome:
+      done: no palette colour, a theme default, no unused scoped rule
   - id: rails-icons
     after: style
     does: rails by their canonical names and icons through the icon prop
@@ -73,15 +83,14 @@ steps:
       done: <Name> and <Name>Props exported by the barrels, and the second run leaves git status unchanged
   - id: test
     after: barrel
-    if: Vitest is in the workspace
     calls:
       skill: tdd
-    does: write <name>.test.ts beside the component
+    does: write <name>.test.ts beside the component (<name>.svelte.test.ts for runes), imported from vite-plus/test
     outcome:
-      done: the test file exists, or the report says in one line that Vitest is not yet in the workspace
+      done: the test passes
   - id: check
-    after: [barrel, test]
-    does: pnpm --filter @layerd/ui check
+    after: test
+    does: pnpm run check:look, then the root gate pnpm check; a look exception enters packages/ui/look.json only with Justin's yes
     needs: [pnpm]
     outcome:
-      done: 0 errors and 0 warnings
+      done: both pass from the root
