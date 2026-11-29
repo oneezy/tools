@@ -399,14 +399,9 @@
       "description": "Justin's own skills: agents, brain, component, debug, estimate, meeting, merge, migrate, naming, remote, skills, status.",
       "group": "oneezy"
     },
-    "trident": {
-      "displayName": "Trident",
-      "description": "Skills for the Trident monorepo (layerdbiz/tridentcubed): app routes and @layerd/ui components.",
-      "group": "trident"
-    },
     "play": {
       "displayName": "Play",
-      "description": "Justin's playground: skills he is trying out, each named play-<name>, before they move into oneezy or trident.",
+      "description": "Justin's playground: skills he is trying out, each named play-<name>, before they move into oneezy.",
       "group": "play"
     },
     "matt-pocock": {
