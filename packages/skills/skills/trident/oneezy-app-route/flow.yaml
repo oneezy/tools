@@ -1,12 +1,27 @@
 skill: oneezy-app-route
-purpose: Author a new route, feature module or app-only component in apps/app or apps/site of the Trident monorepo, with remote functions as the data layer.
+purpose: Author a new route, feature module or app-only component in apps/app or apps/site of the Trident monorepo from the plan Justin approved, with remote functions as the data layer and saveRows as the one save.
 runtime: [a layerdbiz/tridentcubed checkout, pnpm]
 refs:
+  - token: /oneezy-component
+    kind: skill
+    id: oneezy-component
+    need: required
+    when: the approved plan this build starts from; with none, run it first
+  - token: /codebase-design
+    kind: skill
+    id: codebase-design
+    need: mention
+    when: named as the rule in CODING_STANDARDS.md that the approved plan already applied
   - token: /oneezy-ui-component
     kind: skill
     id: oneezy-ui-component
     need: conditional
     when: the thing to author is a library component; it is authored there, not here
+  - token: /tdd
+    kind: skill
+    id: tdd
+    need: required
+    when: writing <name>.test.ts beside new logic
 unresolved:
   - token: "@layerd/ui"
     note: the Trident UI package name, written as an import source; not a plugin or app
@@ -14,14 +29,14 @@ agents:
   max: 0
 steps:
   - id: read-rules
-    does: read the app's AGENTS.md (apps/app/AGENTS.md for layout and data rules, apps/site/AGENTS.md for what the site does differently) and the root AGENTS.md authoring conventions; the working reference is apps/app/src/routes/simple/ and the panel component
+    does: start from the plan Justin answered A to in /oneezy-component (run it first when there is none); read the root CODING_STANDARDS.md, the app's AGENTS.md and the root AGENTS.md authoring conventions; the piece to copy for each kind is in docs/agents/component-plans.md, Pieces to copy
     outcome:
-      done: the rules read
+      done: the plan approved and the rules read
   - id: place
     after: read-rules
-    does: pick the home (a route in src/routes/<group>/<route>/, code a second route needs in src/lib/<feature>/, an app-only component in src/lib/components/<name>/, server-only code in src/lib/server/ or <folder>.<role>.server.ts) and a one-word kebab name
+    does: pick the home (a route in src/routes/<group>/<route>/, code a second route needs in src/lib/<feature>/, an app-only component in src/lib/<place>/ named for its place first and starting from a library piece, server-only code in src/lib/server/ or <folder>.<role>.server.ts) and a one-word kebab name
     outcome:
-      done: folder and name chosen
+      done: folder and name chosen, as the plan shows them
   - id: split-files
     after: place
     does: +page.svelte imports and renders the same-folder <route>.svelte and nothing else; support modules are <folder>.<role>.ts with the roles remote, types, utils, schema, state, constants
@@ -29,14 +44,14 @@ steps:
       done: the files exist with those names
   - id: guard
     after: split-files
-    does: every .remote.ts has a named guard reading getRequestEvent().locals that errors 401 or redirects, and every exported remote function calls guard() before its first await; the check is one line for the auth ticket to fill
+    does: in apps/app every exported remote function opens with await requireSignedIn(), or requireStaff() when a Guest is refused, from #lib/server/server.js; hooks.server.ts fills event.locals; the site has no hooks.server.ts
     outcome:
-      done: guard written and called first in every export
+      done: every app remote function opens with its check
   - id: data-layer
     after: guard
-    does: name remote functions fetchX (query), getXData (prerender), submitX (form); validate arguments with a schema from <folder>.schema.ts; the route component reads them at the top of its script
+    does: every row change goes through saveRows and the lists through fetchLists; a new remote function only for an operation that is not a row, copied from activity.remote.ts and named fetchX (query), getXData (prerender), submitX (form), a command as apps/app/AGENTS.md says; arguments validated with a schema from <folder>.schema.ts
     outcome:
-      done: every export is fetchX, getXData or submitX
+      done: no new remote function for a kind of row, and every new one named per the rule
   - id: types
     after: data-layer
     does: route-local types in <folder>.types.ts ending in Type; props as <Name>Props extending ComponentProps when built on Component
@@ -44,7 +59,7 @@ steps:
       done: types named per the rule
   - id: imports
     after: types
-    does: import from the barrels (bare @layerd/ui, bare $lib, ./ only within the route folder); named imports; named function declarations for exports
+    does: bare @layerd/ui for the library; in apps/app app code by path through #lib until apps/app/package.json carries a sideEffects line, then the bare #lib barrel; the site from the bare #lib barrel; ./ only within the route folder; named imports; named function declarations for exports
     outcome:
       done: imports per the rule
   - id: barrel
@@ -54,10 +69,17 @@ steps:
     needs: [pnpm]
     outcome:
       done: the second run leaves git status unchanged
-  - id: check-build
+  - id: test
     after: [imports, barrel]
-    does: pnpm --filter <app> check, then pnpm --filter <app> build
-    needs: [pnpm]
-    returns: both commands and their last line, and a note that Vitest is not yet in the workspace when a test file is owed
+    calls:
+      skill: tdd
+    does: write <name>.test.ts beside new logic (<name>.svelte.test.ts for runes), imported from vite-plus/test
     outcome:
-      done: 0 errors and 0 warnings and the build passes
+      done: the test passes
+  - id: check-build
+    after: test
+    does: the root gate pnpm check, then pnpm --filter <app> build
+    needs: [pnpm]
+    returns: both commands and their last line
+    outcome:
+      done: pnpm check passes and the build passes

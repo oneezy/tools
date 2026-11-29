@@ -1,0 +1,107 @@
+skill: oneezy-component
+purpose: Plan a component, utility, route or set of file changes in the fixed shape of PLAN.md and get Justin's A before building, then hand the build to the skill made for that folder.
+runtime: [git, the repo's checkout]
+refs:
+  - token: /ask-matt
+    kind: skill
+    id: ask-matt
+    need: required
+    when: step ask-matt; user-only, so its loaded SKILL.md is read
+  - token: /codebase-design
+    kind: skill
+    id: codebase-design
+    need: required
+    when: step design, for every new or changed piece
+  - token: /blast-radius
+    kind: skill
+    id: blast-radius
+    need: conditional
+    when: the plan edits an existing piece; user-only, so its loaded SKILL.md is read
+  - token: PLAN.md
+    kind: file
+    id: skills/oneezy/oneezy-component/PLAN.md
+    need: required
+    when: show-plan
+  - token: /oneezy-ui-component
+    kind: skill
+    id: oneezy-ui-component
+    need: example
+    when: Trident's build skill for packages/ui, named by no file in this skill; found by its description in step build
+  - token: /oneezy-app-route
+    kind: skill
+    id: oneezy-app-route
+    need: example
+    when: Trident's build skill for apps/app and apps/site, found the same way
+  - token: references/capabilities/contract.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/capabilities/contract.md
+    need: required
+    when: before any dependency call
+  - token: references/capabilities/chatgpt.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/capabilities/chatgpt.md
+    need: conditional
+    when: ChatGPT host
+  - token: references/capabilities/claude.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/capabilities/claude.md
+    need: conditional
+    when: Claude host
+  - token: references/capabilities/codex.md
+    kind: file
+    id: skills/oneezy/oneezy-component/references/capabilities/codex.md
+    need: conditional
+    when: Codex host
+  - token: references/capabilities/catalog.json
+    kind: file
+    id: skills/oneezy/oneezy-component/references/capabilities/catalog.json
+    need: conditional
+    when: inventory, management or missing dependency
+unresolved: []
+agents:
+  max: 0
+steps:
+  - id: ask-matt
+    does: read the loaded /ask-matt SKILL.md and pick the Matt Pocock skill that fits the request
+    needs: [/ask-matt]
+    outcome:
+      done: the plan's Ask Matt line can name that skill and why it fits
+  - id: read-rules
+    after: ask-matt
+    does: read the root and scoped AGENTS.md of every folder the plan touches, the coding standards, the glossaries (through GLOSSARY-MAP.md) and the plan file AGENTS.md names
+    outcome:
+      done: every word the plan uses matches the glossary
+  - id: library-first
+    after: read-rules
+    does: label every piece as a library piece used as it is, a library piece made more general, or an app piece in the home the repo's rules give it that starts by importing a library piece
+    outcome:
+      done: every piece carries one label
+  - id: design
+    after: library-first
+    calls:
+      skill: codebase-design
+    does: decide each new or changed piece's kind, copy that kind's reference from the repo's Pieces to copy table (saying so when it has none and copying the nearest), and shape it as a deep module
+    outcome:
+      done: every new or changed piece has a kind, a reference and props that pass the deletion test
+  - id: blast-radius
+    after: design
+    if: the plan edits an existing piece
+    does: read the loaded /blast-radius SKILL.md and follow it for each edited piece (exports, every caller in every app, what could change), and plan a check of every caller, on a phone and a desktop for anything people see
+    needs: [/blast-radius]
+    outcome:
+      done: every edited piece has its callers and their check; the plan holds only findings that change Justin's choice
+  - id: show-plan
+    after: [design, blast-radius]
+    does: show the Ask Matt line and the plan in PLAN.md's shape, then wait for Justin; under an autopilot grant the plan counts as answered A
+    needs: [PLAN.md]
+    returns: the plan, ending on the A, B and C answers
+    outcome:
+      done: Justin answers A
+      input: Justin's A, B or C; B or C goes back to library-first with his change
+  - id: build
+    after: show-plan
+    if: Justin answered A, now or on an earlier plan for this same work
+    does: hand the build to the skill the repo's rules name for that folder, else a loaded skill whose description names it, else build it exactly as planned; follow the repo's proof rules for a changed piece in use
+    outcome:
+      done: the build skill's own done criteria hold and every caller check from blast-radius passed
+      fail: a file the plan does not show must change, so the changed plan goes back to show-plan first
