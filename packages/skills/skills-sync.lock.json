@@ -5,8 +5,8 @@
       "repo": "anthropics/skills",
       "ref": "main",
       "version": null,
-      "commit": "dbd4588f9e1033efb41dad4bef2f7947c8993d44",
-      "date": "2026-10-09T18:45:49Z",
+      "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "date": "2026-11-16T09:22:47-05:00",
       "skills": {
         "frontend-design": {
           "path": "skills/frontend-design",
@@ -17,22 +17,22 @@
     "diagram-design": {
       "repo": "cathrynlavery/diagram-design",
       "ref": "main",
-      "version": "2.6.74",
-      "commit": "7a2e22170ee838e859d8142ba825d83f8b6375e6",
-      "date": "2026-10-10T21:10:13Z",
+      "version": "2.6.181",
+      "commit": "795eec47fd376e5dda0b9e056a49520060cd2f13",
+      "date": "2026-11-26T19:48:56Z",
       "skills": {
         "diagram-design": {
           "path": "skills/diagram-design",
-          "hash": "d704ff4aed59bbfdd6a268233ae12b93f2760e077400a22249d381ab70c4a575"
+          "hash": "60e2334634488d69ef34c8e9316950ed5f5626c09b357f78dd2fafb6b7ee4a68"
         }
       }
     },
     "matt-pocock": {
       "repo": "mattpocock/skills",
       "ref": "main",
-      "version": "1.3.1",
-      "commit": "49dd158d1076134a641b33efb035946536778336",
-      "date": "2026-10-09T11:56:49+01:00",
+      "version": "1.3.2",
+      "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18",
+      "date": "2026-11-27T17:07:41Z",
       "skills": {
         "ask-matt": {
           "path": "skills/engineering/ask-matt",
@@ -40,7 +40,7 @@
         },
         "chief-of-staff": {
           "path": "skills/in-progress/chief-of-staff",
-          "hash": "d9be5f5de3a325f207d7839a3936c2d57a230db51124fd33e68004ac0032b251"
+          "hash": "ae91c878218bc7a7cf97a047744be591493baa8b0d6b59605269965d147fa4ca"
         },
         "claude-handoff": {
           "path": "skills/in-progress/claude-handoff",
@@ -48,11 +48,11 @@
         },
         "code-review": {
           "path": "skills/engineering/code-review",
-          "hash": "57cfd4ceb011f05e58a1a4f4cad3b2e03419d371f8990f4bcb32ff0d435a039f"
+          "hash": "c2745e2be960b82b9fddd82cf45265f42431e7b045c403f297b25f0f311e9210"
         },
         "codebase-design": {
           "path": "skills/engineering/codebase-design",
-          "hash": "b2888e4f4e8c0af3bfd557575a64b905c44e6248c3101d72077816882b3a92b9"
+          "hash": "aa11a96c08451f4ff86052d5da94004a8c97bb4ea41b2ac8a4300c189f66c89c"
         },
         "diagnosing-bugs": {
           "path": "skills/engineering/diagnosing-bugs",
@@ -60,7 +60,7 @@
         },
         "domain-modeling": {
           "path": "skills/engineering/domain-modeling",
-          "hash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369"
+          "hash": "29ca53865366196cd83d51e6f960ba2abc7a8ec57328a8495bd4a55cbeddb200"
         },
         "git-guardrails-claude-code": {
           "path": "skills/misc/git-guardrails-claude-code",
@@ -76,7 +76,7 @@
         },
         "grilling": {
           "path": "skills/productivity/grilling",
-          "hash": "ef1641a2047b71b60f1942cd35efb47d3afc9d584dff5a0b01f8c7db923aaa08"
+          "hash": "e40cc1d348f6d935e28f1e24474302d7368f0a400429271a43b35fe154891dc5"
         },
         "handoff": {
           "path": "skills/productivity/handoff",
@@ -88,11 +88,11 @@
         },
         "implement-spec": {
           "path": "skills/engineering/implement-spec",
-          "hash": "f0db7dafd236fff9dc40da566cb72bbad6802674f64617b06959b00a436c7d5b"
+          "hash": "0ccc13c6766b0e5f55229c8f1252d004090da70e6610b4c324cd245970fcb3f1"
         },
         "improve-codebase-architecture": {
           "path": "skills/engineering/improve-codebase-architecture",
-          "hash": "ac2c94885f34ff8492dc12aa4543182f661f32ea1722b8d6b6c2c7045af33ae3"
+          "hash": "f768cb44209e0d30e3449b8f95ea3dc8293093f73cfe02127d530db43412cf76"
         },
         "loop-me": {
           "path": "skills/in-progress/loop-me",
@@ -112,7 +112,7 @@
         },
         "research": {
           "path": "skills/engineering/research",
-          "hash": "c8c1cba327a6f824b554cd978079a3dadd7406d73174f8fb9bfef58824691970"
+          "hash": "5d85b64ecceed6b3f6d5996dc8af07180be8d1ff11ef3d26eda2acff078fbd39"
         },
         "retro": {
           "path": "skills/engineering/retro",
@@ -124,7 +124,7 @@
         },
         "setup-matt-pocock-skills": {
           "path": "skills/engineering/setup-matt-pocock-skills",
-          "hash": "1d35d0afa3ded88c9324d38db08b2cff91cd03e0e11d64786bee41385cd7b9fb"
+          "hash": "50d6c45174f56a4323b24978f36fcc9169fae0b3abb026587bf636e468c4954c"
         },
         "setup-pre-commit": {
           "path": "skills/misc/setup-pre-commit",
@@ -133,6 +133,10 @@
         "setup-ts-deep-modules": {
           "path": "skills/in-progress/setup-ts-deep-modules",
           "hash": "61508216ede38d8cfa712879197a76f75f4896615dbf7abc3f62571f8f5923cc"
+        },
+        "software-factory": {
+          "path": "skills/in-progress/software-factory",
+          "hash": "fc98d67f42e17597434b7d950f992395c1a545ca7b5001485d7d060d28838a6b"
         },
         "tdd": {
           "path": "skills/engineering/tdd",
@@ -152,7 +156,7 @@
         },
         "to-tickets": {
           "path": "skills/engineering/to-tickets",
-          "hash": "5f871bdc46a9212222214ba399be4965374208af1bd7f48f1271bef72841dd31"
+          "hash": "b605dbb6cd8e9fe981c2e3e7d5aa55c12c70feadf03c2212ec72b46bf2369641"
         },
         "triage": {
           "path": "skills/engineering/triage",
@@ -164,7 +168,7 @@
         },
         "wayfinder": {
           "path": "skills/engineering/wayfinder",
-          "hash": "71d1296ae9f1ea0397f385f72d11ca3473827f5d067df4d06c58eb03377a57ce"
+          "hash": "22338d9356ef84430c5ca916f2632f226583d9d7366433f62bfde5b1b6781e9e"
         },
         "wizard": {
           "path": "skills/engineering/wizard",
@@ -192,29 +196,29 @@
     "pstack": {
       "repo": "cursor/plugins",
       "ref": "main",
-      "version": "0.15.17",
-      "commit": "11713c683fe4add4fd403ea880580abbc9e0875f",
-      "date": "2026-10-11T10:14:38+02:00",
+      "version": "0.15.48",
+      "commit": "b7b93c36be9bcc36a74db438e0fd385d660bc559",
+      "date": "2026-11-26T01:04:53-08:00",
       "skills": {
         "architect": {
           "path": "pstack/skills/architect",
-          "hash": "ae5d9231ca158b6f5e187a239a2dbac28d3b324194c713ad670f1aa886956bc5"
+          "hash": "31a2f5974d7de7ee001123e9ff65be1e3ab2a0a56fe950be7df0657e767a7b98"
         },
         "arena": {
           "path": "pstack/skills/arena",
-          "hash": "63c0ca0d21981ea275b9a6ae2218147b804ca7517cbe992f503b46965aec10d8"
+          "hash": "3d93e8f608c858169bb916e9c8024d65a3d52c8408e9c5b0e0f433d81d6a473b"
         },
         "automate-me": {
           "path": "pstack/skills/automate-me",
-          "hash": "08b9c387f2a3da3faa0ba0a3519292a6025ef1f1b3a48273e451f84688142ede"
+          "hash": "dbf6c65cc1911f7f3851ed17ba075280bb077c19a2994695184656e9b18a2c58"
         },
         "benchmark-checklist": {
           "path": "pstack/skills/benchmark-checklist",
-          "hash": "4ed522cb6ea05fedac17edcc92b48462ddd7032595ef5c19eb25ede6654e1a48"
+          "hash": "4b4a6bdeddb7bd94c1a36ef5fcbb4f058b144c9fbce40355cef15f1d1553307d"
         },
         "blast-radius": {
           "path": "pstack/skills/blast-radius",
-          "hash": "e59c40c6882599243a2988e8001e968d0e92ae982273ed3369eec58c4b956d30"
+          "hash": "2d3a5300788bfd4e4dd2ffde5b2904e97cfa0d350e67f4e3a632f5920221dcc1"
         },
         "bro": {
           "path": "pstack/skills/bro",
@@ -222,27 +226,43 @@
         },
         "correct": {
           "path": "pstack/skills/correct",
-          "hash": "61c8a417f95b6e3cc198cd869ba92ab5d65c68fcc4e3191a302a5a9f24bc2645"
+          "hash": "b7e0850f6e5370007dd560aca2a728b49891208b8782da67212b49638105827e"
+        },
+        "create-formal-verification-skill": {
+          "path": "pstack/skills/create-formal-verification-skill",
+          "hash": "ecccfa683447517ba3ebcfbd3099e1f8b05b4b41875a0194942182564d553997"
         },
         "create-verification-skill": {
           "path": "pstack/skills/create-verification-skill",
-          "hash": "a2e50d21892772174225073b3e4864f853883ae2bc13b33eca64c3b67fe06be5"
+          "hash": "ea190ea806525b150b8db19316b2636af152301135a0d2e106575cf1a930554e"
         },
         "figure-it-out": {
           "path": "pstack/skills/figure-it-out",
-          "hash": "88168883e316c5edeabf8b50e8efd1d19ea735905e483fcad64ad164ddb2df34"
+          "hash": "a5796f2e7c9a865e4e2e3139431202bd05fc3debfd5087398032a5ac475ccbcb"
         },
         "how": {
           "path": "pstack/skills/how",
-          "hash": "c4dbf09c874ec07e2bc689e4972e8b617d165eb15b6af7818e462b00cabc0b43"
+          "hash": "088033c1c80340127f51052eb76b9c9d72f3628bc921a2dd629583c67f045dfe"
+        },
+        "in-your-own-words": {
+          "path": "pstack/skills/in-your-own-words",
+          "hash": "007710e015186dbc5a0258dffc22933a7e29c07a8c3ad0bbccb8109192b00c06"
         },
         "interrogate": {
           "path": "pstack/skills/interrogate",
-          "hash": "63fc9e7c2bfae24d955a1ea308e02264817cf6ca911df40d3233b5c67b18cdb9"
+          "hash": "36d72cec7e0f25fc0641df0c19f002e07a72641d44f7f49df8158499e82542e3"
         },
         "ketchup": {
           "path": "pstack/skills/ketchup",
-          "hash": "8971cb260b9c7af00cb07885e117a82c558608a41077da9eb95c9814d72b9d6a"
+          "hash": "4115a76eb56d0cd3577cedb7cbda991ea4ea4006868e0993f8015c88e7c8839e"
+        },
+        "ketchup-video": {
+          "path": "pstack/skills/ketchup-video",
+          "hash": "6e463e2914d3a592a0cbca5b32cd079cef6d5bca964a5c5ab485629fc4f54280"
+        },
+        "maintain-formal-verification-skill": {
+          "path": "pstack/skills/maintain-formal-verification-skill",
+          "hash": "a41b8cffadbd598e4e06dbe57e0ee5c4307f3252814257ccaef198363b359d6c"
         },
         "maintain-verification-skill": {
           "path": "pstack/skills/maintain-verification-skill",
@@ -250,39 +270,39 @@
         },
         "make-bot-ui": {
           "path": "pstack/skills/make-bot-ui",
-          "hash": "cefd0c691dae9ece412bab9d70f53281397f0459ba2f7604e486b4e01733c8ec"
+          "hash": "cd753db0fbc99005b3572666afdc0fa080576bf29a8041080e565e740f3064b3"
         },
         "no-comments": {
           "path": "pstack/skills/no-comments",
-          "hash": "0104443baedded93b3419249c9449bd50d0e0c9e4135a059210661923c295bf4"
+          "hash": "990102b5f8433d3cffd4626ad90736ad543e77b8165e69e47082544b7df84c77"
         },
         "poteto-help": {
           "path": "pstack/skills/poteto-help",
-          "hash": "711c7092a51ce05807b9013e75d7e75aca644a739ae1e7125fdc6f8f8dc8ee1f"
+          "hash": "beed8943aed316fd373468418e3213f69cc3ca6c95fc495eefe04460a86bb329"
         },
         "poteto-mode": {
           "path": "pstack/skills/poteto-mode",
-          "hash": "17ba31883b13ff20a3e20d63f62de967200f640473a7aaf3981955a039de5099"
+          "hash": "85a1c7b4b6d5c33ead09d071fa5a0cc4560a8ef8f0e85b54cc2814a0b5ac02c7"
         },
         "principle-attack-the-premise": {
           "path": "pstack/skills/principle-attack-the-premise",
-          "hash": "3221a3db4e40420696747af169813e685cfe831cf473f00e205cb78ee576e449"
+          "hash": "b27584275c626f74c0dfdb8e9e901e14c3e831f79365a821525fac7d1c437113"
         },
         "principle-boundary-discipline": {
           "path": "pstack/skills/principle-boundary-discipline",
-          "hash": "51f995752ff3bad613526eb7779872e01d01ac141a88c9ca050075a074ee5b70"
+          "hash": "ef292604df212a6f27632173ff0bbd2d78080d47cb5f073df5da8071193d72ca"
         },
         "principle-build-the-lever": {
           "path": "pstack/skills/principle-build-the-lever",
-          "hash": "3090c545b2a7c3a252514c9b522e69d3ee6cce25342fd3e4d10c9fe6bcaafd53"
+          "hash": "bbb5737684a915c82a96f68c9c71c5865e37dc03e3535e66b5961629582dc59e"
         },
         "principle-encode-lessons-in-structure": {
           "path": "pstack/skills/principle-encode-lessons-in-structure",
-          "hash": "1630232f765bad8dc0b2366f54b824d6c33b4209f198c4c6054744e63162f6b5"
+          "hash": "200f578bf772cff030e7b18c582c935686375ddb6ebfe96b97bfee663434da21"
         },
         "principle-exhaust-the-design-space": {
           "path": "pstack/skills/principle-exhaust-the-design-space",
-          "hash": "bf5f30c97afa75da12e1f982bffc3176d2172bd124072f6d9e74d06b0cf2b965"
+          "hash": "af0db9d13eb02db3bdab6e3ecb02bc44196c82dd7c487e1897bce4db11c8e37b"
         },
         "principle-experience-first": {
           "path": "pstack/skills/principle-experience-first",
@@ -290,39 +310,39 @@
         },
         "principle-explain-the-number": {
           "path": "pstack/skills/principle-explain-the-number",
-          "hash": "a266874f779972670f2cc9e0ed49d868eae06c301207c6deb80a90f205d12d61"
+          "hash": "759ca6ef46ed490a549477a9c0e72c3500d421aaf8bf21ecddc225dba746952e"
         },
         "principle-fix-root-causes": {
           "path": "pstack/skills/principle-fix-root-causes",
-          "hash": "a6fe6d14109670ba52904a95a18711816b7cf464f2730fa6d34ed5d9f362edb6"
+          "hash": "8765301148b527f0273c0d041019cc1b64ab61b44567c95d4c8936726a5ecb82"
         },
         "principle-foundational-thinking": {
           "path": "pstack/skills/principle-foundational-thinking",
-          "hash": "bb6beaf165b3a3a454c20d243e5be96b0a7b2a8bc7b217be3d214a70a3bf3f14"
+          "hash": "550da9547aa95af75ac914aa4d23548898808db4c9132103cb3f0a604e118beb"
         },
         "principle-guard-the-context-window": {
           "path": "pstack/skills/principle-guard-the-context-window",
-          "hash": "cd6568d5872c74198787156412c94da0f57bac29f8ee50cde112e2571b79aa32"
+          "hash": "242eab2560bade44af1de6709c1c2eaac168ee7fcb85e4fb7362cc9f23e6d5cf"
         },
         "principle-laziness-protocol": {
           "path": "pstack/skills/principle-laziness-protocol",
-          "hash": "5c6a19fca468569ee4f31fe71148a1c09e36d4b4c7d3ee30d05ebc7c4e840ea8"
+          "hash": "abf419046bf6635136cb4b30d3d7e9263967b30c3a8f1fe3ed831776b1e5e67a"
         },
         "principle-make-operations-idempotent": {
           "path": "pstack/skills/principle-make-operations-idempotent",
-          "hash": "8293bf10530fdffa13216645432989a14b3ca4a1b6a6f0e12bf9a141ba48f802"
+          "hash": "b155ebd3026c162dbead20f48ab33e1ffe96576f072873167d016214eb3e0ff8"
         },
         "principle-migrate-callers-then-delete-legacy-apis": {
           "path": "pstack/skills/principle-migrate-callers-then-delete-legacy-apis",
-          "hash": "fc645cc45560cb8e0fd655759a9d11553605942c014910e33a3c2182da276e96"
+          "hash": "78cd7712383c2d891c614d68eb7f9b2ed2cd11f34928a947b458325549b0c423"
         },
         "principle-minimize-reader-load": {
           "path": "pstack/skills/principle-minimize-reader-load",
-          "hash": "31dddf8eec76cd18a3b314d7343d783e35166344b4a89f0c5a07a90ed1d26539"
+          "hash": "0d332ea202036679491afab5581432400ad2cf146657c9e3ec0debe3139e1352"
         },
         "principle-model-the-domain": {
           "path": "pstack/skills/principle-model-the-domain",
-          "hash": "7bf96c26a8d4a064488a534e5a9e75cabafa6bdc8c486529ab02d746b8796801"
+          "hash": "470954c575637c842aef7c847cc45517f539541173c63a83049f068f997465d3"
         },
         "principle-never-block-on-the-human": {
           "path": "pstack/skills/principle-never-block-on-the-human",
@@ -334,7 +354,7 @@
         },
         "principle-prove-it-works": {
           "path": "pstack/skills/principle-prove-it-works",
-          "hash": "6777a72ed3c15bbd73f0d264ba4eb701e5e733de70dd519c72fc2698a32379a2"
+          "hash": "188868e9d4d1f12009d8b0aa80d2190607f9795acc8dcaad8fa46c3d78f838f4"
         },
         "principle-redesign-from-first-principles": {
           "path": "pstack/skills/principle-redesign-from-first-principles",
@@ -342,11 +362,11 @@
         },
         "principle-separate-before-serializing-shared-state": {
           "path": "pstack/skills/principle-separate-before-serializing-shared-state",
-          "hash": "d372812c2617e5226df5bd60950dd9d3e8f5758a9a1e4fefc63114ad53253769"
+          "hash": "0879d2f6a3f027e30454e3d32b04404872117fa80b06adbaf7048fd175782da0"
         },
         "principle-sequence-verifiable-units": {
           "path": "pstack/skills/principle-sequence-verifiable-units",
-          "hash": "f72a42fb823a8531a6a243a2e8616813cc71cc2796f3bf775d7717b4e6a916bb"
+          "hash": "3fd1ed99532488bb5428682f69556087d8c62fbd24104d13de26fb0c9272babc"
         },
         "principle-subtract-before-you-add": {
           "path": "pstack/skills/principle-subtract-before-you-add",
@@ -354,11 +374,11 @@
         },
         "principle-test-behavior-not-implementation": {
           "path": "pstack/skills/principle-test-behavior-not-implementation",
-          "hash": "9f4f33a502d503ffe0e336c8a30d70c03c1b7d1f2c757f4d479c0db9e33a4ead"
+          "hash": "63bfe5deb5b1b1905a4310ea9befac316f691426af4411ed80f176eefa0f8175"
         },
         "principle-type-system-discipline": {
           "path": "pstack/skills/principle-type-system-discipline",
-          "hash": "a0efd185c16f93ebf7e592e322b191a3dbf982525944ed392df0bc0e7d5e785a"
+          "hash": "8c1e648ea5779097df7ca6eafbe4258a5b3b7a2f617e12e54720e99fd95dc49a"
         },
         "pstack-tdd": {
           "path": "pstack/skills/tdd",
@@ -366,43 +386,55 @@
         },
         "pstack-teach": {
           "path": "pstack/skills/teach",
-          "hash": "371a2a40807cc1c0611d50b8170b2395f9c0297f7eb475e071018e12aa766bc5"
+          "hash": "36133df8a3c9d01fe298d0d8cd7333d56adf8c1cdafb9aeea764a69d40f77bd3"
         },
         "recall": {
           "path": "pstack/skills/recall",
-          "hash": "54d4bc5b457ca098f9272d4bd1a95b31bf49086aff50e5c6d5034a5c544d12bd"
+          "hash": "f73d91beaadae9f9e857219f9f9136eaf8f2c5eb605975c21d6735dfe2eed0a9"
         },
         "reflect": {
           "path": "pstack/skills/reflect",
-          "hash": "70c676dc7b0ff7969c9170e8a97301819e685b170db5734f43fe101119127567"
+          "hash": "0f0be4e1c99bd329165821f6e92e2d3a8c2661554619ad57d9fd9a159fa3b788"
+        },
+        "reframe": {
+          "path": "pstack/skills/reframe",
+          "hash": "aaf31ac68b4cd1867e551b5caaad4a2582216ab30caeb4b1eb0104902f7d7a48"
         },
         "setup-pstack": {
           "path": "pstack/skills/setup-pstack",
-          "hash": "f4e8674229c4169d63593af9e22a018cda4d9cf052fb57ad204dbddb3e9a6fcb"
+          "hash": "a1b3a739c257756a477085df89fd5c4132a99c9a75dcbfc99889ea0f0f6e688d"
+        },
+        "sharpen": {
+          "path": "pstack/skills/sharpen",
+          "hash": "61d64e8e7a7de89c18f0ce44eb365773bdefbd6027a692c0a5fb70170131e34f"
         },
         "show-me-your-work": {
           "path": "pstack/skills/show-me-your-work",
-          "hash": "d75ac64d16061da25f412780367f71f90b857d8eb1627f96d02ec5f9cca9d38c"
+          "hash": "060aaf5d1bbad7f3bc96635b81084bc23c00af0faea0bd4ee454135675d35573"
+        },
+        "statechart": {
+          "path": "pstack/skills/statechart",
+          "hash": "8bf2b8c8f6e7fdb44427d9bd83633dd340fc94b9d754f8ad4ce1537dac6d5d05"
         },
         "swarm": {
           "path": "pstack/skills/swarm",
-          "hash": "00e1e38b5d970845aec27b3665e018ab01997f242d9835c7fae95707d0388c69"
+          "hash": "7f1a95d257448df5ec33046afd2fe2c15cca46dbd435170a99f4f37c9e5fe2e8"
         },
         "technical-writing": {
           "path": "pstack/skills/technical-writing",
-          "hash": "a7c43dc2b94eeff919575766da35b695d61b677ec44476bb8feb5d82c5fa0328"
+          "hash": "7af3499f2e7214684bce1e66bf4022772cef94c8cbbdbe401069a16bd8392caf"
         },
         "typescript-best-practices": {
           "path": "pstack/skills/typescript-best-practices",
-          "hash": "155a44ac5f8cc9254dfccf27e6c9c9c6dd964b25bf7cb299c8f9e9c53127efe1"
+          "hash": "2ef9e9307b23e38676b122330079a68315f87182e7fc308e263e3d2381090cb3"
         },
         "unslop": {
           "path": "pstack/skills/unslop",
-          "hash": "2e57ee5eac607dd836feb9cbb1bfa92bfe3cbb50c195dfcc3ae021e591efefe4"
+          "hash": "9bace43ba8cc2c76bfd18ce3f508381f490013cac2116d747553cfcd5cb44c88"
         },
         "why": {
           "path": "pstack/skills/why",
-          "hash": "35e5fe9b8dd5d9de4f2f8f6b46dcc1253dfad95c59365b21656318275c5bb509"
+          "hash": "c09c97721117820ce2e6fdeed000cae74e822cfac82d039b1812189626385489"
         }
       }
     }
