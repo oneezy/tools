@@ -4,7 +4,7 @@
     "name": "skills",
     "owner": "oneezy",
     "homepage": "https://github.com/oneezy/skills",
-    "version": "0.51.0"
+    "version": "0.52.0"
   },
   "generate": {
     "skills": true,
@@ -44,6 +44,7 @@
         "setup-matt-pocock-skills",
         "setup-pre-commit",
         "setup-ts-deep-modules",
+        "software-factory",
         "tdd",
         "teach",
         "to-questionnaire",
@@ -91,8 +92,8 @@
             "replace": "the pstack settings file (`~/.agents/pstack-models.md`), which sets"
           },
           {
-            "find": "Write `~/\\.cursor/rules/pstack-models\\.mdc` with `alwaysApply: true`, a",
-            "replace": "Write the pstack settings file (`~/.agents/pstack-models.md`) with a"
+            "find": "Write `~/\\.cursor/rules/pstack-models\\.mdc` with `alwaysApply: true`, (a|the)",
+            "replace": "Write the pstack settings file (`~/.agents/pstack-models.md`) with $1"
           },
           {
             "find": "```\\n---\\ndescription: pstack per-role model choices \\(overrides skill defaults\\)\\nalwaysApply: true\\n---\\n",
@@ -104,14 +105,6 @@
           },
           {
             "find": "`~/\\.cursor/rules/pstack-models\\.mdc`",
-            "replace": "the pstack settings file (`~/.agents/pstack-models.md`)"
-          },
-          {
-            "find": "the `pstack-models\\.mdc` rule",
-            "replace": "the pstack settings file (`~/.agents/pstack-models.md`)"
-          },
-          {
-            "find": "the `/setup-pstack` rule",
             "replace": "the pstack settings file (`~/.agents/pstack-models.md`)"
           },
           {
@@ -131,6 +124,10 @@
             "replace": "when the file records one. With no file,"
           },
           {
+            "find": "If the rule has no `# defaults: 3` line",
+            "replace": "If the file has no `# defaults: 3` line"
+          },
+          {
             "find": "### 5\\. Write the rule",
             "replace": "### 5. Write the file"
           },
@@ -147,16 +144,12 @@
             "replace": "If your harness also has a models API or CLI"
           },
           {
-            "find": "(default to one each on|choose from) `claude-opus-5-5-xhigh` and `grok-4\\.7-xhigh-fast`\\.",
-            "replace": "$1 `claude-opus-5-5-xhigh` and `grok-4.7-xhigh-fast`, or the closest models your harness has."
+            "find": "Spawn `Task` with `subagent_type: \"(?:Comment Sicko|comment-sicko)\"`\\.",
+            "replace": "Spawn the comment-sicko subagent. Where your harness has no subagent by that name, spawn a general one that first reads pstack's [`agents/comment-sicko.md`](https://github.com/cursor/plugins/blob/main/pstack/agents/comment-sicko.md)."
           },
           {
-            "find": "Spawn `Task` with `subagent_type: \\\"Comment Sicko\\\"`\\.",
-            "replace": "Spawn the Comment Sicko subagent. Where your harness has no subagent by that name, spawn a general one that first reads pstack's [`agents/comment-sicko.md`](https://github.com/cursor/plugins/blob/main/pstack/agents/comment-sicko.md)."
-          },
-          {
-            "find": "\\*\\*Use `subagent_type: \\\"poteto-agent\\\"` for any subagent you spawn inside a playbook step\\*\\* \\(code-writing delegates, ad-hoc helpers\\)\\.",
-            "replace": "**Use the `poteto-agent` subagent for any subagent you spawn inside a playbook step** (code-writing delegates, ad-hoc helpers). Where your harness has no subagent by that name, spawn a general one that first reads the poteto-mode skill in full."
+            "find": "\\*\\*Use `subagent_type: \"poteto-agent\"` for any subagent you spawn (directly )?inside a playbook step\\.\\*\\*",
+            "replace": "**Use the `poteto-agent` subagent for any subagent you spawn $1inside a playbook step.** Where your harness has no subagent by that name, spawn a general one that first reads the poteto-mode skill in full."
           },
           {
             "find": "with `subagent_type: \\\"poteto-agent\\\"`",
@@ -167,24 +160,16 @@
             "replace": "set their own subagent type"
           },
           {
-            "find": "Every spawn is a Task subagent with `subagent_type: generalPurpose` and",
-            "replace": "Every spawn is a general-purpose subagent with"
+            "find": "one Task subagent with `subagent_type: generalPurpose` and",
+            "replace": "one general-purpose subagent with"
           },
           {
-            "find": "`Task` (calls?), `subagent_type: generalPurpose`,",
-            "replace": "general-purpose subagent $1,"
-          },
-          {
-            "find": "gets `subagent_type: generalPurpose`, `readonly: true`, and",
-            "replace": "is a general-purpose subagent with `readonly: true` and"
+            "find": "a Task subagent or",
+            "replace": "a subagent or"
           },
           {
             "find": "with `subagent_type: generalPurpose`, ",
             "replace": "as general-purpose subagents with "
-          },
-          {
-            "find": "Every spawn is `generalPurpose` with",
-            "replace": "Every spawn is a general-purpose subagent with"
           },
           {
             "find": "\\bthe (?:`Task`|Task) tool\\b",
@@ -195,20 +180,20 @@
             "replace": "subagent $1"
           },
           {
-            "find": "in the `Task` response body",
-            "replace": "in the subagent's response"
-          },
-          {
             "find": "a `Task` subagent",
             "replace": "a subagent"
           },
           {
-            "find": "\\(omit Task `model`\\)",
-            "replace": "(omit the subagent's `model`)"
+            "find": "\\(omit Task `model` and spawn `generalPurpose`\\)",
+            "replace": "(omit the subagent's `model` and spawn a general-purpose subagent)"
           },
           {
-            "find": "About to `AskQuestion` on",
-            "replace": "About to ask the user about"
+            "find": "omit `model` and spawn `generalPurpose`",
+            "replace": "omit `model` and spawn a general-purpose subagent"
+          },
+          {
+            "find": "Spawn each adversary as `generalPurpose`\\.",
+            "replace": "Spawn each adversary as a general-purpose subagent."
           },
           {
             "find": "the `AskQuestion` tool",
@@ -235,10 +220,6 @@
             "replace": "via your skill-authoring skill and unslop"
           },
           {
-            "find": "new skill via create-skill",
-            "replace": "new skill"
-          },
-          {
             "find": "A `create-skill`-style test/iterate benchmark loop",
             "replace": "A test/iterate benchmark loop like your skill-authoring skill's"
           },
@@ -255,28 +236,16 @@
             "replace": "Your skill-authoring skill alone"
           },
           {
-            "find": "`create-skill`",
-            "replace": "your skill-authoring skill"
-          },
-          {
             "find": "the `deslop` skill from the `cursor-team-kit` plugin \\(`/deslop`\\)",
             "replace": "the `deslop` skill, `/deslop`, when installed"
-          },
-          {
-            "find": "`cursor-team-kit` publishes `control-cli`",
-            "replace": "The control skills are `control-cli`"
-          },
-          {
-            "find": "\\(browser / Electron / web UIs\\)\\. For bug fixes",
-            "replace": "(browser / Electron / web UIs), when installed. For bug fixes"
           },
           {
             "find": "- `/deslop`, `control-cli`, and `control-ui` ship in the `cursor-team-kit` plugin\\.",
             "replace": "- `/deslop`, `control-cli`, and `control-ui` are separate skills, installed on their own."
           },
           {
-            "find": " \\(from `cursor-team-kit`\\)",
-            "replace": ""
+            "find": "`/deslop` from the `cursor-team-kit` plugin",
+            "replace": "`/deslop`, when installed"
           },
           {
             "find": " from `cursor-team-kit`",
@@ -295,24 +264,12 @@
             "replace": "among this workspace's chat transcripts"
           },
           {
-            "find": "in the `agent-transcripts/` directory the system prompt names",
-            "replace": "among this workspace's chat transcripts"
-          },
-          {
             "find": "The system prompt names the workspace's `agent-transcripts/` directory\\. Use only that path\\.",
             "replace": "Use only this workspace's chat transcripts."
           },
           {
-            "find": "local transcripts under `agent-transcripts/`",
-            "replace": "this workspace's chat transcripts"
-          },
-          {
             "find": "(Do not|Don't) glob across `~/\\.cursor/projects/\\*/`",
             "replace": "$1 read other workspaces' transcripts"
-          },
-          {
-            "find": "<agent-transcripts>",
-            "replace": "<transcripts>"
           },
           {
             "find": "\\(`\\.cursor/skills/verify-<app>/`\\)",
@@ -325,10 +282,6 @@
           {
             "find": "\\.cursor/skills/verify-",
             "replace": "<project-skills>/verify-"
-          },
-          {
-            "find": "\\(under `\\.cursor/skills/`, `~/\\.cursor/skills/`, or `~/\\.cursor/plugins/`\\)",
-            "replace": "(under your project or user skills folder, or a plugin's folder)"
           },
           {
             "find": "for `\\.cursor/skills/\\*\\*/\\*-mode/SKILL\\.md` and `~/\\.cursor/skills/\\*-mode/SKILL\\.md` matching",
@@ -379,38 +332,18 @@
             "replace": "1. Install the pstack plugin the way your harness installs plugins."
           },
           {
-            "find": "pstack is built for Cursor\\. Its skills use the Agent Skills format, so other tools can read them\\. But most workflow skills, including `/poteto-mode`, `/how`, `/why`, and `/teach`, spawn Cursor subagents with per-role models, and Custom Modes and `/loop` are Cursor features, so those parts may not work there\\.",
-            "replace": "pstack was written for one harness, and this copy is worded for any. Most workflow skills, including `/poteto-mode`, `/how`, `/why`, and `/teach`, spawn subagents with per-role models; where your harness cannot pick a model per subagent, they run on the parent model."
+            "find": "^pstack is built for Cursor, and it also installs in Claude Code with .*$",
+            "replace": "pstack was written for one harness, and this copy is worded for any. A step that needs a feature your harness lacks, such as Bugbot or Automations, is skipped with a one-line note.",
+            "flags": "m"
+          },
+          {
+            "find": "^Other tools can read the skills, because they use the Agent Skills format\\. But most workflow skills, including (.*?), spawn Cursor subagents, some with per-role models, and Custom Modes and `/loop` are Cursor features, so those parts may not work there\\.$",
+            "replace": "Most workflow skills, including $1, spawn subagents, some with per-role models; where your harness cannot pick a model per subagent, they run on the parent model.",
+            "flags": "m"
           },
           {
             "find": "Cursor cloud agent",
             "replace": "cloud agent"
-          },
-          {
-            "find": "the Cursor dashboard",
-            "replace": "your harness's dashboard"
-          },
-          {
-            "find": "a Cursor restart",
-            "replace": "a restart"
-          },
-          {
-            "find": "from the Cursor environment",
-            "replace": "from your harness"
-          },
-          {
-            "find": "the `mcps/` directory Cursor exposes for enabled MCP servers",
-            "replace": "your harness's MCP settings for enabled servers"
-          },
-          {
-            "find": "^name: Poteto Mode$",
-            "replace": "name: poteto-mode",
-            "flags": "m"
-          },
-          {
-            "find": "^name: Make Bot UI$",
-            "replace": "name: make-bot-ui",
-            "flags": "m"
           }
         ],
         "forbid": [
