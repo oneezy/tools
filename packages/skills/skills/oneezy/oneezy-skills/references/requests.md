@@ -11,7 +11,7 @@
 | add X to my playground, play with X, test this skill | **Playground**: copy |
 | make a skill that does X in my playground | **Playground**: create |
 | remove X from my playground | **Playground**: remove |
-| move X from my playground into oneezy (or trident) | **Playground**: promote |
+| move X from my playground into oneezy | **Playground**: promote |
 | update my ChatGPT plugins | inside ChatGPT, `references/chatgpt-update.md`; on a host without Plugin Creator, tell him to type `@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release` in a ChatGPT chat |
 | what is installed, what is missing, am I done | `status` (the end-of-run `status --json` shows the same) |
 | clean up my branches | `branches --plan`, show it, then `branches` on his yes (needs `GITHUB_TOKEN` or `GH_TOKEN`; ADR-0013) |

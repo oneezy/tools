@@ -9,7 +9,7 @@ Justin's agent skills and the third-party skills he uses, in one library. Vocabu
 ```
 npx skills add oneezy/skills                 # Justin's own skills, for anyone
 npx --yes @oneezy/skills-sync@latest         # the whole library on one of Justin's machines, from the latest release, no clone
-/plugin marketplace add oneezy/skills        # Claude Code: plugins oneezy, trident, play, matt-pocock, pstack, diagram-design, frontend-design
+/plugin marketplace add oneezy/skills        # Claude Code: plugins oneezy, play, matt-pocock, pstack, diagram-design, frontend-design
 codex plugin marketplace add oneezy/skills   # Codex: the same
 ```
 
@@ -21,7 +21,7 @@ Each harness gets the library one way (ADR-0007): Claude Code the plugins switch
 
 | Path | What |
 |---|---|
-| `skills/<plugin>/<skill>/` | own skills, grouped by the plugin that packages them: `oneezy/` holds Justin's seven, `trident/` the two for the Trident monorepo, `play/` the playground (every skill in it named `play-<name>`; empty until Justin tries one) |
+| `skills/<plugin>/<skill>/` | own skills, grouped by the plugin that packages them: `oneezy/` holds Justin's own, `play/` the playground (every skill in it named `play-<name>`; empty until Justin tries one) |
 | `skills/<plugin>/<skill>/SKILL.md` | the skill, in bare Agent Skills form (plus optional `scripts/`, `references/`, `agents/openai.yaml`) |
 | `skills/<plugin>/<skill>/flow.yaml` | what the skill does today: steps with stable ids, references, outcomes |
 | `skills-sync.json` | the config: the library, the two switches (`generate.skills`, `generate.plugins`), third-party sources with their selections, renames, pins, held `version` and attribution files, and the plugins |

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Oneezy Component"
+  short_description: "Plan a component, utility or route and get Justin's yes before building"
+policy:
+  allow_implicit_invocation: true
