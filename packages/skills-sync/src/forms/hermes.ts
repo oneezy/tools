@@ -1,27 +1,3 @@
-// Hermes's form: the library's plugins from GitHub (ADR-0007; oneezy/skills#68 said go). For every plugin the release
-// lists: `hermes plugins install <repo>/dist/hermes/<id> --no-enable --ref <release commit>` (the Hermes rendering build
-// writes beside plugins/<id>: the same package without metadata.internal, which Hermes's portable loader rejects), then
-// `hermes plugins enable <id>`, then verification: hermes itself lists the plugin enabled, the folder carries the
-// release's version, skill set and NOTICE.md (its sha256 is in release.json; every file but the skills' SKILL.md is byte
-// for byte the package's), and every skill passes Hermes's portable rules. Only then do the loose links in <home>/skills
-// whose names the plugin carries, and whose targets are a library copy or gone, come out; a real folder or a foreign
-// link of that name is reported and left, and so is every link or folder no plugin of the release carries (one line
-// each, adopt or delete by hand). Every install runs plain first, so Hermes's security scan has its say (it scans before
-// it checks whether the plugin is there); a `caution` verdict on the library's own plugin is answered once with --force
-// for the same identifier and commit, and one note per plugin keeps it in sight; `dangerous` is a red line (tools#193). A
-// plugin behind the release is re-installed at the new commit the same way: when the scan passes, Hermes refuses the
-// plain call with "already exists", and the --force retry moves the pin (`update` refuses a pinned install) with no
-// note; a plain call refused for any other reason is a red line, never retried. One ahead of the release (installed by
-// hand from main) is a note and stays. After the installs, hermes's own listing must show each one enabled and pinned
-// to the commit.
-// The plugin list is pluginsFor() (the release's skills-sync.json narrows it), the rendering folder the config's
-// renderings.hermes (dist/hermes when it names none), and a link is the tool's by machine.ts's libraryCopy, as on Codex.
-// Before the first install of a run, GitHub is asked once whether the release commit carries the rendering at all: until
-// the library's first release built with this tool it does not, and that is one note, not seven failed clones. A
-// failed step is a conflict and the loose links stay; nothing hermes did not install for this library is ever touched.
-// --plan runs no hermes command that changes anything; a steady-state sync (every plugin current, nothing redundant)
-// asks hermes nothing but its --help probe and GitHub nothing beyond the release.
-// Hermes lists a plugin's skills as agent-plugin-<id>-<sha256(id)[:8]>:<skill>; the bare /<skill> is a loose skill's.
 import fs from "node:fs";
 import path from "node:path";
 import { HERMES_PATH, hermesSkillProblems } from "../build.js";
@@ -41,7 +17,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
   const out: Action[] = [];
   if (!release)
     return [{ kind: "note", path: where("plugins"), note: "not compared; the latest release was not read" }];
-  // no hermes to run: a note, as Codex's form says it (the harness folder is there; whether Hermes is is not for this run)
   if (!state.cli)
     return [
       { kind: "note", path: where("plugins"), note: `no ${cli.bin} on PATH; nothing installed, loose links kept` },
@@ -64,7 +39,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
   const plugins = pluginsFor(release, h.id);
   const rendering = renderingOf(release);
 
-  // 1. what each plugin needs, from the probe alone: nothing runs yet
   type Need = { p: ReleasePlugin; have: CliPlugin | undefined; install: string | null; ahead: boolean };
   const needs: Need[] = [];
   for (const p of plugins) {
@@ -75,7 +49,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       fail(what, `${folder} is a link, not a plugin hermes installed; left alone, loose links kept`);
       continue;
     }
-    // a folder hermes does not list as a portable plugin (no plugin.json) is not this tool's either: --force would replace it
+    // hermes --force would replace a folder it did not install
     if ((have && !have.install) || (!have && lexists(folder))) {
       fail(what, `${folder} was not installed through hermes plugins; left alone, loose links kept`);
       continue;
@@ -89,7 +63,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       continue;
     }
     if (have && isAhead(have, p, rendering)) {
-      // installed by hand from main, which runs ahead of releases/latest: nothing to pin it back to
       out.push({
         kind: "note",
         path: where(what),
@@ -101,8 +74,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
     needs.push({ p, have, install: have ? behind(have, p, release, rendering) : "not installed", ahead: false });
   }
 
-  // 2. the release commit must carry the rendering before anything is installed from it: one GitHub question, asked
-  // only when an install is due (the library's releases before the first one built with this tool have none)
   if (needs.some((n) => n.install) && !(await hasRendering(github, release, rendering))) {
     out.push({
       kind: "note",
@@ -112,7 +83,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
     return out;
   }
 
-  // 3. install and enable, in id order
   /** the plugins installed (or found installed and current) this run, to verify before any link goes */
   const candidates: Need[] = [];
   /** the plugins installed (or, on --plan, that would be) this run */
@@ -130,15 +100,8 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
           ? `${have.version ?? "no version"} -> ${p.version ?? "no version"} at ${commit}; ${n.install}`
           : `${p.version ?? "no version"} at ${commit}`,
       };
-      // The library's own plugin, from its Hermes rendering at the release commit (the identifier and ref are built
-      // here, never read from the machine). Every install runs plain first, so Hermes's security scan has its say: it
-      // scans the clone before it checks whether the plugin is already there (hermes_cli/plugins_cmd_install.py,
-      // _install_plugin_core). The plain call is retried once with --force, for this same identifier and commit and the
-      // library's own rendering path only (tools#193), when Hermes's scan said `caution` (the library's plugins that
-      // ship scripts get one; with no terminal its y/N reads no), fresh install or re-install alike, or, over this
-      // tool's own install (checked above), when Hermes said the plugin already exists: the scan passed, and --force is
-      // how a pinned install moves. `dangerous` is never retried; Hermes refuses it under --force anyway. A same-named
-      // plugin from anywhere else never gets here.
+      // Hermes scans before it checks whether the plugin exists, so every install runs plain first; with no
+      // terminal a caution's y/N reads no, and --force is also how a pinned install moves
       const first = plan ? null : cli.install(run, identifier, { ref: release.commit });
       let done = first;
       let forced = false;
@@ -151,8 +114,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
         done = cli.install(run, identifier, { ref: release.commit, force: true });
         forced = true;
       }
-      // Hermes prints the verdict only when the scan stops an install: the plain call's, kept through the --force one
-      // (which says nothing of the caution it answered)
+      // Hermes prints the verdict only when the scan stops an install; the --force retry does not repeat it
       const scan = done?.scan ?? first?.scan ?? null;
       if (done && !done.ok) {
         fail(
@@ -167,9 +129,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
         continue;
       }
       out.push(action);
-      // the scan stays visible: one line naming the plugin, not a red one (it was installed); a caution is not a clean
-      // bill, so the line says what was overridden, and what Hermes printed with the verdict, its findings, goes with it
-      // (--json: diagnostic)
       if (scan)
         out.push({
           kind: "note",
@@ -180,7 +139,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
         });
       installed.push(p.id);
     } else if (!n.ahead) out.push({ kind: "skip", path: where(what), note: `installed, ${p.version ?? "no version"}` });
-    // a fresh install is "not enabled" (--no-enable); a re-install keeps the list entry it had
+    // a fresh install is --no-enable; a re-install keeps the list entry it had
     const activation = have?.activation ?? "not enabled";
     if (activation !== "enabled") {
       out.push({ kind: "install", path: where(what), note: "enable" });
@@ -191,7 +150,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
     }
     candidates.push(n);
   }
-  // the names Hermes gives the skills a plugin brings, said once, when a plugin was (or would be) installed
   if (installed.length)
     out.push({
       kind: "note",
@@ -201,9 +159,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
         `/${hermesNamespace(installed[0])}:<skill>; namespaces: ${installed.map(hermesNamespace).join(", ")}`,
     });
 
-  // 4. verification. hermes is asked to list only when something hinges on it: a plugin was installed or enabled this
-  // run, or a loose link or folder of a plugin's skill is there to judge; a steady-state sync asks nothing (list
-  // resolves the catalog over the network on every call)
+  // hermes plugins list resolves the catalog over the network on every call
   /** skill -> the plugin that carries it, once that plugin is verified (on plan: would be, after the installs) */
   const carried = new Map<string, string>();
   const changed = out.some((a) => a.kind === "install");
@@ -213,7 +169,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
   if (plan) {
     for (const n of candidates) for (const s of n.p.skills) carried.set(s, n.p.id);
   } else if (candidates.length && (changed || redundant)) {
-    // verify before any link goes: hermes's own listing says enabled, and the folder is the release's package
     const listed = cli.list(run);
     const now = listed ? hermesPlugins(home) : [];
     for (const { p, ahead } of candidates) {
@@ -233,19 +188,16 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
             : installed.includes(p.id) && pinProblem(row, disk, release.commit)
               ? pinProblem(row, disk, release.commit)
               : ahead
-                ? null // a newer package than the release's: its own files, not the release's, are what it holds
+                ? null
                 : (behind(disk, p, release, rendering) ?? skillsProblem(disk, p));
       if (reason) {
         fail(what, `installed but not verified (${reason}); loose links kept`, undefined);
         continue;
       }
-      // an ahead plugin carries the release's skills it still has
       for (const s of p.skills) if (!ahead || disk!.skills.includes(s)) carried.set(s, p.id);
     }
   }
 
-  // 5. what is in <home>/skills: the tool's own links (a library copy, or gone) go once their plugin verified; anything
-  // else is reported, one line each, and left
   const carrier = (skill: string) => plugins.find((p) => p.skills.includes(skill));
   for (const l of state.loose) {
     if (!l.target) {
@@ -266,7 +218,6 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       });
       continue;
     }
-    // the plugin did not verify this run: its lines said the links stay
     if (!carried.has(l.name)) continue;
     if (!copy) {
       out.push({

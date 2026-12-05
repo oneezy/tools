@@ -1,10 +1,3 @@
-// Codex's form (tools#150): sync adds the library's marketplace from GitHub, installs every plugin of the latest
-// release, upgrades them when a newer release exists, verifies each through Codex's own listing and prompt input, and
-// only then removes the copies of their skills in ~/.agents/skills and the deprecated ~/.codex/skills; .system and every
-// folder that is not the library's stay, the latter listed for Justin to adopt or delete. The CLI runs as a process on
-// the pretend machine (test/machine.ts) with the fake codex on PATH and the fake GitHub; the fake codex clones its
-// marketplace from a pretend GitHub checkout laid down by `githubClone`. The tests assert what a user sees: the fake
-// codex's calls and its own `plugin list --json` afterwards, files and links, printed lines, --json, exit codes.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -140,7 +133,6 @@ test("on a machine with nothing installed, sync adds the marketplace from GitHub
   assert.equal(r.status, 0, r.stderr);
   assert.equal(calls(r, ADD_MARKETPLACE), 1, JSON.stringify(r.calls));
   for (const id of ["matt-pocock", "oneezy", "play"]) assert.equal(calls(r, addPlugin(id)), 1, JSON.stringify(r.calls));
-  // in the release's order, after the marketplace; no upgrade and no removal on a fresh machine
   const writes = r.calls.filter(mutating).map((c) => c.slice(1).join(" "));
   assert.deepEqual(writes, [
     "plugin marketplace add oneezy/skills --json",
@@ -150,7 +142,6 @@ test("on a machine with nothing installed, sync adds the marketplace from GitHub
   ]);
   assert.deepEqual(installed(m), ALL_17);
   assert.deepEqual(marketplaces(m), [[MKT, "git", "https://github.com/oneezy/skills.git"]]);
-  // what the user reads: the marketplace, each plugin at its version, the block, one summary
   const out = lines(r);
   assert.ok(
     out.some(
@@ -167,9 +158,7 @@ test("on a machine with nothing installed, sync adds the marketplace from GitHub
     ),
     r.stdout,
   );
-  // the block, the session hook, the marketplace, three plugins
   assert.equal(out.at(-1), "6 changed, 0 already right, 0 left alone");
-  // status agrees: current, nothing listed twice, exit 0
   const s = await cli(m, ["status", "--json"]);
   assert.equal(s.status, 0, s.stdout);
   const codex = (s.json as unknown as StatusJson).harnesses.codex;
@@ -253,7 +242,6 @@ test("a user-only skill (policy.allow_implicit_invocation: false) is loaded thou
       actions(r).filter((a) => a.kind === "conflict" || a.path.includes("marketplace")),
       [{ kind: "install", path: `Codex: marketplace ${MKT}`, note: "from GitHub oneezy/skills" }],
     );
-    // Codex keeps it out of the model's skill list, as the real one does; it still runs it as $oneezy-merge
     const prompt = JSON.stringify(fakeCli(m, "codex", ["debug", "prompt-input"]).json);
     assert.ok(prompt.includes("oneezy:oneezy-status") && !prompt.includes("oneezy:oneezy-merge"), prompt);
     assert.ok(!lexists(copy), "the old copy goes once its plugin verified");
@@ -263,7 +251,6 @@ test("a user-only skill (policy.allow_implicit_invocation: false) is loaded thou
     const again = await cli(m, []);
     assert.equal(again.status, 0, again.stderr);
     assert.deepEqual(again.calls.filter(mutating), []);
-    // the skill gone from the copy Codex runs is missing all the same: the policy alone verifies nothing
     const cache = path.join(m.codexHome, "plugins", "cache", MKT, "oneezy", "0.43.1");
     fs.rmSync(path.join(cache, "skills", "oneezy-merge"), { recursive: true });
     const gone = await cli(m, ["status"]);
@@ -285,13 +272,11 @@ test("the user-only skills come from the version folder Codex runs, and only fro
       if (yaml !== null) fs.writeFileSync(path.join(dir, "agents", "openai.yaml"), yaml);
     };
     const off = "policy:\n  allow_implicit_invocation: false\n";
-    // semver, not text order: 0.10.0 is above 0.9.0; a name Codex refuses ("no version") and a file are no versions
     skill("0.9.0", "old-only", off);
     skill("0.10.0", "merge", off);
     skill("no version", "bogus", off);
     fs.writeFileSync(path.join(base, "9.9.9"), "");
     assert.deepEqual(codexUserOnlySkills(home, MKT, "oneezy"), ["merge"]);
-    // what Codex reads as false and what it does not (a string, a nested or misplaced key, no SKILL.md, no file)
     skill("0.10.0", "crlf", "# user-only\r\npolicy:\r\n  allow_implicit_invocation: False # FALSE too\r\n");
     skill("0.10.0", "quoted", 'policy:\n  allow_implicit_invocation: "false"\n');
     skill("0.10.0", "visible", "policy:\n  allow_implicit_invocation: true\n");
@@ -301,13 +286,11 @@ test("the user-only skills come from the version folder Codex runs, and only fro
     skill("0.10.0", "no-yaml", null);
     skill("0.10.0", "broken", "policy: [\n");
     assert.deepEqual(codexUserOnlySkills(home, MKT, "oneezy"), ["crlf", "merge"]);
-    // `local` wins over every version, as in Codex
+    // Codex runs `local` over every version
     skill("local", "dev", off);
     assert.deepEqual(codexUserOnlySkills(home, MKT, "oneezy"), ["dev"]);
-    // the prompt input's skills and the user-only ones, once each
     assert.deepEqual(codexLoadedSkills(home, MKT, "oneezy", ["status", "dev"]), ["dev", "status"]);
-    // no copy, or a marketplace or id that is not one folder name, reads nothing (an empty marketplace would make
-    // path.join read cache/oneezy as if it were a plugin)
+    // path.join drops an empty marketplace and would read cache/oneezy as a plugin
     assert.deepEqual(codexUserOnlySkills(home, MKT, "trident"), []);
     const other = path.join(home, "plugins", "cache", "oneezy", "local", "skills", "x");
     fs.mkdirSync(path.join(other, "agents"), { recursive: true });
@@ -331,7 +314,6 @@ test("a newer release triggers one marketplace upgrade for the harness: a plugin
       ["design@oneezy-skills", null, true, "git"],
       ["oneezy@oneezy-skills", "0.43.1", true, "git"],
     ]);
-    // the library moves: release-18 on GitHub, main at its commit
     own.addRelease(newer);
     githubClone(m, newer);
     const r = await cli(m, []);
@@ -344,7 +326,6 @@ test("a newer release triggers one marketplace upgrade for the harness: a plugin
       ["design@oneezy-skills", null, true, "git"],
       ["oneezy@oneezy-skills", "0.43.2", true, "git"],
     ]);
-    // the plugins verified at the new release: status is green, and the next sync has nothing to do
     const s = await cli(m, ["status"]);
     assert.equal(s.status, 0, s.stdout);
     const again = await cli(m, []);
@@ -357,7 +338,6 @@ test("a newer release triggers one marketplace upgrade for the harness: a plugin
 });
 
 test("a plugin ahead of the latest release (the marketplace snapshot is main) is a note, not an upgrade: its skills verify it and the sync converges", async () => {
-  // GitHub's latest release is 17; main, which the marketplace snapshots, already carries release-18's plugins
   const own = await startFakeGithub({ repo: "oneezy/skills", releases: [older], contents: {} });
   try {
     const m = machine({ github: own }, newer);
@@ -427,8 +407,6 @@ test("errors the marketplace upgrade reports are a conflict: the plugin it could
 test("library copies go only after the plugin carrying them verifies: a failed plugin add is a conflict and keeps that plugin's copies, the next sync removes them", async () => {
   const m = machine();
   oldSkillsSync(m);
-  // the four copies the tool left: a link into ~/.skills-sync, one into a checkout (in Codex's old folder), a dangling
-  // link, and a real folder with the release's own SKILL.md
   const viaHome = looseLink(m, "codex", "oneezy-status");
   const checkout = libraryCheckout(m);
   const viaCheckout = looseLink(
@@ -451,7 +429,6 @@ test("library copies go only after the plugin carrying them verifies: a failed p
     conflicts.map((a) => [a.path, a.note]),
     [["Codex: plugin oneezy@oneezy-skills", "codex plugin add failed; its copies stay"]],
   );
-  // oneezy's copies stay; matt-pocock verified, so its link into the checkout and the dangling one went
   assert.ok(isLink(viaHome), "the link to the library copy of oneezy-status stays");
   assert.ok(fs.existsSync(path.join(copy, "SKILL.md")), "the real copy of oneezy-merge stays");
   assert.equal(lexists(viaCheckout), false, viaCheckout);
@@ -470,7 +447,6 @@ test("library copies go only after the plugin carrying them verifies: a failed p
     ["play@oneezy-skills", "0.43.0", true, "git"],
   ]);
 
-  // codex works again: oneezy installs and verifies, and its two copies go
   const r = await cli(m, ["--json"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(calls(r, addPlugin("oneezy")), 1);
@@ -485,7 +461,6 @@ test("library copies go only after the plugin carrying them verifies: a failed p
   );
   assert.equal(lexists(viaHome), false);
   assert.equal(lexists(copy), false);
-  // the library the link pointed into is untouched: only the link went
   assert.ok(fs.existsSync(path.join(m.base, "old-library", ".agents", "skills", "oneezy-status", "SKILL.md")));
   assert.deepEqual(installed(m), ALL_17);
 });
@@ -510,7 +485,6 @@ test("each skill name is listed once afterwards: status shows no duplicate, no l
       "matt-pocock@oneezy-skills 1.3.1 (latest 1.3.1)",
       "oneezy@oneezy-skills 0.43.1 (latest 0.43.1)",
       "play@oneezy-skills 0.43.0 (latest 0.43.0)",
-      // the hook and the block the sync wrote (tools#155 lists them in status; the trust is a manual step, not a line)
       `session hook in ${path.join(m.codexHome, "hooks.json")}, new in Codex, not trusted yet (manual step below)`,
       `global block in ${path.join(m.codexHome, "AGENTS.md")} current`,
     ],
@@ -527,9 +501,7 @@ test(".system and dot-named folders are never listed or touched; a folder that i
   const hidden = skillFolder(m, "codex", ".hidden", codexLegacySkills(m));
   const own = skillFolder(m, "codex", "my-own", codexLegacySkills(m));
   const mine = skillFolder(m, "codex", "mine-too");
-  // a library skill's name, but not the library's bytes: Justin's to judge
   const edited = skillFolder(m, "codex", "tdd", codexLegacySkills(m));
-  // the release's files and one more of Justin's: not the library's copy either
   const extra = releaseCopy(m, "codex", "grilling", r17, codexLegacySkills(m));
   fs.writeFileSync(path.join(extra, "my-notes.md"), "mine\n");
   const elsewhere = looseLink(m, "codex", "elsewhere", path.join(m.base, "elsewhere", "elsewhere"));
@@ -543,7 +515,6 @@ test(".system and dot-named folders are never listed or touched; a folder that i
   assert.deepEqual(snapshot(system), systemBefore);
   assert.deepEqual(snapshot(hidden), hiddenBefore);
   assert.ok(!JSON.stringify(r.json).includes(".system") && !JSON.stringify(r.json).includes(".hidden"), r.stdout);
-  // the notes about Codex's skill folders: not the form's own lines, not the session hook's trust step
   const notes = actions(r).filter(
     (a) => a.kind === "note" && !a.path.startsWith("Codex") && a.path !== hooksFile(m, "codex"),
   );
@@ -567,7 +538,6 @@ test(".system and dot-named folders are never listed or touched; a folder that i
     actions(r).filter((a) => a.kind === "remove" || a.kind === "delete"),
     [],
   );
-  // the text run says the same, one line per folder
   const text = await cli(m, []);
   assert.equal(text.status, 0);
   assert.equal(
@@ -579,14 +549,13 @@ test(".system and dot-named folders are never listed or touched; a folder that i
 
 test("an old marketplace of the library's name registered from a local folder is replaced by the GitHub one; the plugins Codex kept are reinstalled from it", async () => {
   const m = machine();
-  // the old tool's form: ~/.skills-sync registered as the marketplace, one plugin installed from it, behind
   const root = path.dirname(
     path.dirname(
       installedPlugin(m, "codex", "oneezy", { version: "0.43.0", skills: ["oneezy-merge", "oneezy-status"] }),
     ),
   );
   assert.deepEqual(marketplaces(m), [[MKT, "local", root]]);
-  // the fake answers as codex 0.162.1: another local source of the same name is refused until the old one goes
+  // as codex 0.162.1: a second local source of the same name is refused until the old one goes
   const refused = fakeCli(m, "codex", [
     "plugin",
     "marketplace",
@@ -646,7 +615,7 @@ test("the ChatGPT account's copy of a library plugin is left as it is and noted 
     ["oneezy@created-by-me-remote", "0.43.1", true, "local"],
     ...ALL_17.slice(1),
   ]);
-  // status still lists the skills twice, as a note: Codex loads both copies, the price of ChatGPT in sync
+  // Codex loads both copies
   const s = await cli(m, ["status", "--json"]);
   const codex = (s.json as unknown as StatusJson).harnesses.codex;
   assert.deepEqual(
@@ -673,7 +642,7 @@ test("when codex cannot list its marketplaces, the add is asked again and answer
   const text = await cli(m, [], env);
   assert.equal(lines(text).at(-1), "0 changed, 6 already right, 0 left alone");
   assert.deepEqual(installed(m), ALL_17);
-  // the fake answers as codex 0.162.1: the same source again is already added, exit 0
+  // as codex 0.162.1: the same source again is already added, exit 0
   const again = fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/skills", "--json"]);
   assert.deepEqual([again.status, again.json?.alreadyAdded], [0, true]);
 });
@@ -716,7 +685,6 @@ test("a library plugin Codex has disabled is left disabled and noted; its copies
   const m = machine();
   oldSkillsSync(m);
   const link = looseLink(m, "codex", "oneezy-status");
-  // installed as the user would, then switched off in Codex
   assert.equal(fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/skills", "--json"]).status, 0);
   assert.equal(fakeCli(m, "codex", ["plugin", "add", "oneezy@oneezy-skills", "--json"]).status, 0);
   codexPluginEnabled(m, "oneezy@oneezy-skills", false);

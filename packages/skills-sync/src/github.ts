@@ -1,8 +1,3 @@
-// The one GitHub REST client the machine commands use. Every network call goes through it, so a test stands a fake
-// GitHub in with one environment variable: SKILLS_SYNC_GITHUB_API names the base URL (default https://api.github.com).
-// A token comes from GITHUB_TOKEN, else GH_TOKEN, and is sent as a bearer token when present; without one the public
-// release endpoints still answer, at GitHub's anonymous rate limit. Node's global fetch does the work, through
-// proxy.ts's tunnel when HTTPS_PROXY (or HTTP_PROXY) applies: Node's fetch alone ignores those variables.
 import { proxyFetch } from "./proxy.js";
 import { VERSION } from "./version.js";
 
@@ -62,7 +57,6 @@ export function github(env: NodeJS.ProcessEnv = process.env, fetchImpl: typeof f
     ...(token ? { authorization: `Bearer ${token}` } : {}),
     ...(body !== undefined ? { "content-type": "application/json" } : {}),
   });
-  // the one place a request is made, so headers, the timeout and the error shape are the same for every call
   const request = async (
     path: string,
     accept: string,

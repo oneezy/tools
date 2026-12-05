@@ -1,7 +1,3 @@
-// develop setup, status and remove: a project connected to the one editable Library, run through the built CLI on a
-// pretend machine. The Library is a temp folder with two own Groups; the projects are temp git repositories. Tests
-// assert links and their targets, the record and the exclusions on disk, git's view of the project, the --json
-// status, the exit code, and that the Library's source and every Harness folder stay as they were.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -95,7 +91,6 @@ test("setup links two projects to the one Library, so an edit through either ali
     fs.readFileSync(path.join(alias(b), "skills", "play", "play-hi", "SKILL.md"), "utf8"),
     skill("play-hi", "edited through a"),
   );
-  // nothing in any Harness folder, and git sees no new file in either project
   assert.deepEqual([snapshot(m.claudeHome), snapshot(m.codexHome)], harnesses);
   for (const p of [a, b]) assert.equal(gitIn(p, "status", "--porcelain", "--untracked-files=all"), "?? README.md\n");
 });
@@ -158,14 +153,11 @@ test("repeated setup changes nothing, and a later setup can change the selection
 
 test("setup refuses a foreign path or another Library, and changes nothing", async () => {
   const { m, lib, a, b, plain, develop } = machineWithProjects();
-  // a: the alias is a real folder of the project's own
   write(path.join(alias(a), "notes.md"), "mine\n");
-  // b: the alias is a link somewhere else
   const elsewhere = path.join(m.base, "elsewhere");
   fs.mkdirSync(elsewhere);
   fs.mkdirSync(path.join(b, ".agents"));
   fs.symlinkSync(elsewhere, alias(b), "dir");
-  // plain: connected to another Library already
   const other = path.join(m.base, "other-library");
   fs.cpSync(lib, other, { recursive: true });
   assert.equal((await develop(plain, "setup", "play", "--repo", other)).status, 0);
@@ -214,7 +206,6 @@ test("remove restores the project as it was, keeps later edits and the source, a
   );
   assert.deepEqual(snapshot(a), before);
 
-  // b, edited by hand since setup: its own exclude line and file stay; the alias it replaced is its own now
   fs.appendFileSync(path.join(b, ".git", "info", "exclude"), "/scratch/\n");
   write(path.join(b, ".agents", "mine.md"), "mine\n");
   fs.unlinkSync(alias(b));
@@ -426,7 +417,7 @@ test("a global install's launcher connects only the project it is run in", async
   const win = process.platform === "win32";
   // Windows runs the .cmd shims through the shell, which needs every path quoted
   const q = (x: string) => (win ? `"${x}"` : x);
-  // --prefix as a flag, not only the env var: on Windows an inherited NPM_CONFIG_PREFIX can win over npm_config_prefix
+  // on Windows an inherited NPM_CONFIG_PREFIX can win over npm_config_prefix, so --prefix too
   const installed = spawnSync(
     win ? "npm.cmd" : "npm",
     ["install", "--global", "--prefix", q(prefix), "--no-audit", "--no-fund", "."],
@@ -515,7 +506,6 @@ test("an adapter's commands run after setup's planned actions and before the rec
       return {
         ...r,
         commands: () => {
-          // the alias (applied by core) is in place, the record is not written yet
           seen.push(isLink(alias(a)), fs.existsSync(record(a)));
           return commands();
         },

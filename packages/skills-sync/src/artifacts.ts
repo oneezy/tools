@@ -1,7 +1,3 @@
-// build --artifacts: the upload archives. One ZIP per built plugin under artifacts/, holding the package under a folder
-// named after the plugin; releases.json, which says what each archive is and what was last uploaded; and
-// <id>.changes.md when the recorded upload holds a file the new archive lacks. artifacts/ is generated and ignored by
-// git: it is never part of a check, and a build owns only the files of these three shapes inside it.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

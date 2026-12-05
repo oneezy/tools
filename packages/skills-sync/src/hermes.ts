@@ -1,10 +1,4 @@
-// Hermes's own records, read and never written (hermes writes them through its plugins commands): the plugins under
-// <home>/plugins/<id>/ with their root plugin.json, the row plugins/.install-metadata.json keeps per install (the clone
-// URL and subdirectory, the revision, whether --ref pinned it), and the activation lists in config.yaml (plugins.enabled
-// is the opt-in list, plugins.disabled the deny-list that wins). Reading them needs no hermes on PATH and no network:
-// `hermes plugins list` resolves the plugin catalog over the network on every call, so the probe reads the files and the
-// form asks the CLI once, after it installed. Shapes from hermes-agent v0.21.6 (docs/research/hermes-plugin-format.md in
-// oneezy/skills).
+// Hermes's own records, read and never written; shapes from hermes-agent v0.21.6
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

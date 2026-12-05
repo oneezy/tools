@@ -1,6 +1,3 @@
-// Links are directory symlinks first, junctions when Windows refuses one (EPERM: no Developer Mode, not elevated) or
-// when the mode asks for one; POSIX has only symlinks. The link mode is a library command's (--symlinks, --junctions)
-// for the links it makes inside a checkout.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

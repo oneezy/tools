@@ -1,4 +1,3 @@
-// Explicit handoff of Skills/Status's historical loose links to verified native plugins.
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -171,7 +170,6 @@ export function migrateAliases(
     ? readReceipt(receiptFile, allowed)
     : { version: 1, kind: "skills-sync-aliases", library: lib.root, links: [] };
   if (!samePath(receipt.library, lib.root)) throw new Error("Receipt belongs to a different reviewed library");
-  // Skills chains to Status: preflight every selected alias on a host before changing either one's discovery.
   const prepared = new Map<string, ReturnType<typeof verifiedReplacement>>();
   const blocked = new Map<string, Map<string, unknown>>();
   for (const item of selected) {

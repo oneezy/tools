@@ -1,12 +1,3 @@
-// build: the plugin form, written into the library from skills-sync.json. One package per plugin under plugins/<id>/
-// (an own group's skills, or a source's working-set copies), with the three host manifests, LICENSE and NOTICE.md; when
-// the config opts in (renderings.hermes), its Hermes rendering under dist/hermes/<id>/ (the same package without
-// metadata.internal, which Hermes's portable loader rejects; `dist` is a folder the skills CLI never scans, so each
-// skill is still listed once); and the two root catalogs that point at ./plugins/<id>; and, on request, the upload
-// archives under artifacts/. Every output is computed in memory first and compared with disk, so a build with nothing
-// new is silent and --check is the same computation that writes nothing. A new output ships behind a library opt-in so
-// that the publish guard (ADR-0008: this build's --check against the library's main) stays strict for a library that
-// has not opted in yet.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -221,14 +212,12 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
   if (result.off) return result;
   const overlap = renderingOverlap(lib, config);
   if (overlap) {
-    // nothing is built: the Hermes pass would delete or write inside the Development builds
     const rendering = hermesRoot(lib.root, hermesPath(config)!);
     report.add({ kind: "conflict", path: rendering, note: `${overlap}; nothing built` });
     if (opts.check) result.drift = [path.relative(lib.root, rendering).split("\\").join("/")];
     return result;
   }
-  const changes = new Report(); // what differs from disk, applied unless checking
-  // a check never looks at artifacts/: the archives are upload material, generated and ignored by git
+  const changes = new Report();
   const artifacts = opts.artifacts && !opts.check;
   const built: Built[] = [];
   const rendering = hermesPath(config);
@@ -236,7 +225,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
   result.skipped = [...empty.keys()];
   const ids = Object.keys(config.plugins).filter((id) => !empty.has(id));
   if (opts.plugins || artifacts) {
-    // a declared group with no skills yet (a new playground) is skipped, not a conflict: one line, a removal when it once had a package
     for (const [id, note] of empty) {
       const dir = path.join(lib.plugins, id);
       if (!opts.plugins || !lexists(dir)) changes.add({ kind: "note", path: dir, note });
@@ -262,13 +250,11 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
         const source = pkg.origin.id;
         for (const { rel, ...h } of pkg.forbidden)
           result.forbidden.push({ source, path: `plugins/${id}/${rel}`, ...h });
-        // two plugins packaging one source see the same skills: each unused rule is named once
         for (const u of pkg.unused)
           if (!result.unusedRules.some((x) => x.source === u.source && x.rule === u.rule)) result.unusedRules.push(u);
       }
       const disk = diskFiles(dir);
       if (disk.links.length) {
-        // never followed, never written through: a link inside the package is a conflict and the package is left alone
         for (const l of disk.links)
           changes.add({
             kind: "conflict",
@@ -277,8 +263,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
           });
         continue;
       }
-      // a package whose files are unchanged keeps the version and commit it was built with: the HEAD moves with every
-      // commit of the library, and a rebuild after one must not rewrite packages whose inputs did not change
       const version = pkg.origin.kind === "source" ? pkg.origin.version : (config.library?.version ?? null);
       if (pkg.origin.kind === "own" && version === null) {
         changes.add({
@@ -299,7 +283,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
         reconcile(changes, dir, disk.files, files, opts.check);
         if (rendering) hermesRendering(lib, rendering, id, files, changes, opts.check);
       }
-      // the archive is made from the same files, so it is the package build writes, at the version its manifests carry
       built.push({
         id,
         version: at.version,
@@ -310,7 +293,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     }
   }
   if (opts.plugins) {
-    // packages, and Hermes renderings, for ids no longer in the config; a link there was not built here and is left alone
     for (const root of [lib.plugins, ...(rendering ? [hermesRoot(lib.root, rendering)] : [])]) {
       if (!isDir(root)) continue;
       for (const n of fs.readdirSync(root).sort(cmp)) {
@@ -337,7 +319,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
   }
   if (artifacts) archives(lib, config, built, changes);
   report.merge(changes);
-  // --check: every write and delete is drift, and so is every package that cannot be built (a conflict)
   if (opts.check)
     result.drift = changes.actions
       .filter((a) => a.kind !== "skip" && a.kind !== "note")
@@ -359,7 +340,6 @@ export type DevelopmentPackage =
  */
 export function developmentPackage(lib: Library, config: Config, id: string): DevelopmentPackage {
   const report = new Report();
-  // a note about the package as a whole names the plugin, never the release folder plugins/<id>
   const where = (p: string) =>
     p === path.join(lib.plugins, id) ? id : path.relative(lib.root, p).split("\\").join("/");
   const notes = () => report.actions.filter((a) => a.kind === "note").map((a) => `${where(a.path)}: ${a.note}`);
@@ -423,7 +403,6 @@ function resolvePackage(lib: Library, config: Config, id: string, report: Report
     });
     return null;
   }
-  // the source's adapt rules, compiled once; a pattern that is not a regular expression stops the package
   const adapt = compileAdapt(src.adapt ?? {}, `sources.${plugin.source}.adapt`);
   if (!adapt.ok) {
     report.add({ kind: "conflict", path: where, note: `${adapt.errors.join("; ")}; package not built` });
@@ -442,7 +421,6 @@ function resolvePackage(lib: Library, config: Config, id: string, report: Report
     });
     return null;
   }
-  // the working-set copies of this source's selected skills, renames applied; the lock says which copy is this source's
   const locked = lib.lock()?.sources[plugin.source!];
   const lock = locked?.repo === src.repo ? locked : undefined;
   if (!lock || lock.commit !== meta.commit) {
@@ -464,7 +442,6 @@ function resolvePackage(lib: Library, config: Config, id: string, report: Report
   }
   const skills = new Map<string, Map<string, Buffer>>();
   const perSkill: Record<string, string> = {};
-  // a "*" source packages what the lock took from upstream
   for (const s of selection(src, lockedUpstream(lock.skills))) {
     const copy = path.join(lib.agents, s.name);
     const entry = lock?.skills[s.name];
@@ -772,7 +749,6 @@ export function withInternal(md: string): string {
   else {
     const rest = lines[i].slice("metadata:".length).trim();
     if (rest && !rest.startsWith("#") && rest !== "{}") {
-      // a flow map on one line: {a: b} -> {a: b, internal: true}
       const flow = /internal:/.test(rest)
         ? rest.replace(/internal:\s*[^,}]*/, "internal: true")
         : rest.replace(/\s*}$/, (m) => `, internal: true${m}`);
@@ -819,12 +795,10 @@ export function forHermes(md: string, folder: string): string {
     }
     const rest = l.slice("metadata:".length).trim();
     if (rest && !rest.startsWith("#")) {
-      // a flow map on one line: its string entries, or nothing
       const kept = flowStrings(rest);
       if (kept) out.push(`metadata: ${kept}`);
       continue;
     }
-    // a block map: the deeper-indented lines that follow are its entries
     let j = i + 1;
     while (j < lines.length && /^\s+\S/.test(lines[j])) j++;
     const kept = stringEntries(lines.slice(i + 1, j));
@@ -846,13 +820,11 @@ function stringEntries(children: string[]): string[] {
   const indent = /^\s*/.exec(children[0])![0].length;
   for (let k = 0; k < children.length;) {
     const m = /^(\s+)([^\s#][^:]*?):(?:\s+(.*))?$/.exec(children[k]);
-    // the entry runs until the next line at its own indent: a nested map, a list or a wrapped scalar belongs to it
     let e = k + 1;
     while (e < children.length && /^\s*/.exec(children[e])![0].length > indent) e++;
     const entry = children.slice(k, e);
     k = e;
     if (!m || m[1].length !== indent) {
-      // a comment, or a line that is not an entry: kept as written
       out.push(...entry);
       continue;
     }

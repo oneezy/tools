@@ -1,7 +1,3 @@
-// The session start and the dev-mode scripts of oneezy-skills (scripts/start.sh, branches.sh, install.sh, dev.sh,
-// push-skills.sh), run as a harness runs them: through bash (Git Bash on Windows), against temporary repositories
-// cloned from temporary bare origins. The scripts are copied into a pretend oneezy/tools checkout, so the one they
-// find is that one. vp, gh and the Skills Sync CLI are stand-ins on PATH that record how they were called.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
@@ -58,8 +54,6 @@ function commit(m, cwd, file, text, message = `edit ${file}`) {
   return git(m, cwd, 'rev-parse', 'HEAD');
 }
 
-// A bare origin with main, dev and (unless next is false) next, each a commit ahead of the one before, and a clone of
-// it in the pretend dev folder, on `on`.
 function repo(m, name, {next = true, on = 'dev'} = {}) {
   const origin = join(m.root, `${name}.git`);
   const seed = join(m.root, `${name}-seed`);
@@ -82,7 +76,6 @@ function repo(m, name, {next = true, on = 'dev'} = {}) {
   return {origin, seed, work};
 }
 
-// One more commit on origin's `branch`, made from the seed clone.
 function advance(m, r, branch, file = `${branch}-more.txt`, text = 'more\n') {
   git(m, r.seed, 'checkout', '-q', branch);
   git(m, r.seed, 'pull', '-q', '--ff-only', 'origin', branch);
@@ -107,7 +100,6 @@ function stub(m, name, body) {
   return file;
 }
 
-// A pretend oneezy/tools checkout beside the projects, holding the skill's scripts where the release puts them.
 function tools(m) {
   const t = repo(m, 'tools', {next: false});
   write(join(t.seed, 'packages/skills/skills-sync.json'), '{}\n');
@@ -118,9 +110,7 @@ function tools(m) {
   git(m, t.seed, 'push', '-q', 'origin', 'dev');
   git(m, t.work, 'pull', '-q', '--ff-only');
   cpSync(SCRIPTS, join(t.work, SKILL_SCRIPTS), {recursive: true});
-  // the copied scripts and a built CLI are not edits, as the release's files and dist are not in a real checkout
   write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/oneezy-skills/\npackages/skills-sync/dist/\n');
-  // origin speaks for github.com/oneezy/tools, as a real tools checkout's does
   git(m, t.work, 'remote', 'set-url', 'origin', 'https://github.com/oneezy/tools.git');
   git(m, t.work, 'config', `url.${t.origin}.insteadOf`, 'https://github.com/oneezy/tools.git');
   return {...t, scripts: join(t.work, SKILL_SCRIPTS)};
@@ -183,13 +173,10 @@ test('a integration branch with commits origin lacks is never moved; one that on
 test('merged local branches go, each named with its old tip; kept names, unmerged work and worktrees stay', () => {
   const m = machine();
   const r = repo(m, 'app', {on: 'next'});
-  // merged by ancestry
   git(m, r.work, 'branch', 'feat/2-done', 'origin/next');
-  // squash-merged: the branch's change is on next byte for byte, in another commit
   git(m, r.work, 'checkout', '-q', '-b', 'feat/3-squashed', 'origin/next');
   const squashed = commit(m, r.work, 'three.txt', 'three\n');
   advance(m, r, 'next', 'three.txt', 'three\n');
-  // unmerged, and merged ones whose names are kept
   git(m, r.work, 'checkout', '-q', '-b', 'feat/4-open', 'origin/next');
   commit(m, r.work, 'four.txt', 'four\n');
   for (const name of ['research/x', 'prototype/y', 'z-keep', 'feat/5-held']) git(m, r.work, 'branch', name, 'origin/next');
@@ -249,7 +236,6 @@ test("on startup a new thread's fresh claude branch moves onto origin's integrat
   assert.equal(tip(m, wt, 'HEAD'), tip(m, wt, 'origin/next'));
   assert.match(out, /thread branch claude\/t1 moved onto origin\/next/);
 
-  // a thread branch with work of its own never moves
   const wt2 = join(r.work, '.claude/worktrees/t2');
   git(m, r.work, 'worktree', 'add', '-q', '-b', 'claude/t2', wt2, 'dev');
   const own = commit(m, wt2, 'work.txt', 'thread work\n');
@@ -317,14 +303,13 @@ test('install says so when vp fails, or is not there', () => {
   write(join(app, 'package.json'), '{}\n');
   stub(m, 'vp', 'echo "ERR_PNPM_OUTDATED_LOCKFILE lockfile is out of date"; exit 1');
   assert.match(bash(m, join(SCRIPTS, 'install.sh'), [app]), /warning: .*failed \(exit 1, no node_modules yet\): ERR_PNPM_OUTDATED_LOCKFILE/);
-  // a failed or cut-off install leaves node_modules newer than the lockfile; the next run still tries again
   stub(m, 'vp', 'mkdir -p node_modules && touch node_modules/.modules.yaml');
   assert.match(bash(m, join(SCRIPTS, 'install.sh'), [app]), /dependencies installed \(the last install did not finish/);
   assert.equal(bash(m, join(SCRIPTS, 'install.sh'), [app]), '');
   rmSync(join(app, 'node_modules'), {recursive: true});
   stub(m, 'vp', 'echo "ERR_PNPM_OUTDATED_LOCKFILE lockfile is out of date"; exit 1');
   bash(m, join(SCRIPTS, 'install.sh'), [app]);
-  // a PATH without vp, built from the folders bash finds its tools in (off Windows, where PATH is one list of folders)
+  // off Windows only, where PATH is one list of the folders bash finds its tools in
   if (process.platform === 'win32') return;
   rmSync(join(m.bin, 'vp'));
   const path = ['git', 'date', 'sed', 'dirname'].map(dirnameOf).join(delimiter);
@@ -401,7 +386,7 @@ test('a second session start does not sync the skills while the first one does',
   assert.match(out, /skills: another session start is syncing them/);
 });
 
-// The hook entry's script as Skills Sync writes it for Claude Code (hooks.ts hookCommand), with a home's two folders.
+// a copy of what skills-sync's hooks.ts hookCommand writes for Claude Code
 const entry = (claude, codex, id) =>
   `IFS=; f=; for s in '${codex}'/plugins/cache/*/oneezy/*/skills/oneezy-skills/scripts/start.sh ` +
   `'${claude}'/plugins/synced/*/oneezy/skills/oneezy-skills/scripts/start.sh; do test -f $s && f=$s; done; ` +
@@ -443,7 +428,6 @@ test("Codex's start.sh hands over to the newest version it keeps, 0.54.10 before
   assert.equal(bash(m, join(at('0.54.10'), 'start.sh'), ['codex'], {env}).trim(), 'newest hook');
 });
 
-// gh as the PC has it: signed in, answering the two calls push-skills.sh makes
 function fakeGh(m, {open = ''} = {}) {
   const calls = join(m.root, 'gh-calls');
   stub(m, 'gh', [
@@ -477,7 +461,6 @@ test("push-skills.sh sends tools' skill edits to dev as a pull request and leave
   assert.equal(git(m, t.origin, 'show', `${branch}:packages/skills/skills/oneezy/x/references/new.md`), 'new reference');
   assert.match(readFileSync(calls, 'utf8'), /-X POST \/repos\/oneezy\/tools\/pulls/);
 
-  // the pull request merges; the next run over tools drops the landed edits and fast-forwards dev
   git(m, t.seed, 'fetch', '-q', 'origin', branch);
   git(m, t.seed, 'checkout', '-q', 'dev');
   git(m, t.seed, 'merge', '-q', '--squash', 'FETCH_HEAD');
@@ -505,7 +488,6 @@ test('pushing again while the pull request is open adds a commit to the same bra
   assert.match(out, /added to https:\/\/github.com\/oneezy\/tools\/pull\/7/);
   assert.equal(git(m, t.origin, 'rev-parse', `${branch}^`), first);
   assert.doesNotMatch(readFileSync(calls, 'utf8'), /POST/);
-  // the same edits again: nothing new
   assert.match(bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work}), /already wait in/);
 });
 

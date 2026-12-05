@@ -1,7 +1,4 @@
-// A ZIP writer for the upload archives, with no dependency: every entry stored (no compression), one fixed timestamp,
-// entries in path order. The same files give the same bytes on every machine, so an archive's hash says whether it
-// changed. Layout per the ZIP specification (APPNOTE.TXT): local file headers with their data, the central directory,
-// the end record. No ZIP64, no directory entries (a path implies its folders), no symlinks (the caller never passes one).
+// Layout per the ZIP specification (APPNOTE.TXT); no ZIP64, no directory entries, no symlinks
 import { cmp } from "./sources.js";
 
 /** 1980-01-01 00:00:00, the earliest moment the DOS format holds: date = (year - 1980) << 9 | month << 5 | day. */
@@ -55,8 +52,8 @@ export function zip(files: Map<string, Buffer>): Buffer {
     common.writeUInt16LE(name.length, 22);
     common.writeUInt16LE(0, 24);
     const local = Buffer.concat([u32(0x04034b50), common, name, data]);
-    // central header: signature, version made by (2.0, DOS), the common part, then comment length, disk, internal
-    // and external attributes (all zero) and where the local header starts
+    // central header: signature, version made by (2.0, DOS), the common part, then comment length, disk, internal and external
+    // attributes (all zero) and the local header's offset
     const tail = Buffer.alloc(14);
     tail.writeUInt32LE(offset, 10);
     central.push(Buffer.concat([u32(0x02014b50), u16(VERSION), common, tail, name]));

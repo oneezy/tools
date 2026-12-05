@@ -1,10 +1,4 @@
-// The latest release of the skills library, read from GitHub: what every machine should have. The release's
-// release.json asset (schema 3, written by .github/scripts/release.mjs in oneezy/skills) names each plugin with its
-// version and the sha256 of every file it carries; the skills are the files matching skills/<name>/SKILL.md. The
-// library's committed skills-sync.json at the release's commit is read beside it (ADR-0012): the settings a machine
-// takes from the release, which harnesses to serve and which plugins each gets, and the catalog name the library's
-// build gives its marketplaces. Read once per run, passed down, never written to disk: there is no library on a
-// machine.
+// release.json is schema 3, written by .github/scripts/release.mjs in the library
 import { GitHubError, type GitHub } from "./github.js";
 
 export const DEFAULT_REPO = "oneezy/skills";

@@ -1,8 +1,3 @@
-// The few pieces of Codex's config.toml that development setup reads and writes, by text, as hooks.ts reads it: which
-// plugin switches a file sets ([plugins."<name>@<marketplace>"] enabled = ...), which projects the user trusted, and
-// the two marked blocks skills-sync owns in a project's .codex/config.toml: `pnpm skills:dev`'s (develop.ts) and develop
-// setup's (develop-codex.ts). Anything this cannot read is reported, never rewritten.
-
 /** `pnpm skills:dev`'s block in a workspace's .codex/config.toml (develop.ts). */
 export const SKILLS_DEV_START = "# skills-sync:development:start";
 export const SKILLS_DEV_END = "# skills-sync:development:end";
@@ -36,8 +31,7 @@ export function withBlock(text: string, start: string, end: string, block: strin
   return `${head}${block}\n`;
 }
 
-// a TOML key: a basic or literal string, or a bare key
-const KEY = String.raw`(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))`;
+const TOML_KEY = String.raw`(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([A-Za-z0-9_-]+))`;
 const keyText = (m: RegExpExecArray, at: number) =>
   m[at] !== undefined ? JSON.parse(`"${m[at]}"`) : (m[at + 1] ?? m[at + 2]);
 
@@ -51,11 +45,10 @@ export function pluginSwitches(toml: string): Map<string, boolean | null> {
   const set = (id: string, v: boolean | null) => {
     if (!out.has(id) || v !== null) out.set(id, v);
   };
-  const header = new RegExp(String.raw`^\s*\[\s*plugins\s*\.\s*${KEY}\s*(\.[^\]]*)?\]`);
+  const header = new RegExp(String.raw`^\s*\[\s*plugins\s*\.\s*${TOML_KEY}\s*(\.[^\]]*)?\]`);
   const enabled = /^\s*enabled\s*=\s*(true|false)\s*(?:#.*)?$/;
-  // under [plugins]: "<id>".enabled = ... or "<id>" = { ... }; at the top: the same behind plugins.
   const keyed = (prefix: string) =>
-    new RegExp(String.raw`^\s*${prefix}${KEY}\s*(?:\.\s*enabled\s*=\s*(true|false)|[.=])`);
+    new RegExp(String.raw`^\s*${prefix}${TOML_KEY}\s*(?:\.\s*enabled\s*=\s*(true|false)|[.=])`);
   let table: string | null = "";
   let id: string | null = null;
   let sub = false;
@@ -94,7 +87,7 @@ export function pluginSwitches(toml: string): Map<string, boolean | null> {
 /** The project folders a user config.toml trusts ([projects."<path>"] trust_level = "trusted"). */
 export function trustedProjects(toml: string): string[] {
   const out: string[] = [];
-  const header = new RegExp(String.raw`^\s*\[\s*projects\s*\.\s*${KEY}\s*\]`);
+  const header = new RegExp(String.raw`^\s*\[\s*projects\s*\.\s*${TOML_KEY}\s*\]`);
   let project: string | null = null;
   for (const line of toml.split(/\r?\n/)) {
     const m = header.exec(line);
@@ -112,7 +105,7 @@ export function trustedProjects(toml: string): string[] {
  */
 export function disabledIn(toml: string, id: string): string | null {
   const lines = toml.split("\n");
-  const header = new RegExp(String.raw`^\s*\[\s*plugins\s*\.\s*${KEY}\s*\]\s*(?:#.*)?\r?$`);
+  const header = new RegExp(String.raw`^\s*\[\s*plugins\s*\.\s*${TOML_KEY}\s*\]\s*(?:#.*)?\r?$`);
   const at = lines.findIndex((l) => {
     const m = header.exec(l);
     return !!m && keyText(m, 1) === id;

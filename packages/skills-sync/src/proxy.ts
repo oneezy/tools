@@ -1,13 +1,4 @@
-// GitHub behind a proxy. Node's global fetch ignores HTTPS_PROXY and HTTP_PROXY unless NODE_USE_ENV_PROXY=1 is set
-// (and only on a Node new enough to read it), and the cloud setup line sets neither: a run there went straight to
-// GitHub and was refused. So the machine commands honour the variables themselves, on every Node from 20.11 on and on
-// Windows alike, with Node's own modules only: HTTPS_PROXY (or https_proxy) for an https URL, HTTP_PROXY (or
-// http_proxy) for an http one, NO_PROXY (or no_proxy) naming the hosts that are reached directly. An https request goes
-// through a CONNECT tunnel, TLS end to end with the host (so NODE_EXTRA_CA_CERTS and the host's certificate check apply
-// as they do without a proxy); an http one is sent to the proxy in absolute form. A user:password in the proxy URL is
-// sent as Proxy-Authorization. Redirects are followed here, each hop deciding afresh whether it goes through the proxy;
-// a hop to another origin goes without Authorization and Cookie, as Node's own fetch does (a release asset redirects to
-// a storage host that must never see the token). No proxy for a URL: the global fetch, as before.
+// Node's global fetch ignores HTTPS_PROXY unless NODE_USE_ENV_PROXY=1, which the cloud setup line does not set
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -47,7 +38,6 @@ export function noProxy(host: string, port: number, list: string): boolean {
       const base = ipv4(cidr[1]);
       const bits = Number(cidr[2]);
       if (ip === null || base === null || bits > 32) continue;
-      // the same network: the addresses agree in their first `bits` bits
       const size = 2 ** (32 - bits);
       if (Math.floor(ip / size) === Math.floor(base / size)) return true;
       continue;
@@ -97,12 +87,12 @@ export function proxyFetch(env: Env = process.env, direct: typeof fetch = fetch)
     let headers = init.headers;
     for (let hop = 0; hop < 10; hop++) {
       const proxy = proxyFor(url, env);
-      // no proxy for this hop: the global fetch takes it from here, redirects and all
       if (!proxy) return direct(url, { ...init, headers, method, body, redirect: "follow" } as RequestInit);
       const res = await viaProxy(url, proxy, { ...init, headers, method, body });
       const location = res.headers.get("location");
       if (![301, 302, 303, 307, 308].includes(res.status) || !location) return res;
       const next = new URL(location, url);
+      // a release asset redirects to a storage host that must never see the token
       if (next.origin !== url.origin) headers = withoutCredentials(headers);
       url = next;
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === "POST")) {

@@ -1,6 +1,3 @@
-// build --artifacts: one deterministic archive per built plugin under artifacts/, the record of what each is
-// (releases.json), and a note when the recorded ChatGPT release holds a file the new archive lacks (<id>.changes.md).
-// The archives are read back here by a reader written from the ZIP specification, not by the tool's own code.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -251,12 +248,10 @@ test("two builds of the same input give byte-identical archives and record, from
   const v1 = "0.1.0";
   assert.deepEqual([...first.keys()].sort(), [`oneezy-${v1}.zip`, "releases.json", `up-${v1}.zip`]);
 
-  // the same input, built again with no output of the first build left
   for (const d of ["artifacts", "plugins", ".claude-plugin", ".agents/plugins"])
     fs.rmSync(path.join(root, d), { recursive: true });
   assert.equal(cli(...ALL, "--quiet").status, 0);
   assert.ok(same(files("artifacts"), first), "byte-identical archives and releases.json");
-  // and the archives alone, from the packages on disk
   fs.rmSync(path.join(root, "artifacts"), { recursive: true });
   assert.equal(cli("build", "--artifacts", "--quiet").status, 0);
   assert.ok(same(files("artifacts"), first));
@@ -265,12 +260,10 @@ test("two builds of the same input give byte-identical archives and record, from
   assert.equal(again.status, 0, again.stderr);
   assert.deepEqual(changes(again), [], "a second run writes nothing");
 
-  // the build is committed; HEAD moves; no package input did: the archives stay as they are
   library.commit("built");
   assert.deepEqual(changes(cli(...ALL, "--json")), []);
   assert.ok(same(files("artifacts"), first));
 
-  // one own skill edited and committed
   const upPackage = files("plugins/up");
   write("skills/oneezy/own-one/SKILL.md", skillMd("own-one", "edited"));
   const cfg = CONFIG();
@@ -315,7 +308,7 @@ const MIT =
   "MIT License\n\nCopyright (c) 2026 oneezy\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n";
 
 test("the archives do not depend on the checkout's line endings: a clone git converts to CRLF (core.autocrlf=true) and one it leaves as committed (core.autocrlf=false) give the archives and the record of the library they were cloned from, byte for byte; every text file is archived with LF, a shell script and the library's LICENSE among them, and so is one committed with CRLF, in the library or upstream; a binary file and a file with mixed line endings travel as they are; the working set keeps upstream's bytes", () => {
-  // both repositories commit byte for byte here, whatever this machine's git settings say, so a CRLF file can be committed as one
+  // commit byte for byte whatever this machine's git config says
   library.git("config", "core.autocrlf", "false");
   up.git("config", "core.autocrlf", "false");
   fs.writeFileSync(path.join(up.dir, "skills", "a", "windows.txt"), "upstream\r\nwith CRLF\r\n");
@@ -407,7 +400,6 @@ test("the archives do not depend on the checkout's line endings: a clone git con
       "a third-party file committed with CRLF: LF in the package",
     );
   }
-  // the committed package is the same form: what an archive holds is what plugins/<id> holds
   assert.equal(files("plugins/oneezy").get("skills/own-one/notes/crlf.txt")!.toString("utf8"), "one\ntwo\n");
   assert.equal(files("plugins/up").get("skills/a/windows.txt")!.toString("utf8"), "upstream\nwith CRLF\n");
 });
@@ -475,7 +467,6 @@ test("artifacts/releases.json records per plugin its archive, sha256, version, s
     "a release without files, or with every file still there, gets no note",
   );
 
-  // the record corrected: nothing lacking, the note goes; a plugin without a recorded release says null
   config({ releases: { up: { ...recorded, files: ["up/plugin.json", "skills/a/SKILL.md"] } } });
   const fixed = cli("build", "--artifacts", "--json");
   assert.equal(fixed.status, 0, fixed.stderr);
@@ -503,7 +494,6 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
     "the archive holds the package build would write",
   );
 
-  // a check: artifacts/ is neither drift nor touched, whatever it holds
   assert.equal(cli("build", "--quiet").status, 0);
   write("artifacts/releases.json", "{}\n");
   fs.rmSync(path.join(root, "artifacts", `up-${version}.zip`));
@@ -517,20 +507,17 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
   }
   assert.deepEqual(JSON.parse(cli("build", "--check", "--artifacts", "--json").stdout).drift, []);
 
-  // --plan says what it would write and writes nothing
   fs.rmSync(path.join(root, "artifacts"), { recursive: true });
   const plan = cli("build", "--artifacts", "--plan");
   assert.equal(plan.status, 0, plan.stderr);
   assert.ok(plan.stdout.includes(`oneezy-${version}.zip`) && /^plan: 3 would change/m.test(plan.stdout), plan.stdout);
   assert.deepEqual(artifacts(), []);
 
-  // the plugin form switched off: nothing is built, so there is nothing to archive
   config({ generate: { skills: true, plugins: false } });
   assert.equal(cli("build", "--artifacts").status, 0);
   assert.deepEqual(artifacts(), []);
   config();
 
-  // a link inside a skill folder: never followed, so not in the archive; one report line says so
   const link = path.join(root, "skills", "oneezy", "own-two", "linked");
   fs.symlinkSync(path.join(root, "skills", "oneezy", "own-one", "scripts"), link, "junction");
   const linked = cli("build", "--artifacts", "--json");
@@ -548,7 +535,6 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
   assert.ok(archive().includes("oneezy/skills/own-two/SKILL.md"));
   fs.rmSync(link);
 
-  // what the build owns in artifacts/ and no longer produces goes; anything else stays
   write("artifacts/oneezy-0.0.0+nogit.zip", "an older archive");
   write("artifacts/gone-0.7.0+0123456789ab.zip", "a plugin no longer in the config");
   write("artifacts/gone.changes.md", "a stale note");
@@ -571,7 +557,6 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
     ["gone-0.7.0+0123456789ab.zip", "gone.changes.md", "oneezy-0.0.0+nogit.zip"],
   );
 
-  // a plugin of the config that cannot be built this run (its snapshot is not there) keeps the archive it has, as its package is kept
   fs.rmSync(path.join(root, "upstream"), { recursive: true });
   const partial = cli("build", "--artifacts", "--json");
   assert.equal(partial.status, 1, "a package that cannot be built fails the run");

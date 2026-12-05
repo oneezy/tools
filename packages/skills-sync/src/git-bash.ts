@@ -1,8 +1,5 @@
-// Git Bash by its full path on Windows (CODING_STANDARDS.md, Scripts): a bare `bash` there can resolve to
-// System32\bash.exe, which starts WSL, with other files, line endings and permissions. The search is the workspace's
-// scripts/git-bash.mjs findBash, carried here because the published package cannot reach a script of the workspace:
-// Git for Windows' bin\bash.exe beside a git.exe on PATH, then under Program Files, then under LOCALAPPDATA, never
-// anything under SystemRoot.
+// a bare `bash` on Windows can resolve to System32\bash.exe, which starts WSL. Carried from the workspace's
+// scripts/git-bash.mjs findBash: the published package cannot reach a workspace script
 import { existsSync } from "node:fs";
 import path from "node:path";
 

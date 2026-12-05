@@ -1,5 +1,3 @@
-// build: the plugin form written into the library from skills-sync.json. plugins/<id>/ per plugin (an own group or a
-// source), the two root catalogs, --check as the drift gate. The library is a temp git repository; upstream is another.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -87,7 +85,6 @@ const MIT =
 const CONFIG = () => ({
   version: 1,
   library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
-  // the Hermes rendering is an opt-in (tools#153): this fixture library takes it, so every test below sees dist/hermes
   renderings: { hermes: "dist/hermes" },
   sources: {
     up: {
@@ -228,7 +225,6 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "skills/up-tdd/SKILL.md",
   ]);
 
-  // fix d1: every copy carries metadata.internal: true; everything else byte for byte, a rename keeps its rewritten name
   assert.equal(
     read("plugins/oneezy/skills/own-one/SKILL.md"),
     "---\nname: own-one\ndescription: mine\nmetadata:\n  internal: true\n---\nmine\n",
@@ -248,10 +244,7 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "---\nname: a\ndescription: a skill\nmetadata:\n  internal: true\n---\ndo the thing\n",
   );
 
-  // the Hermes rendering beside each package (tools#153): the same files without the Claude and Codex manifests, each
-  // skill's SKILL.md without metadata.internal (Hermes's portable loader takes only string-valued metadata) and with
-  // name set to its folder; every other file byte for byte the package's, so the release's sha256 of NOTICE.md tells an
-  // installed Hermes copy is the release's package
+  // Hermes's portable loader takes only string-valued metadata, so its SKILL.md drops metadata.internal
   assert.deepEqual(Object.keys(tree(path.join(root, "dist", "hermes", "oneezy"))), [
     "NOTICE.md",
     "plugin.json",
@@ -297,7 +290,6 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "the NOTICE says where the Hermes copy is, how it installs and what Hermes calls its skills",
   );
 
-  // the version of a new package: 0.1.0+<sha12> of the library's HEAD
   const version = "0.1.0";
 
   const portable = json(path.join(root, "plugins", "oneezy", "plugin.json"));
@@ -345,7 +337,6 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "no version, so Claude Code tracks commits",
   );
 
-  // the source plugin: license from the attribution file, the upstream repo and commit in the NOTICE
   const upPortable = json(path.join(root, "plugins", "up", "plugin.json"));
   assert.equal(upPortable.license, "MIT");
   assert.equal(upPortable.extensions["com.openai"].interface.shortDescription, "Up's skills");
@@ -363,7 +354,6 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
   assert.ok(ownNotice.includes(library.head()), "an own plugin records the library commit");
   assert.ok(ownNotice.includes("metadata.internal"));
 
-  // an own plugin with no LICENSE in the library: none in the package, one reported line, still built
   assert.ok(!fs.existsSync(path.join(root, "plugins", "oneezy", "LICENSE")));
   assert.ok(
     actions(r).some((a) => a.kind === "note" && /LICENSE/.test(a.note ?? "") && /oneezy/.test(a.path)),
@@ -414,7 +404,6 @@ test("build is idempotent and deterministic: a second build changes nothing byte
   assert.deepEqual(tree(path.join(root, "plugins")), first);
   assert.match(JSON.parse(second.stdout).versions.oneezy, /^0\.1\.0$/, second.stdout);
 
-  // the build is committed; the HEAD moves; the packages' inputs did not: nothing is rewritten, the versions stay
   library.commit("built");
   assert.match(json(path.join(root, "plugins", "oneezy", "plugin.json")).version, /^0\.1\.0$/);
   const after = cli("build", "--json");
@@ -423,7 +412,6 @@ test("build is idempotent and deterministic: a second build changes nothing byte
   assert.deepEqual(tree(path.join(root, "plugins")), first);
   assert.deepEqual(changes(cli("build", "--check", "--json")), [], "and --check agrees");
 
-  // one own skill edited and committed: its package moves to the new version; the source package is untouched
   write("skills/oneezy/own-one/SKILL.md", "---\nname: own-one\ndescription: mine\n---\nmine, edited\n");
   authoredVersion("0.2.0");
   library.commit("edit own-one");
@@ -469,7 +457,6 @@ test("build is idempotent and deterministic: a second build changes nothing byte
   assert.equal(read("dist/hermes/oneezy/NOTICE.md"), read("plugins/oneezy/NOTICE.md"));
   assert.deepEqual(changes(cli("build", "--json")), [], "settled");
 
-  // a removed own skill leaves its package; a package for an id dropped from the config goes
   fs.rmSync(path.join(root, "skills", "oneezy", "own-two"), { recursive: true });
   write("plugins/old/plugin.json", "{}\n");
   write("plugins/old/skills/x/SKILL.md", "---\nname: x\n---\n");
@@ -520,7 +507,6 @@ test("build --check computes every output in memory, prints each drifted path an
   assert.equal(drifted.status, 1, "drift exits 1");
   const lines = drifted.stdout.split("\n").filter((l) => l.startsWith("drift"));
   const paths = lines.map((l) => l.replace(/^drift\s+/, "").trim()).sort();
-  // content drift is independent of the declared semantic version
   assert.deepEqual(paths, [
     ".agents/plugins/marketplace.json",
     "dist/hermes/oneezy/skills/own-one/SKILL.md",
@@ -545,7 +531,6 @@ test("build --check computes every output in memory, prints each drifted path an
   assert.ok(read("plugins/oneezy/skills/own-one/SKILL.md").includes("edited after the build"));
   assert.ok(read("dist/hermes/oneezy/skills/own-one/SKILL.md").includes("edited after the build"));
   assert.equal(read("dist/hermes/up/skills/b/SKILL.md"), "---\nname: b\ndescription: b skill\n---\ndo the thing\n");
-  // --check --catalogs looks at the catalogs only
   write("plugins/up/skills/a/SKILL.md", "drifted again\n");
   assert.equal(cli("build", "--check", "--catalogs").status, 0, "catalogs are clean");
   assert.equal(cli("build", "--check", "--plugins").status, 1, "the package is not");
@@ -567,7 +552,6 @@ test("without renderings.hermes in skills-sync.json the build is what it was: no
   assert.equal(check.status, 0, check.stdout + check.stderr);
   const checked = cli("check");
   assert.match(checked.stdout, /^check: clean, 3 own skills, 0 flows, 18 generated files as built$/m, checked.stdout);
-  // the opt-in: the renderings appear and every NOTICE gains its paragraph; the packages' other files stay
   config();
   const on = cli("build", "--json");
   assert.equal(on.status, 0, on.stderr);
@@ -585,20 +569,16 @@ test("without renderings.hermes in skills-sync.json the build is what it was: no
   assert.deepEqual(fs.readdirSync(path.join(root, "dist", "hermes")).sort(), ["oneezy", "up"]);
   assert.ok(read("plugins/oneezy/NOTICE.md").includes("`dist/hermes/oneezy/`"));
   assert.equal(cli("build", "--check").status, 0);
-  // every library command this tool version runs accepts the key (an older tool refuses it as unknown, which is why the
-  // tool ships before the key lands in the library)
   const frozen = cli("refresh", "--frozen", "--quiet");
   assert.equal(frozen.status, 0, frozen.stderr);
-  // 18 package and catalog files, and the 11 of the two renderings (the up package has three skills)
+  // 18 package and catalog files plus the 11 of the two renderings
   assert.match(cli("check").stdout, /^check: clean, 3 own skills, 0 flows, 29 generated files as built$/m);
-  // a key the schema does not know is still refused by every one of them, a typo of this one included
   config({ ...CONFIG(), rendering: { hermes: "dist/hermes" } });
   for (const args of [["refresh", "--frozen", "--quiet"], ["build", "--check"], ["check"]]) {
     const typo = cli(...args);
     assert.equal(typo.status, 1, args.join(" "));
     assert.match(typo.stdout + typo.stderr, /\$\.rendering: not allowed/, args.join(" "));
   }
-  // the schema admits the key with a library-relative folder only
   for (const bad of ["/dist/hermes", "dist/../hermes", "dist/hermes/", "", ".hidden"]) {
     config({ ...CONFIG(), renderings: { hermes: bad } });
     const refused = cli("build", "--check");
@@ -639,7 +619,6 @@ test("generate.plugins: false builds nothing and --check ignores the plugin form
   assert.equal(json(path.join(root, "plugins", "up", ".codex-plugin", "plugin.json")).version, "0.1.0");
   assert.ok(read("plugins/oneezy/NOTICE.md").includes("not a git checkout"));
   assert.deepEqual(changes(cli("build", "--json")), [], "settled without git too");
-  // the archives carry the same version; an own plugin has no commit to record, a source plugin still has upstream's
   assert.equal(cli("build", "--artifacts", "--quiet").status, 0);
   assert.deepEqual(fs.readdirSync(path.join(root, "artifacts")).sort(), [
     "oneezy-0.1.0.zip",
@@ -711,7 +690,7 @@ test("the declared version repairs manifest tampering, while legacy commit metad
     "verified: the repository holds c1 and the NOTICE names it with its date",
   );
   const short = (c: string) => library.git("rev-parse", "--short=12", c);
-  // the NOTICE spells UTC as Z whatever git printed (git < 2.45 prints +00:00)
+  // git < 2.45 prints UTC as +00:00; the NOTICE spells it Z
   const date = (c: string) => library.git("log", "-1", "--format=%cI", c).replace(/[+-]00:00$/, "Z");
   const manifests = [
     "dist/hermes/oneezy/NOTICE.md",
@@ -725,17 +704,14 @@ test("the declared version repairs manifest tampering, while legacy commit metad
       write(`plugins/oneezy/${f}`, built[f].replace(/"version": "[^"]+"/, `"version": "${version}"`));
     write("plugins/oneezy/NOTICE.md", built["NOTICE.md"].replace(/^- Commit: .*$/m, `- Commit: ${commit} (${when})`));
   };
-  // well-formed, the version naming one commit and the NOTICE another
   tamper("0.999.0+abcdefabcdef", "0".repeat(40), "1999-01-01T00:00:00+00:00");
   let r = cli("build", "--check", "--json");
   assert.equal(r.status, 1);
   assert.deepEqual(drift(r), manifests);
-  // A different version on disk is repaired from the declaration, never adopted.
   tamper("0.7.0", c1, date(c1));
   r = cli("build", "--check", "--json");
   assert.equal(r.status, 1, r.stdout);
   assert.deepEqual(drift(r), manifests);
-  // the legacy version it was built with, the NOTICE naming another real commit: the manifests differ from a build at HEAD (the NOTICE happens to match one)
   tamper(`0.1.0+${short(c1)}`, c2, date(c2));
   r = cli("build", "--check", "--json");
   assert.equal(r.status, 1);
@@ -744,12 +720,10 @@ test("the declared version repairs manifest tampering, while legacy commit metad
     "plugins/oneezy/.codex-plugin/plugin.json",
     "plugins/oneezy/plugin.json",
   ]);
-  // the right version and commit, the wrong date
   tamper(`0.1.0+${short(c1)}`, c1, "1999-01-01T00:00:00+00:00");
   r = cli("build", "--check", "--json");
   assert.equal(r.status, 1);
   assert.deepEqual(drift(r), manifests);
-  // Rebuild repairs the declared version and provenance without bumping either package.
   const rebuilt = cli("build", "--json");
   assert.equal(rebuilt.status, 0, rebuilt.stderr);
   assert.deepEqual(
@@ -770,7 +744,6 @@ test("a package built on a branch is as built after the branch is squash-merged:
   assert.equal(cli("build", "--quiet").status, 0);
   library.commit("built");
   library.git("checkout", "-q", "-b", "feature/x");
-  // a long branch: a commit count would put the package far ahead of where the squash leaves main's count
   for (const i of [0, 1, 2, 3]) {
     write(`notes-${i}.md`, `${i}\n`);
     library.commit(`note ${i}`);
@@ -808,7 +781,6 @@ test("a package built on a branch is as built after the branch is squash-merged:
   );
   assert.ok(read("plugins/oneezy/NOTICE.md").includes(`- Commit: ${onBranch} (`));
 
-  // the next change on main, whose count (3) is below the branch's (7): the version still goes up, never back
   write("skills/oneezy/own-one/SKILL.md", "---\nname: own-one\ndescription: mine\n---\nmine, edited on main\n");
   authoredVersion("0.3.0");
   library.commit("edit own-one on main");
@@ -818,7 +790,7 @@ test("a package built on a branch is as built after the branch is squash-merged:
   library.git("checkout", "-q", "--", ".");
   library.git("reset", "-q", "--hard", "HEAD~1");
 
-  // what CI checks out: main alone, over the transport, so the branch's commits are not there at all
+  // as CI checks out: main alone, so the branch's commits are absent
   const clone = path.join(base, "clone");
   library.git("clone", "-q", "--no-local", "--single-branch", "--branch", "main", root, clone);
   assert.ok(!holds(clone, onBranch), "the clone never had the branch's commits");
@@ -865,7 +837,6 @@ test("a shallow clone is as built: at depth 1 (what actions/checkout fetches) it
     assert.equal(at.git("status", "--porcelain"), "");
   }
 
-  // a package whose inputs changed takes the next version at the clone's HEAD; the shallow history does not matter
   const clone = path.join(base, "shallow-1");
   fs.writeFileSync(
     path.join(clone, "skills", "oneezy", "own-two", "SKILL.md"),
@@ -1009,7 +980,6 @@ test("a group declared as a plugin but holding no skills yet is skipped with one
   );
   assert.deepEqual(JSON.parse(cli("check", "--json").stdout).notes, [{ path: "plugins/play", reason: NOTE }]);
 
-  // a first skill: built and cataloged; the last one gone: package and catalog entries removed, the note again
   write("skills/play/play-unslop/SKILL.md", "---\nname: play-unslop\ndescription: unslop\n---\nunslop\n");
   assert.equal(cli("build", "--quiet").status, 0);
   assert.ok(fs.existsSync(path.join(root, "plugins", "play", "skills", "play-unslop", "SKILL.md")));
@@ -1063,7 +1033,6 @@ test("a package that cannot be built is a conflict that fails the run: a source 
   assert.equal(actions(r).filter((a) => a.kind === "conflict").length, 1);
   assert.equal(read("plugins/src/plugin.json"), "{}\n", "whatever plugins/src holds is left alone");
   assert.ok(fs.existsSync(path.join(root, "plugins", "up", "plugin.json")), "the other packages are built");
-  // the clone-before-refresh shape: the source is in the config, its snapshot is not there
   config();
   assert.equal(cli("build", "--quiet").status, 0, "back to the two plugins; plugins/src goes as a stale id");
   assert.ok(!fs.existsSync(path.join(root, "plugins", "src")));
@@ -1138,7 +1107,6 @@ test("build never follows a link: a junction or symlink inside plugins/<id>, or 
     "---\nname: own-one\ndescription: mine\nmetadata:\n  internal: true\n---\nmine\n",
   );
   assert.equal(cli("build", "--check").status, 0);
-  // the package folder itself as a link
   const pkg = path.join(root, "plugins", "up");
   fs.rmSync(pkg, { recursive: true });
   fs.symlinkSync(path.join(root, ".agents", "skills"), pkg, "junction");
@@ -1148,7 +1116,6 @@ test("build never follows a link: a junction or symlink inside plugins/<id>, or 
   assert.equal(cli("build").status, 1);
   assert.ok(fs.lstatSync(pkg).isSymbolicLink(), "left alone");
   fs.rmSync(pkg);
-  // a link inside a source skill folder: not copied, one note, the package builds
   const inside = path.join(root, "skills", "oneezy", "own-two", "linked");
   fs.symlinkSync(path.join(root, "skills", "flat-one"), inside, "junction");
   const noted = cli("build", "--json");

@@ -1,18 +1,3 @@
-// status: the one answer to "is this machine done" (spec stories 50 to 56). Per harness, lines a user reads and a
-// --json object /oneezy-status reads with the same facts: its form, each library plugin against the latest release,
-// every skill name listed twice, the session hook entry in its user hooks file, the managed block in its global
-// instructions file, and any block an older skills-sync left in a repository. Then, once per machine, the checkouts of
-// oneezy/skills and oneezy/tools among the repositories in reach (the repository the current folder is in, its main
-// worktree from a linked one, and the folders beside it; outside any repository, the ones inside the current folder):
-// on dev and clean, or not. Last the manual steps only a person can take, step by step. A red line (`!`) is something
-// the machine has wrong; the exit code is 1 when there is one. A manual step is the person's, not the machine's: it
-// never hides a red line (red lines print first) and alone leaves the exit code 0. Nothing is written, no library is
-// looked for, every git call is read-only; what an older version left on the machine (the clone at ~/.skills-sync, its
-// answers file) is one note each. The release's skills-sync.json names the catalog the library's plugins come from and
-// which harnesses are served (ADR-0012). The global block is judged against the tool's own pointer text (current,
-// stale, hand-edited). In a cloud session the account plugins arrive on their own and no hook or checkout exists, so
-// status shows the block lines and the manual steps only: a session there must not go red over a GitHub it cannot
-// reach.
 import { BLOCK_SOURCE, blockStatus, type BlockState, SOURCE_LABEL, stampLabel, type Stamp } from "../block.js";
 import { chatgptState, isAccountMarketplace, type ChatgptState } from "../chatgpt.js";
 import { catalogOf, FORM_LABEL, formOf, notServed, sameCatalog, serves, type MachineForm } from "../desired.js";
@@ -183,7 +168,6 @@ export async function runStatus(options: StatusOptions): Promise<number> {
   const machine = probe(harnessTable(undefined, env), env, cwd, { login: true });
   let release: Release | null = null;
   let error: string | null = null;
-  // in the cloud the release is read for the block alone: no plugin line, no step about one, nothing red without it
   try {
     release = await latestRelease(github(env), options.repo);
   } catch (e) {
@@ -208,8 +192,7 @@ export function statusReport(
   checkouts: StatusCheckout[] = [],
 ): StatusReport {
   const lines: StatusLine[] = [];
-  // no release line in the cloud, where the release is read for the block alone: it would be red over a GitHub a
-  // session start cannot reach; and the old clone there is the cloud-setup step's evidence, not a note of its own
+  // a cloud session start cannot reach GitHub: no release line there, so nothing goes red over it
   if (!machine.cloud) {
     lines.push(
       release
@@ -260,8 +243,6 @@ export function statusReport(
  */
 function chatgptReport(codex: HarnessState | undefined, release: Release | null): StatusChatgpt {
   const state = chatgptState(codex, release);
-  // only a Codex that lists its plugins can read the account: the text says why not when the sign-in is all that is
-  // missing (Codex's own lines already say what else is), --json always gives the reason
   if (!state.checked)
     return { ...state, lines: codex?.cli && codex.listed ? [note(`not checked: ${state.reason}`)] : [] };
   const lines = state.plugins.map((p) => {
@@ -302,13 +283,11 @@ function compare(
   p: { id: string; version: string | null; skills: string[] | null; path: string | null; enabled: boolean },
   latest: ReleasePlugin | undefined,
 ): StatusPlugin {
-  // sync's comparison (versionGap): an unversioned release plugin is judged by its skill set alone
   const gap = latest ? versionGap(p, latest) : null;
   return {
     id: p.id,
     version: p.version,
     latest: latest?.version ?? null,
-    // skills not read: the version alone decides
     current:
       !!latest && (gap === "same" || gap === "unversioned") && (p.skills === null || sameSet(p.skills, latest.skills)),
     skills: p.skills,
@@ -361,10 +340,8 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
 
   if (state.note) machineLine(note(state.note));
   for (const p of byId(state.synced)) {
-    // a plugin switched off loads nothing: its skills are no place for a duplicate
     if (p.enabled) for (const s of p.skills) place(s, `${p.id}@synced`);
     const latest = release?.plugins[p.id];
-    // without the release, every account plugin may be the library's: all are listed, none judged
     if (release && !latest) {
       other.push({ id: p.id, marketplace: p.marketplace, scope: "synced", version: p.version, skills: p.skills });
       continue;
@@ -390,7 +367,7 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
     const c = { ...compare(p, latest), marketplace: p.marketplace };
     installed.push(c);
     const name = `${p.id}@${p.marketplace} ${v(p.version)}`;
-    // Claude Code's form is the account plugin; a CLI install of the same name hides it (ADR-0007)
+    // a Claude Code CLI install of the same name hides the account plugin
     if (form === "account-plugins") machineLine(red(`${name} installed by the tool; the form is account plugins`));
     else if (!p.enabled) machineLine(red(`${name} installed but disabled`));
     else {
@@ -401,11 +378,8 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
   for (const l of state.loose) place(l.name, `loose link -> ${l.target}`);
   for (const f of state.folders) place(f.name, `folder ${f.path}`);
 
-  // after the plugin lines: what is missing, then the duplicates, then the hook and the block, then the notes on what
-  // else is there
   const tag = release ? release.tag : "unknown";
   const nothing = form === "loose" ? !state.loose.length && !state.folders.length : !synced.length && !installed.length;
-  // codex missing, or failing to list: what it has installed is unknown, which is not nothing (still red: not done)
   const unread = state.harness.id === "codex" && !state.listed;
   if (unread) machineLine(red(`plugins not read (${state.note ?? `no ${state.harness.id} on PATH`}; latest ${tag})`));
   else if (nothing)
@@ -435,7 +409,6 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
 
   if (state.loose.length || state.folders.length)
     machineLine(note(`${count(state.loose.length, "loose link")}, ${count(state.folders.length, "skill folder")}`));
-  // the ChatGPT account's copies have their own section; --json keeps them in plugins.other
   const shown = other.filter((o) => o.scope !== "installed" || !isAccountMarketplace(o.marketplace ?? ""));
   if (shown.length)
     machineLine(
@@ -485,7 +458,6 @@ function plugin(
  * by their id, never by `trust`.
  */
 function hookLine(harnessId: string, h: HookState): StatusLine {
-  // readHook's note is a file problem when the entry is not there, and the Codex trust step when it is
   if (!h.present && h.note) return red(`session hook in ${h.file}: ${h.note}`);
   if (!h.present) return red(`no session hook entry in ${h.file}; run sync`);
   if (h.old) return red(`old sync-dev.sh hook still in ${h.file}; run sync`);

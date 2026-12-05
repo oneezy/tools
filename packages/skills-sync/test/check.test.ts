@@ -1,6 +1,3 @@
-// check: what is committed is consistent. Every own skill's frontmatter, every flow.yaml beside one against the shipped
-// flow schema, and generated-file drift (the plugin form, the catalogs, the lock the snapshots give). One line per
-// problem with its path and reason; exit 1 on any, 0 when clean. The library is a temp git repository; so is upstream.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -113,7 +110,6 @@ beforeEach(() => {
   );
   up.commit("one");
 
-  // a clean library: a group of two own skills (one with a flow), a flat one, a refreshed source, the plugin form built
   library = new Repo(root);
   write(".gitignore", ".agents/skills/\n.claude/skills/\nupstream/\nartifacts/\nskills-sync.local.json\n");
   write("skills/oneezy/own-one/SKILL.md", skillMd("own-one"));
@@ -295,7 +291,6 @@ test("check fails on generated-file drift, the computation of build --check: a h
   ]);
   assert.match(r.stdout, /^check: 5 problems; build --plugins --catalogs writes the plugin form$/m);
   assert.deepEqual(tree(root), before, "check wrote nothing");
-  // the same paths build --check lists
   const drift = (JSON.parse(cli("build", "--check", "--json").stdout).drift as string[]).sort();
   assert.deepEqual(
     problems(r)
@@ -304,13 +299,11 @@ test("check fails on generated-file drift, the computation of build --check: a h
     drift,
   );
 
-  // the plugin form switched off: none of it is checked
   write("skills-sync.json", JSON.stringify({ ...config, generate: { skills: true, plugins: false } }, null, 2) + "\n");
   const off = cli("check");
   assert.equal(off.status, 0, off.stdout);
   assert.deepEqual(problems(off), []);
 
-  // a config the schema refuses is one problem per rule, on the config
   write("skills-sync.json", JSON.stringify({ ...config, surprise: true }, null, 2) + "\n");
   const invalid = cli("check");
   assert.equal(invalid.status, 1);
@@ -332,14 +325,12 @@ test("check fails when skills-sync.lock.json is not what refresh would write fro
   assert.match(r.stdout, /^check: 1 problem; refresh writes skills-sync\.lock\.json$/m);
   assert.deepEqual(tree(root), before, "check wrote nothing");
 
-  // without the lock nothing says which working-set copy is the source's, so its package cannot be built either
   fs.rmSync(path.join(root, "skills-sync.lock.json"));
   assert.deepEqual(problems(cli("check")), [
     "plugins/up: snapshot and locked source commit differ; run refresh --frozen before building",
     "skills-sync.lock.json: missing; refresh would write it from the snapshots under upstream/ (up)",
   ]);
 
-  // the committed lock back, a snapshot file edited: the lock no longer matches the snapshot it was written from
   write("skills-sync.lock.json", lockText);
   assert.equal(cli("check").status, 0);
   write("upstream/up/skills/b/SKILL.md", skillMd("b", "edited in the snapshot"));
@@ -347,14 +338,12 @@ test("check fails when skills-sync.lock.json is not what refresh would write fro
     "skills-sync.lock.json: differs from what refresh would write from the snapshots under upstream/ (up:b)",
   ]);
 
-  // no snapshot at all, the plugin form off (a clone before refresh, where build --check could not run): the lock is left unchecked
   fs.rmSync(path.join(root, "upstream"), { recursive: true });
   write("skills-sync.lock.json", JSON.stringify(lock, null, 2) + "\n");
   write(
     "skills-sync.json",
     JSON.stringify({ ...CONFIG(), generate: { skills: true, plugins: false } }, null, 2) + "\n",
   );
-  // an unreachable source proves nothing is fetched: check never resolves a ref
   fs.rmSync(up.dir, { recursive: true, force: true });
   const clone = cli("check");
   assert.equal(clone.status, 0, clone.stdout);
@@ -399,8 +388,8 @@ test("a skill folder in the play group must be named play-<name>: skills/play/un
 });
 
 test("two own skills with one folder name: the first by path wins and check fails naming the other; a SKILL.md two levels below a group is not a skill and fails with its path", () => {
-  write("skills/trident/own-one/SKILL.md", skillMd("own-one")); // beside skills/oneezy/own-one, which wins
-  write("skills/oneezy/deep/x/SKILL.md", skillMd("x")); // skills/oneezy/deep holds no SKILL.md and is not a group
+  write("skills/trident/own-one/SKILL.md", skillMd("own-one"));
+  write("skills/oneezy/deep/x/SKILL.md", skillMd("x"));
   const r = cli("check");
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.deepEqual(

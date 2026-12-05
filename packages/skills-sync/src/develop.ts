@@ -153,7 +153,6 @@ export function develop(
   const codexHome = options.codexHome ?? process.env.CODEX_HOME ?? path.join(home, ".codex");
   const cache = path.join(codexHome, "plugins", "cache");
   const pluginIds = Object.keys(readConfig(lib.configFile).plugins);
-  // the Library's development marketplace is develop setup's to switch, per Development project (develop-codex.ts)
   const dev = developmentMarketplace(lib);
   const markets = isDir(cache) ? fs.readdirSync(cache).filter((marketplace) => marketplace !== dev) : [];
   const plugins = isDir(cache)

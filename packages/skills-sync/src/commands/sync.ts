@@ -1,13 +1,3 @@
-// sync, the default machine command: read the latest release, probe this machine, compute what each harness should
-// have (desired.ts) and apply it, or show it with --plan; nothing else is looked for, no library, no local file, nothing
-// of its own left on the machine (ADR-0012). Today that is the managed block in each harness's global instructions file
-// (ADR-0011; its text the tool's pointer to /oneezy-agents), a cleanup line per block an older skills-sync left in a repository, a
-// note per leftover of the old tool, and whatever each harness's form in src/forms/ asks for. The block needs no
-// release, so GitHub being unreachable still writes it; outside the cloud that is one red line, the plugins', not a
-// stop. In the cloud the block is the whole sync, and a GitHub it cannot reach is nothing red: a session start must not
-// go red over it. The caller prints the
-// report (cli.ts's printer, shared with every command) and sets the exit code from it: 1 when an action failed or
-// anything is red. On Windows the caller also runs this same sync inside every WSL distro (wsl.ts).
 import { BLOCK_SOURCE } from "../block.js";
 import { desired, type FormFn } from "../desired.js";
 import { claudeCode } from "../forms/claude-code.js";
@@ -52,7 +42,6 @@ export async function runSync(options: SyncOptions): Promise<SyncResult> {
     error = e instanceof Error ? e.message : String(e);
   }
   const report = new Report();
-  // the plugins' red line; in the cloud there are no plugins to judge, so a note: the block is written either way
   if (error)
     report.add(
       machine.cloud

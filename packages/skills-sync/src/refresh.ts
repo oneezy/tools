@@ -1,12 +1,3 @@
-// Refresh (the update command): resolve every source, or only the ones named (the rest frozen, their lock entries kept
-// as they are), at the tip of its ref, or at the release a held version or --to names (except skills held by a pin),
-// and its upstream version; snapshot the selected skills under upstream/, rebuild the third-party working set, write
-// skills-sync.lock.json (a version 1 skills-lock.json is migrated to it and removed). It never writes skills-sync.json:
-// the change a --to needs is returned for the caller to land. Frozen: each skill at the commit the lock records (a
-// version 1 lock read in memory), nothing moves, no lock is written. A skill whose snapshot already holds the content of the commit it
-// resolves to is not fetched again, so a refresh with nothing new is silent and needs no clone. What upstream has under
-// a source's root at its commit is recorded in .snapshot.json: a "*" source selects all of it, and a source that selects
-// by a list or a map is told each folder it leaves out (`unselected`), so a skill upstream adds is never skipped in silence.
 import fs from "node:fs";
 import path from "node:path";
 import { adaptFiles, compileAdapt, forbiddenInFiles, hasAdapt } from "./adapt.js";
@@ -133,7 +124,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
   const config = readConfig(lib.configFile);
   const old = readLock(lib.root, config);
   const next: Record<string, LockedSource> = {};
-  const lockSkills = new Map<string, Record<string, LockedSkill>>(); // per source, the skills it won in the working set
+  const wonSkillsBySource = new Map<string, Record<string, LockedSkill>>();
   const result: RefreshResult = {
     report: new Report(),
     sources: {},
@@ -152,7 +143,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
   const staged = new Map<string, Staged>(
     Object.entries(opts.prestaged ?? {}).map(([id, s]) => [`${id}@${s.commit}`, s]),
   );
-  const found = new Map<string, Map<string, string>>(); // skills discovered per checkout
+  const skillsByCheckout = new Map<string, Map<string, string>>();
   const resolved: Resolved[] = [];
   const selected = new Set<string>();
   const own = new Set(lib.scanOwn().skills.map((s) => s.name));
@@ -164,10 +155,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       const url = cloneUrl(src.repo);
       const snapDir = path.join(lib.upstream, id);
       const meta = readMeta(snapDir);
-      // this source in the lock (only while it names the same repo); its skills by working-set name, each at its commit
       const prior = lockedSource(old, id, src);
-      // a "*" source selects what upstream has at its commit, known once the commit is (below); frozen, what the lock
-      // holds, or without a lock entry what the snapshot holds, so its working copies stay as a list source's do
       const all = selectsAll(src);
       const held = prior ? lockedUpstream(prior.skills) : Object.keys(meta?.skills ?? {});
       let sel = all && !frozen ? [] : selection(src, held);
@@ -181,7 +169,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         const key = `${id}@${at}`;
         const have = staged.get(key);
         if (have) return have;
-        // the source commit was seen as the tip of ref; a host that cannot serve a bare commit gets the ref cloned
+        // a host that cannot serve a bare commit gets the ref cloned
         const r = stage(url, at, opts.log, at === commit && !isCommit(src.ref) ? src.ref : undefined);
         if (!r.ok) {
           result.problems.push(`${id}: ${r.error}`);
@@ -191,19 +179,16 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         return r.staged;
       };
       const keep = () => {
-        // a "*" source that did not resolve keeps every skill the lock (or the snapshot) has, working copies included
         if (all) for (const s of selection(src, held)) selected.add(s.name);
         if (!prior) return;
         const names = new Set(all ? Object.keys(prior.skills) : sel.map((s) => s.name));
         next[id] = { ...prior, skills: Object.fromEntries(Object.entries(prior.skills).filter(([n]) => names.has(n))) };
       };
       const listed = (co: Staged): string[] => {
-        if (!found.has(co.dir)) found.set(co.dir, findSkills(co.dir, src.root));
-        return [...found.get(co.dir)!.keys()].sort(cmp);
+        if (!skillsByCheckout.has(co.dir)) skillsByCheckout.set(co.dir, findSkills(co.dir, src.root));
+        return [...skillsByCheckout.get(co.dir)!.keys()].sort(cmp);
       };
 
-      // 1. the source's commit: frozen takes the lock's; a version (--to, else the held one) that release's commit, found
-      //    in a clone of ref's history; latest takes the tip of ref
       const want = frozen ? undefined : (opts.to?.[id] ?? src.version);
       let commit: string | null;
       if (frozen) {
@@ -243,9 +228,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         }
       }
 
-      // 1b. what upstream has under the root at that commit: the snapshot's record while the commit stands, else a
-      //     checkout's (one the version or the move needs anyway). A "*" source selects it all (pins included, renames
-      //     applied); a list or a map is told every folder it leaves out. A frozen run lists nothing it lacks.
       let listing: string[] | null = meta?.commit === commit && Array.isArray(meta.upstream) ? meta.upstream : null;
       if (!listing && !frozen) {
         const co = checkout(commit);
@@ -257,15 +239,12 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       }
       if (!frozen && listing) {
         if (all) {
-          // a rename onto a name another upstream folder keeps (or two renames onto one name) gives two skills one name
           const clash = renameClashes(id, src, listing);
           if (clash.length) {
             result.problems.push(...clash);
             keep();
             continue;
           }
-          // a name only "*" brings in (not in this source's lock, not a rename or a pin the config asks for) never
-          // displaces another source's skill or an own skill: it is left out and named
           const explicit = (s: Selected) =>
             !!prior?.skills?.[s.name] || !!src.rename?.[s.upstream] || !!src.pins?.[s.upstream];
           sel = selection(src, listing).filter((s) => {
@@ -277,7 +256,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           });
           for (const s of sel) selected.add(s.name);
           wanted = sel.filter((s) => !opts.unavailable.includes(s.name));
-          // a rename for a folder upstream does not have is a name the config gives to nothing
           for (const [from, to] of Object.entries(src.rename ?? {}))
             if (!listing.includes(from) && !src.pins?.[from] && !opts.unavailable.includes(to))
               result.gone.push(`${id}:${to}`);
@@ -287,8 +265,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         }
       }
 
-      // 2. each selected skill at its commit (the lock's when frozen; its pin, else the source's), from the snapshot when
-      //    that already holds the content of that commit, else from a checkout
       const here: Resolved[] = [];
       let failed = false;
       for (const s of wanted) {
@@ -316,8 +292,8 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           failed = true;
           break;
         }
-        if (!found.has(co.dir)) found.set(co.dir, findSkills(co.dir, src.root));
-        const rel = found.get(co.dir)!.get(s.upstream);
+        if (!skillsByCheckout.has(co.dir)) skillsByCheckout.set(co.dir, findSkills(co.dir, src.root));
+        const rel = skillsByCheckout.get(co.dir)!.get(s.upstream);
         if (!rel) {
           result.gone.push(`${id}:${s.name}`);
           continue;
@@ -336,15 +312,12 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         keep();
         continue;
       }
-      // 2b. the source's adapt rules over what upstream has now, when any skill's content is new: a forbidden term they
-      //     leave there, or a rule that no longer matches, is named now rather than first seen as a failed check
       if (!frozen && hasAdapt(src.adapt)) {
         const fresh = here.filter((r) => prior?.skills?.[r.name]?.hash !== r.locked.hash);
         const c = compileAdapt(src.adapt, `sources.${id}.adapt`);
         if (fresh.length && c.ok) {
           const counts = c.compiled.rules.map(() => 0);
           for (const r of here) {
-            // the text as build will see it: the working-set copy (its rename applied) in a package's line endings
             const files = new Map([...folderFiles(r.dir)].map(([rel, bytes]) => [rel, lf(bytes)]));
             const md = files.get("SKILL.md");
             if (md && r.name !== r.upstream) files.set("SKILL.md", Buffer.from(withName(md.toString("utf8"), r.name)));
@@ -360,8 +333,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         }
       }
 
-      // 3. attribution files and the version come from a checkout of the source's commit; the snapshot stands when it
-      //    already has the files at this commit, and the version stands when the lock (or the snapshot) knows it there
       const attribution = src.attribution ?? [];
       const knownAbsent = (meta?.absent ?? []).filter((f) => attribution.includes(f));
       const snapshotLacks = attribution.some((f) => !knownAbsent.includes(f) && !fs.existsSync(path.join(snapDir, f)));
@@ -385,7 +356,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       const absent = co ? attribution.filter((f) => !fs.existsSync(path.join(co!.dir, f))) : knownAbsent;
       const copied = attribution.filter((f) => !absent.includes(f));
       const date = co ? co.date : meta!.date;
-      // frozen holds the lock's version; otherwise a checkout says what the commit is now (a tag may have come since)
       const fresh = co ? resolveVersion(co.dir, commit, src.root) : null;
       const v: SourceVersion | null =
         frozen && fromLock
@@ -411,12 +381,10 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           );
         }
       } else if (!opts.frozen) {
-        // not named in an update: its lock entry as it is (a version 1 lock's gains the version and date it lacked)
         keep();
         if (next[id] && old!.migrated) next[id] = { ...next[id], version: v?.version ?? null, date };
       }
 
-      // 4. the snapshot: the selected folders and attribution files at their upstream paths, plus .snapshot.json
       for (const r of here) {
         if (r.fromSnapshot || (isSkillDir(r.snapshot) && skillHash(r.snapshot) === r.locked.hash))
           report.add({ kind: "skip", path: r.snapshot, note: "ok" });
@@ -467,7 +435,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       resolved.push(...here);
     }
 
-    // 5. snapshots of sources no longer in the config
     if (isDir(lib.upstream)) {
       for (const id of fs.readdirSync(lib.upstream).sort(cmp))
         if (!config.sources[id] && isDir(path.join(lib.upstream, id)))
@@ -478,9 +445,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           });
     }
 
-    // 6. the working set: one copy per resolved skill with its rename applied; copies no longer selected go.
-    // One name from two sources: the first source by id wins and owns the lock entry; the other is reported until the
-    // config renames it (a name only "*" brings in was left out above instead, so it never wins here).
     const taken = new Map<string, string>();
     for (const r of resolved.sort((a, b) => cmp(a.name, b.name) || cmp(a.source, b.source))) {
       const winner = taken.get(r.name);
@@ -492,7 +456,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         });
       else {
         taken.set(r.name, r.source);
-        lockSkills.set(r.source, { ...lockSkills.get(r.source), [r.name]: r.locked });
+        wonSkillsBySource.set(r.source, { ...wonSkillsBySource.get(r.source), [r.name]: r.locked });
         workingCopy(lib, r, own, report);
       }
     }
@@ -505,10 +469,8 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       }
     }
 
-    // 7. the lock: what this refresh resolved (a pinned skill's commit only where it differs from its source's), and a
-    //    version 1 lock goes; never when frozen
     if (!opts.frozen) {
-      for (const [id, skills] of lockSkills)
+      for (const [id, skills] of wonSkillsBySource)
         if (next[id] && (!opts.only || opts.only.includes(id))) next[id].skills = skills;
       writeIfChanged(report, lib.lockFile, lockText(next), "what this refresh resolved");
       if (hasOldLock(lib.root))
@@ -539,7 +501,6 @@ export function snapshotLock(lib: Library): Record<string, LockedSource> | null 
     const snapDir = path.join(lib.upstream, id);
     const meta = readMeta(snapDir);
     const prior = lockedSource(old, id, src);
-    // a "*" source selects what the snapshot holds, or without one what the lock has
     const held = meta ? Object.keys(meta.skills ?? {}) : lockedUpstream(prior?.skills);
     const sel = selection(src, held).filter((s) => !taken.has(s.name));
     if (!meta) {
@@ -623,7 +584,7 @@ function workingCopy(lib: Library, r: Resolved, own: Set<string>, report: Report
     report.add({ kind: "skip", path: dst, note: "ok" });
     return;
   }
-  // copied from the snapshot, which exists by then: its copy action comes earlier in the same report
+  // the snapshot's copy action comes earlier in this report, so the snapshot exists by then
   report.add({ kind: "copy", path: dst, target: r.snapshot, note: renamed ? `renamed from ${r.upstream}` : undefined });
   if (renamed)
     report.add({

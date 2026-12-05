@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-# Send the skill edits waiting in Justin's oneezy/tools checkout to tools dev, so they never stay stranded on one
-# machine. A project's pre-push hook runs it, through Git's own bash (edits made through skills dev mode land in tools as
-# uncommitted files):
-#   bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/push-skills.sh
-# What it sends: the uncommitted changes under packages/skills in the tools main folder, while that folder is on dev.
-# How: one commit on top of origin/dev, built in a temporary index (the folder is not switched, staged or reverted;
-# its edits stay as they are until the merge reaches dev and the next session start fast-forwards over them), pushed
-# to this machine's branch skills/edits-<host>, with a ready pull request into dev that automerge lands on green.
-# Pushing again while that pull request is open adds a commit to the same branch, never a force. Nothing waiting, or
-# all of it already on dev, prints nothing. Offline, signed out or refused, it prints one line and leaves a marker the
-# next session start retries from (start.sh). Never blocks the push: always exits 0.
+# Send the uncommitted skill edits in the oneezy/tools main folder, while it is on dev, to tools dev: one commit built in
+# a temporary index (the folder is never switched, staged or reverted), pushed without a force to this machine's branch
+# skills/edits-<host>, with a pull request automerge lands. A failure leaves a marker start.sh retries from.
+# Run by a project's pre-push hook through Git's own bash; never blocks the push: always exits 0.
+#   bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/push-skills.sh [--retry]
 #   --retry   the session start's retry: also runs where the project is tools itself
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -55,7 +49,6 @@ if with_timeout 30 git -C "$tools" fetch --quiet origin "+refs/heads/$branch:ref
   prev=$(g rev-parse "refs/remotes/origin/$branch")
 fi
 
-# the edits applied to origin/dev in an index of their own
 index=$(g rev-parse --path-format=absolute --git-path oneezy-skill-edits.index)
 patch=$(mktemp "${TMPDIR:-/tmp}/oneezy-skill-edits.XXXXXX")
 trap 'rm -f "$index" "$patch"' EXIT
@@ -76,18 +69,18 @@ done < <(g ls-files -z --others --exclude-standard -- packages/skills)
 tree=$(GIT_INDEX_FILE=$index g write-tree 2>/dev/null) || fail "the skill edits in $tools conflict with tools dev; merge them there by hand"
 [ "$tree" != "$(g rev-parse "$base^{tree}")" ] || { rm -f "$pending"; exit 0; }
 
-# a commit on this machine's branch: on top of what an open pull request already holds, and of dev
-api() { # method path [json]: GitHub REST through gh, else a token from GH_TOKEN, GITHUB_TOKEN or git's credential helper
+api() {
+  local method=$1 path=$2 json=${3:-}
   if command -v gh >/dev/null 2>&1 && with_timeout 15 gh auth status >/dev/null 2>&1; then
-    with_timeout 30 gh api -X "$1" "$2" ${3:+--input -} <<<"${3:-}"
+    with_timeout 30 gh api -X "$method" "$path" ${json:+--input -} <<<"$json"
     return
   fi
   local token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
   [ -n "$token" ] ||
     token=$(printf 'protocol=https\nhost=github.com\n\n' | with_timeout 15 git credential fill 2>/dev/null | sed -n 's/^password=//p')
   [ -n "$token" ] || return 1
-  curl -fsS --max-time 30 -X "$1" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
-    "https://api.github.com$2" ${3:+--data-binary @-} <<<"${3:-}"
+  curl -fsS --max-time 30 -X "$method" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
+    "https://api.github.com$path" ${json:+--data-binary @-} <<<"$json"
 }
 pr_url() { sed -n 's/.*"html_url": *"\(https:[^"]*\/pull\/[0-9]*\)".*/\1/p' | head -n 1; }
 open=$(api GET "/repos/$repo/pulls?state=open&base=dev&head=${repo%%/*}:$branch" 2>/dev/null | pr_url)

@@ -1,11 +1,3 @@
-// The global block's text is the tool's own pointer (oneezy/tools#205): load /oneezy-agents at session start and
-// follow what it loads, plus the invocation table. It no longer comes from the library: a release's SHARED.md is never
-// read, and GitHub out of reach writes the same block. The start marker is stamped `built-in` with the sha256 of the
-// text. A file whose content changes is copied beside itself first (CLAUDE-backup-<UTC stamp>.md, AGENTS-backup-<UTC
-// stamp>.md), never over an earlier backup. status tells a current block from a stale one (an older tool's text or a
-// release's SHARED.md) and a hand-edited one (its text no longer hashes to its stamp). The CLI runs as a process on the
-// pretend machine against a fake GitHub of its own per test; the tests assert the files, the printed lines, --json,
-// the exit codes and GitHub's requests.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -166,7 +158,6 @@ test("hand text outside the markers is kept byte for byte, CRLF files included",
   assert.equal(first.status, 0, first.stdout + first.stderr);
   assert.equal(read(claude), `${above}${POINTER}${below}`);
   assert.equal(read(codex), `top\r\n\r\n${POINTER.replace(/\n/g, "\r\n")}\r\nbottom\r\n`);
-  // the CRLF block's text hashes to its stamp once its line endings are read as LF: current, not hand-edited
   const status = await cli(m, ["status", "--json"]);
   assert.equal((status.json!.harnesses as Record<string, { block: { status: string } }>).codex.block.status, "current");
 });
@@ -187,16 +178,13 @@ test("GitHub out of reach: the pointer is written all the same; in the cloud tha
     1,
     r.stdout,
   );
-  // status judges the block without GitHub: current, nothing red
   const s = await cli(fresh, ["status"], { ...CLOUD, ...DOWN });
   assert.equal(s.status, 0, s.stdout);
   assert.ok(s.stdout.includes(`= global block in ${globalFile(fresh, "claude-code")} current`), s.stdout);
-  // a second offline start writes nothing
   const before = snapshot(fresh.home);
   const again = await cli(fresh, ["--quiet"], { ...CLOUD, ...DOWN });
   assert.equal(again.status, 0);
   assert.deepEqual(snapshot(fresh.home), before);
-  // outside the cloud the release's red line is the plugins'; the block is current all the same
   const pc = await cli(fresh, ["--json"], DOWN);
   const about = (pc.json!.actions as ActionJson[]).filter((a) => /(CLAUDE|AGENTS)\.md$/.test(a.path));
   assert.deepEqual(
@@ -212,7 +200,6 @@ test("status reads only and tells a current block from a stale and a hand-edited
   const [claude, codex] = files(m);
   const current = await cli(m, ["status"]);
   assert.ok(current.stdout.includes(`= global block in ${claude} current\n`), current.stdout);
-  // the Claude block is a release's SHARED.md (0.15.0 and older), the Codex one edited by hand
   write(claude, `${block("release-17", SHARED_17)}\n`);
   write(codex, read(codex).replace("At the start of every session", "Whenever you like"));
   const edited = snapshot(m.home);
@@ -229,17 +216,15 @@ test("status reads only and tells a current block from a stale and a hand-edited
     file: claude,
     present: true,
     current: false,
-    // the --json value predates the word in the line, and its keys are stable
+    // "outdated" predates the line's word; --json keys are stable
     status: "outdated",
     ids: ["skills"],
     stamp: { release: "release-17", sha256: hash(SHARED_17) },
     latest: { release: "built-in", sha256: hash(`${BLOCK_BODY}\n`) },
   });
   assert.equal(h.codex.block.status, "hand-edited");
-  // read only: nothing written, GitHub only read
   assert.deepEqual(snapshot(m.home), edited);
   assert.ok(r.requests.every((q) => q.method === "GET"));
-  // sync restores both, each after its one backup
   await cli(m, []);
   const after = await cli(m, ["status"]);
   assert.deepEqual(
@@ -262,7 +247,6 @@ test("--plan shows the change and its backup and writes nothing, no backup eithe
     (a) => a.kind === "write" && /(CLAUDE|AGENTS)\.md$/.test(a.path),
   );
   assert.equal(writes.length, 2);
-  // the existing file would be backed up first; the new one has nothing to back up
   assert.match(path.basename(writes[0].backup ?? ""), BACKUP);
   assert.equal(writes[1].backup, undefined);
   const text = await cli(m, ["--plan"]);
@@ -286,7 +270,6 @@ test("unlink takes out only the stamped block: the text around it stays, after a
   assert.equal(read(claude), "# Mine\n");
   assert.equal(backups(claude).length, 2);
   assert.ok(backups(claude).some((b) => read(path.join(path.dirname(claude), b)) === synced));
-  // the Codex file held nothing else: it goes, and there is nothing of the user's to back up
   assert.equal(fs.existsSync(globalFile(m, "codex")), false);
   assert.deepEqual(backups(globalFile(m, "codex")), []);
 });

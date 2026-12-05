@@ -1,7 +1,3 @@
-// The lock, skills-sync.lock.json (version 2): per source as in skills-sync.json, its upstream version (plain semver
-// from a release tag, else from the nearest plugin or package manifest, else null), commit, date and skills. Output
-// shows the version and how far past it the commit is; the lock stores only the version and the commit. A version 1
-// skills-lock.json is migrated once by the commands that write the lock. Upstream is a temp git repository.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -290,7 +286,6 @@ test("a version 1 skills-lock.json (what 0.4.0 wrote) is read in memory by refre
     ["skills-lock.json: old lock format; refresh migrates it to skills-sync.lock.json"],
   );
 
-  // the snapshot as 0.4.0 left it: no version recorded
   const metaFile = path.join(root, "upstream", "up", ".snapshot.json");
   const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
   delete meta.version;
@@ -330,7 +325,7 @@ test("a version 1 skills-lock.json (what 0.4.0 wrote) is read in memory by refre
     "nothing to migrate the second time",
   );
 
-  // a config library holding npx skills' own lock (entries without a commit): not this tool's, never migrated or removed
+  // npx skills' own lock: entries without a commit
   const npx =
     JSON.stringify(
       {

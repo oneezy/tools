@@ -1,7 +1,4 @@
-// What a Development project's modules share, kept apart so none of them imports another to reach it: the project
-// record and the Library's projects.json (their paths, shapes and readers), the Harness adapter interface, the test
-// switch for unverified adapters, and the one question both adapters ask git. develop-project.ts (core),
-// develop-claude-code.ts, develop-codex.ts and develop-watcher.ts all import from here; this file imports none of them.
+// shared by the develop modules so that none imports another; this file imports none of them
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

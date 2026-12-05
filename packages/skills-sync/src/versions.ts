@@ -1,9 +1,3 @@
-// Which upstream version a source's commit is, in this order: the nearest release tag at or before it (a leading `v` or
-// `name@` stripped; pre-release tags only when no stable one is reachable); else the `version` of the nearest plugin or
-// package manifest at or above the source's root at that commit; else none. And how many commits past that version's
-// own commit (the tag's, or the one that set the manifest to it) the commit is. And the versions a source has released,
-// each at the commit update takes for it. Git over a staged checkout that has the history and tags (stage.ts fetches
-// them); nothing here writes.
 import path from "node:path";
 import { cmp, isoDate } from "./sources.js";
 import type { ReleasePlugin } from "./release.js";
@@ -98,21 +92,21 @@ export function tagAt(dir: string, commit: string): (Tag & { ahead: number }) | 
   const graph = ancestry(dir, commit);
   if (!graph) return null;
   const stable = reachable.filter((t) => !isPrerelease(t.version));
-  // newest first, so a tag whose commit is an ancestor of one already counted (and so strictly farther away) is passed over
+  // newest first: a tag on an ancestor of a counted tag's commit is strictly farther away
   const order = new Map([...graph.keys()].map((c, i) => [c, i]));
   const candidates = (stable.length ? stable : reachable)
     .filter((t) => order.has(t.commit))
     .sort((a, b) => order.get(a.commit)! - order.get(b.commit)!);
-  const below = new Set<string>(); // proper ancestors of a counted tag's commit
+  const ancestorsOfCounted = new Set<string>();
   const counted = new Map<string, number>();
   let best: (Tag & { ahead: number }) | null = null;
   for (const t of candidates) {
-    if (below.has(t.commit)) continue;
+    if (ancestorsOfCounted.has(t.commit)) continue;
     let ahead = counted.get(t.commit);
     if (ahead === undefined) {
       const seen = ancestors(graph, t.commit);
-      for (const c of seen) if (c !== t.commit) below.add(c);
-      // what git rev-list --count tag..commit gives: the commit's ancestors that are not the tag's
+      for (const c of seen) if (c !== t.commit) ancestorsOfCounted.add(c);
+      // as git rev-list --count tag..commit counts
       ahead = graph.size - seen.size;
       counted.set(t.commit, ahead);
     }
@@ -319,16 +313,15 @@ export function listVersions(dir: string, tip: string, root: string | undefined)
   const history = manifestHistory(dir, tip, manifest.file);
   if (!history) return [];
   const out = new Map<string, string>();
-  let newer: ManifestChange | null = null; // the last change seen (newer than this one) to the manifest
-  let last: string | null | undefined; // the version that change left
+  let newerChange: ManifestChange | null = null;
+  let newerVersion: string | null | undefined;
   for (const c of history) {
     const v = c.after;
-    if (v !== last && v && !out.has(v)) {
-      // the newest commit carrying v: the tip, or the first parent of the commit that changed v to the newer version
-      out.set(v, !newer ? tip : newer.parent && newer.before === v ? newer.parent : c.commit);
+    if (v !== newerVersion && v && !out.has(v)) {
+      out.set(v, !newerChange ? tip : newerChange.parent && newerChange.before === v ? newerChange.parent : c.commit);
     }
-    last = v;
-    newer = c;
+    newerVersion = v;
+    newerChange = c;
   }
   return [...out]
     .map(([version, commit]) => ({ version, commit }))

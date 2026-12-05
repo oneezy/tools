@@ -1,6 +1,3 @@
-// develop build: Development builds of selected Library Plugins, run through the built CLI on a pretend machine. The
-// Library is a temp folder with two own Groups; tests assert the generated files, the --json status, the exit code, and
-// that the release package folders, the source and every Harness folder stay as they were.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -70,7 +67,6 @@ test("develop build writes the selected Plugins with their normal identities int
   );
   assert.match(fs.readFileSync(path.join(out, "oneezy", "skills", "hello", "SKILL.md"), "utf8"), /^---\nname: hello\n/);
   assert.equal(fs.readFileSync(path.join(out, "oneezy", "skills", "hello", "notes.md"), "utf8"), "supporting file\n");
-  // only the Plugin asked for, and nothing in the release package folders or the source
   assert.equal(fs.existsSync(path.join(out, "play")), false);
   assert.equal(fs.existsSync(path.join(lib, "plugins")), false);
   assert.equal(fs.existsSync(path.join(lib, "dist", "hermes")), false);
@@ -135,17 +131,14 @@ test("only a changed input rewrites output: an identical rebuild does nothing an
     "supporting file, edited\n",
   );
   assert.deepEqual(stamps(path.join(out, "play")), first.play);
-  // inside the rebuilt Plugin, a file whose bytes did not change is the same file: same inode, same timestamp
   const entry = (list: string[], rel: string) => list.find((s) => s.startsWith(rel + " "));
   const bye = path.join("skills", "bye", "SKILL.md");
   assert.equal(entry(stamps(path.join(out, "oneezy")), bye), entry(first.oneezy, bye));
 
-  // a skill added, one removed: the output follows the source's structure
   fs.rmSync(path.join(lib, "skills", "oneezy", "bye"), { recursive: true });
   write(path.join(lib, "skills", "oneezy", "new-one", "SKILL.md"), skill("new-one"));
   assert.deepEqual(states(await run("oneezy", "--json")), [["oneezy", "built"]]);
   assert.deepEqual(fs.readdirSync(path.join(out, "oneezy", "skills")).sort(), ["hello", "new-one"]);
-  // no staging folder left behind
   assert.deepEqual(fs.readdirSync(path.join(lib, "dist", "development", ".work")), []);
 });
 
@@ -167,7 +160,6 @@ test("a failed first build writes no output and a later failure keeps the last s
   assert.deepEqual(fs.readdirSync(path.join(lib, "dist", "development", ".work")), []);
   assert.equal(JSON.parse(fs.readFileSync(statusFile, "utf8")).plugins.play.state, "failed");
 
-  // later failure: the complete last output stays, byte for byte, and is reported stale
   const built = snapshot(path.join(out, "oneezy"));
   write(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), "---\nname: [unclosed\n---\nbroken\n");
   const text = await run();
@@ -182,7 +174,6 @@ test("a failed first build writes no output and a later failure keeps the last s
   assert.deepEqual(snapshot(path.join(out, "oneezy")), built);
   assert.equal(JSON.parse(fs.readFileSync(statusFile, "utf8")).plugins.oneezy.state, "stale");
 
-  // recovery publishes complete output again
   write(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), skill("hello", "fixed"));
   write(path.join(lib, "skills", "play", "play-hi", "SKILL.md"), skill("play-hi"));
   const fixed = await run("--json");
@@ -226,7 +217,6 @@ test("a build that died mid-swap is recovered, and a build running elsewhere or 
   assert.equal((await run("oneezy")).status, 0);
   const work = path.join(lib, "dist", "development", ".work");
   const built = snapshot(path.join(out, "oneezy"));
-  // the previous output renamed aside, the new one never renamed in: the next run puts it back and finds it current
   fs.renameSync(path.join(out, "oneezy"), path.join(work, "oneezy.4242.0badf00d.old"));
   write(path.join(work, "oneezy.4242.deadbeef.new", "plugin.json"), "{}");
   const recovered = await run("oneezy", "--json");
@@ -234,18 +224,17 @@ test("a build that died mid-swap is recovered, and a build running elsewhere or 
   assert.deepEqual(snapshot(path.join(out, "oneezy")), built);
   assert.deepEqual(fs.readdirSync(work), []);
 
-  // another build holds the lock (this test's own process is alive): refused, nothing touched
+  // this test's own pid: a live holder
   write(path.join(work, "lock"), `${process.pid}\n`);
   write(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), skill("hello", "changed"));
   const busy = await run("--json");
   assert.equal(busy.status, 1);
   assert.match(String(busy.json!.refused), /another development build is writing dist\/development/);
   assert.deepEqual(snapshot(path.join(out, "oneezy")), built);
-  // a lock left by a process that is gone is taken over
+  // a pid no process has
   write(path.join(work, "lock"), "999999999\n");
   assert.deepEqual(states(await run("oneezy", "--json")), [["oneezy", "built"]]);
 
-  // dist/development reached through a link: never written through
   const elsewhere = path.join(m.base, "elsewhere");
   fs.mkdirSync(elsewhere);
   fs.rmSync(path.join(lib, "dist"), { recursive: true });
@@ -271,7 +260,7 @@ test("a build waits out a moment when Windows refuses to rename the output (EPER
   write(path.join(lib, "skills", "play", "play-hi", "SKILL.md"), skill("play-hi", "edited"));
   const rename = fs.renameSync;
   const refused: string[] = [];
-  // a scanner holding the old output open, then the new one: each rename is refused twice before it goes through
+  // a scanner holding the old output open, then the new one
   const spy = vi.spyOn(fs, "renameSync").mockImplementation((from, to) => {
     const key = `${String(from)} -> ${String(to)}`;
     if (refused.filter((r) => r.endsWith(key)).length < 2) {

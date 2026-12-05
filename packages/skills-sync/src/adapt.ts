@@ -1,10 +1,3 @@
-// adapt: a source's plain find/replace rules (sources.<id>.adapt in skills-sync.json), for skills written for one
-// harness that should read right in every other. Pure string work on bytes in memory, the same input giving the same
-// output: no model, no network, no file written here. build applies the rules to the text files of a source's skills
-// as it copies them into plugins/<id>/; the snapshot under upstream/ and the working set stay as upstream wrote them.
-// What a forbid pattern still finds after the rules (on a line no allow pattern accepts) is a check failure; a rule
-// that matches nothing in any file of the source is reported, so a stale rule surfaces.
-
 /** One find/replace: `find` a JavaScript regular expression, `replace` its replacement ($1, $& as in String.replace). */
 export interface AdaptRule {
   find: string;

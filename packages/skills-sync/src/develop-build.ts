@@ -1,10 +1,3 @@
-// develop build: Development builds of selected Library Plugins under <library>/dist/development/, apart from the
-// release packages (plugins/, the Hermes rendering, artifacts/) and from the source. Each Plugin is rendered in memory
-// the way the release build renders it (normal identity, same manifests and skill copies), validated, compared with its
-// output on disk, and only when it differs staged whole and swapped into place: a reader never sees a half-written
-// Plugin, a failed first build leaves no output, and a later failure keeps the last successful one (stale). Unchanged
-// Plugins, and Plugins not selected, are not touched. status.json records the last outcome per Plugin and is rewritten
-// only when it changes. Nothing here reads or writes a Harness folder or a project's configuration.
 import { randomBytes, createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

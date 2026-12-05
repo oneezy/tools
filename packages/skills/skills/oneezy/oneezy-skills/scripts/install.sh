@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Install a folder's dependencies the Vite Plus way when they are out of date: no node_modules yet (a new thread's
-# worktree), or a lockfile newer than the last install. Only ever `vp install --frozen-lockfile`, so the lockfile is
-# never rewritten and the folder stays clean. Prints one line when it installed or could not; nothing when up to date.
+# Install a folder's dependencies when out of date, only ever with `vp install --frozen-lockfile`, so the lockfile is
+# never rewritten. Prints one line when it installed or could not; always exits 0.
 #   bash install.sh [--budget <seconds>] <folder>
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,7 +16,6 @@ while [ $# -gt 0 ]; do
 done
 [ -f "$dir/package.json" ] || exit 0
 
-# when the dependencies were last installed: the newest of the package manager's own record and this script's
 stamp=$dir/node_modules/.oneezy-install
 since=
 for m in .modules.yaml .package-lock.json .yarn-state.yml .yarn-integrity; do
@@ -26,7 +24,7 @@ done
 [ -n "$since" ] || since=$dir/node_modules
 [ -e "$stamp" ] && [ "$stamp" -nt "$since" ] && since=$stamp
 
-# an install that was cut off or failed leaves node_modules newer than the lockfile, so it says so itself
+# A cut-off or failed install leaves node_modules newer than the lockfile, so it marks itself unfinished.
 unfinished=$dir/node_modules/.oneezy-install-unfinished
 why=
 if [ ! -d "$dir/node_modules" ]; then

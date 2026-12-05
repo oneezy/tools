@@ -1,10 +1,3 @@
-// ChatGPT as a destination (tools#196). ChatGPT's plugins live on Justin's account, and only Plugin Creator inside a
-// ChatGPT chat changes them; a Codex signed in with ChatGPT lists them as remote marketplaces (created-by-me-remote,
-// workspace-*), versions included. So status reads the ChatGPT copies through Codex: green per plugin at the release, a
-// note and one manual step with the line to type in ChatGPT when any is behind or missing, a note when this machine
-// cannot tell. The account copies are the ChatGPT destination, never a stray duplicate: no step says to uninstall them,
-// and the skills Codex then lists twice are a note, not red. The CLI runs as a process on the pretend machine against
-// the fake GitHub; the tests assert what a user sees.
 import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, test } from "vite-plus/test";
 import { startFakeGithub, type FakeGithub, type FixtureRelease } from "./fixtures/fake-github/fake-github.mjs";
@@ -143,7 +136,6 @@ test("every release plugin on the ChatGPT account at the release: a green ChatGP
       ["play", "created-by-me-remote", "0.43.0", "0.43.0", true],
     ],
   );
-  // the duplicates stay facts in --json; only their line is a note
   assert.ok(j.harnesses.codex.duplicates.some((d) => d.skill === "oneezy-status"));
 });
 
@@ -224,7 +216,6 @@ test("each copy is judged by its own skills: an account copy still carrying a dr
     lines(r.stdout).includes(". oneezy@created-by-me-remote 0.42.0 (latest 0.43.1); manual step below"),
     r.stdout,
   );
-  // the same at the release's version: the extra skill alone makes the account copy behind, and the reason says so
   installedPlugin(m, "codex", "oneezy", { files: stale, version: "0.43.1", marketplace: "created-by-me-remote" });
   const same = await cli(m, ["status"], {}, cwd);
   assert.equal(same.status, 0, same.stdout + same.stderr);
@@ -248,7 +239,6 @@ test("account copies Codex lists but has not installed here still count: they ar
     "= oneezy@created-by-me-remote 0.43.1 (latest 0.43.1)",
     "= play@created-by-me-remote 0.43.0 (latest 0.43.0)",
   ]);
-  // not installed in Codex: no doubled skill, nothing in Codex's own lines
   assert.ok(!r.stdout.includes("listed twice"), r.stdout);
   const j = json(await cli(m, ["status", "--json"], {}, cwd));
   assert.equal(j.chatgpt?.current, true);
@@ -288,7 +278,6 @@ test("a workspace copy counts as the ChatGPT copy; OpenAI's curated plugins are 
     j.manualSteps[0].title,
     "Uninstall the Codex plugins from other marketplaces that double the library's: oneezy@openai-curated-remote",
   );
-  // doubled with a plugin that is neither the library's nor the account's: still red
   assert.ok(
     j.harnesses.codex.lines.some((l) => !l.ok && l.text.startsWith("oneezy-status listed 3 times")),
     JSON.stringify(j.harnesses.codex.lines),
