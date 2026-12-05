@@ -1,5 +1,3 @@
-// The browser-safe core: a FileSet in, a Graph out. No node: imports here or below.
-
 import { detect, type Doc } from "./edges.js";
 import { analyzeWorkflows } from "./workflows.js";
 import { asStringArray, claudeMode, parseMarkdown, parseSkillFile, unionMode, type ParsedSkill } from "./parse.js";
@@ -63,8 +61,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     }
   };
 
-  /* ---------- plugins and marketplaces ---------- */
-
   const plugins = new Map<string, Plugin>();
   const pluginAt = (dir: string): Plugin => {
     let p = plugins.get(dir);
@@ -76,7 +72,7 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     const d = dirname(p);
     let root: string | null = null;
     if (basename(d) === ".claude-plugin" || basename(d) === ".codex-plugin") root = dirname(d);
-    // the neutral agent-plugins manifest sits in the plugin root, next to a harness manifest
+    // agent-plugins' neutral manifest sits in the plugin root, beside a harness manifest
     else if (has.has(join(d, ".claude-plugin", "plugin.json")) || has.has(join(d, ".codex-plugin", "plugin.json")))
       root = d;
     if (root === null) continue;
@@ -118,7 +114,7 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
           const plugin = pluginAt(normalize(dir));
           plugin.listedName ??= name;
           plugin.listedDescription ??= item.description;
-          item.pluginId = normalize(dir); // replaced by the plugin id below
+          item.pluginId = normalize(dir);
         }
       }
       market.plugins.push(item);
@@ -126,7 +122,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     marketplaces.push(market);
   }
 
-  // name every plugin; ownership below checks the deepest plugin folder first, so nested plugins win
   const pluginList = [...plugins.values()].sort((a, b) => a.dir.localeCompare(b.dir));
   const usedPluginIds = new Set<string>();
   for (const pl of pluginList) {
@@ -149,8 +144,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     for (const item of m.plugins) if (item.pluginId !== undefined) item.pluginId = plugins.get(item.pluginId)?.node?.id;
   const byDepth = [...pluginList].sort((a, b) => b.dir.length - a.dir.length);
   const ownerPlugin = (p: string): Plugin | undefined => byDepth.find((pl) => relativeTo(pl.dir, p) !== null);
-
-  /* ---------- skills, deduped by id ---------- */
 
   const skillFiles = paths.filter((p) => basename(p) === "SKILL.md");
   const parsedAll = skillFiles.map((f) => parseSkillFile({ paths, read }, f));
@@ -178,7 +171,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     }
     for (const [scope, members] of scoped) {
       if (scoped.size > 1) for (const s of members) s.id = `${scope}:${s.id}`;
-      // the authored copy (outside any plugin) wins over a built plugin copy, then the shortest path
       const ranked = [...members].sort(
         (a, b) =>
           Number(!!ownerPlugin(a.dir)) - Number(!!ownerPlugin(b.dir)) ||
@@ -191,8 +183,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
   canonical.sort((a, b) => a.skill.id.localeCompare(b.skill.id));
   const skillDirs = canonical.map((c) => c.skill.dir);
   const allSkillDirs = parsedAll.map((s) => s.dir);
-
-  /* ---------- parts ---------- */
 
   const parts: PartDoc[] = [];
   const usedPartIds = new Set<string>();
@@ -354,7 +344,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     pluginScripts.set(node.id, scripts);
   }
 
-  // project-level Claude Code config outside any plugin
   const projectMd = (kind: "command" | "agent") =>
     paths.filter((p) => /\.md$/i.test(p) && !ownerPlugin(p) && new RegExp(`(^|/)\\.claude/${kind}s/`).test(p));
   for (const kind of ["command", "agent"] as const) {
@@ -377,7 +366,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
         runners.push({ part: m, text: mcpCommandLine(m) });
   }
 
-  // files next to each skill: scripts, references (context), assets
   const skillFileParts = new Map<string, PartNode[]>();
   for (const { skill } of canonical) {
     const nested = skillDirs.filter((d) => d !== skill.dir && relativeTo(skill.dir, d) !== null);
@@ -396,8 +384,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     }
     skillFileParts.set(skill.id, list);
   }
-
-  /* ---------- skill nodes ---------- */
 
   const modes = new Map<string, Mode>();
   const nodes: SkillNode[] = canonical.map(({ skill: s, copies }) => {
@@ -438,8 +424,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
   for (const { part } of parts)
     if (part.plugin) pluginList.find((p) => p.node!.id === part.plugin)!.node!.parts.push(part.id);
 
-  /* ---------- relations ---------- */
-
   const docs: Doc[] = [
     ...canonical.map((c) => c.skill),
     ...parts.flatMap((p) => (p.doc ? [{ ...p.doc, scope: p.part.plugin?.replace(/^plugin:/, "") }] : [])),
@@ -450,7 +434,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
   const links: Edge<LinkType>[] = [];
   for (const e of all) (skillIds.has(e.source) && skillIds.has(e.target) ? edges : links).push(e);
 
-  // a skill runs its scripts and reads its references when its body names them
   for (const { skill } of canonical) {
     for (const part of skillFileParts.get(skill.id) ?? []) {
       const rel = part.name;
@@ -465,7 +448,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
         links.push({ source: skill.id, target: part.id, type: part.kind === "script" ? "runs" : "reads", evidence });
     }
   }
-  // hooks and MCP servers that start a plugin script
   for (const { part, text } of runners) {
     if (!text || !part.plugin) continue;
     for (const script of pluginScripts.get(part.plugin) ?? []) {
@@ -485,7 +467,6 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
   }
   links.sort((a, b) => a.source.localeCompare(b.source) || a.target.localeCompare(b.target));
 
-  // entry points and sub-skills count callers of every kind: a command that runs a skill is its entry
   const incomingAny = new Map<string, number>();
   const incomingCalls = new Map<string, number>();
   for (const e of [...edges, ...links]) {
@@ -544,8 +525,6 @@ export function filesToRead(paths: string[], read: (p: string) => string | undef
   analyze({ paths, read: (p) => (wanted.add(p), read(p)) });
   return [...wanted].filter((p) => read(p) === undefined);
 }
-
-/* ---------- helpers ---------- */
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";

@@ -1,6 +1,3 @@
-// A read-only file set the analyzer works on. Local folders, GitHub trees and GitHub tarballs all
-// produce one, so the parser never touches node:fs and runs in a browser too.
-
 export interface FileSet {
   /** every file path in the set, posix separators, no trailing slash */
   paths: string[];
@@ -20,8 +17,6 @@ export function scopeFileSet(fs: FileSet, prefix: string): FileSet {
   if (!p) return fs;
   return { paths: fs.paths.filter((x) => x === p || x.startsWith(p + "/")), read: fs.read };
 }
-
-/* posix path helpers, enough for repo-relative and absolute paths */
 
 export function dirname(p: string): string {
   const i = p.lastIndexOf("/");

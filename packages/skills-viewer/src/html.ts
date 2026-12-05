@@ -8,7 +8,6 @@ const pkgRoot = path.resolve(here, "..", "..");
 
 export function renderHtml(graph: Graph, opts: { title?: string; watch?: boolean } = {}): string {
   const template = fs.readFileSync(path.join(pkgRoot, "templates", "graph.html"), "utf8");
-  // the compiled mermaid module, minus its `export` keywords so it can live inline in the page's module script
   const mermaidModule = fs
     .readFileSync(path.join(pkgRoot, "dist", "src", "mermaid.js"), "utf8")
     .replace(/^export\s+(?=(?:async\s+)?function|const|let|class)/gm, "")

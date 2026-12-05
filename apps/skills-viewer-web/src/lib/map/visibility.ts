@@ -13,9 +13,7 @@ export function parseVisibility(raw: string | null): Visibility {
         hidden: value.hidden.filter((key: unknown): key is string => typeof key === "string"),
         crossLibrary: value.crossLibrary === true,
       };
-  } catch {
-    /* a damaged preference must not prevent loading the map */
-  }
+  } catch {}
   return { hidden: [], crossLibrary: false };
 }
 

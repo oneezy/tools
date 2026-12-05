@@ -4,7 +4,6 @@
 
   let { data }: NodeProps<Node<SkillNodeData, "skill">> = $props();
   const s = $derived(data.skill);
-  // break long names only at hyphens
   const parts = $derived(s.id.split("-"));
 </script>
 

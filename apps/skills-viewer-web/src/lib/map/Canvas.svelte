@@ -1,8 +1,3 @@
-<!--
-  The board: full-screen Svelte Flow with floating chrome (top bar, key, zoom stack,
-  layout switcher) and a detail panel (side panel on desktop, bottom sheet on phone).
-  Must sit inside <SvelteFlowProvider> so useSvelteFlow works.
--->
 <script lang="ts">
   import { Background, BackgroundVariant, MiniMap, SvelteFlow, useSvelteFlow, type Edge } from "@xyflow/svelte";
   import { onMount, untrack } from "svelte";
@@ -28,7 +23,7 @@
   }
   function saveVisibility(next: Visibility) {
     visibility = next;
-    try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch { /* storage blocked */ }
+    try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch {}
   }
   function toggleLibrary(key: string) {
     saveVisibility({ ...visibility, hidden: visibility.hidden.includes(key)
@@ -66,9 +61,7 @@
     try {
       const v = localStorage.getItem(LAYOUT_STORE);
       if (LAYOUTS.some((l) => l.key === v)) return v as LayoutKey;
-    } catch {
-      /* storage blocked */
-    }
+    } catch {}
     return "libraries";
   }
 
@@ -79,7 +72,6 @@
       : ({ top: "84px", bottom: "84px", left: "28px", right: "76px" } as const);
   const fit = (duration = 300) => flow.fitView({ padding: fitPadding(), duration });
 
-  // re-lay out when the layout or the data changes; the viewport's shape is read once per run
   $effect(() => {
     const key = layoutKey;
     if (!layoutShape) return;
@@ -100,9 +92,7 @@
       });
     try {
       localStorage.setItem(LAYOUT_STORE, key);
-    } catch {
-      /* storage blocked */
-    }
+    } catch {}
     return () => {
       live = false;
     };
@@ -157,7 +147,7 @@
     const x = n.internals.positionAbsolute.x + CARD_W / 2;
     const y = n.internals.positionAbsolute.y + CARD_H / 2;
     const z = Math.max(flow.getZoom(), 0.7);
-    // keep the focused card clear of the side panel (desktop) or the bottom sheet (phone)
+    // clear the side panel (desktop) or the bottom sheet (phone)
     flow.setCenter(x + (narrow ? 0 : 190 / z), y + (narrow ? (height * 0.22) / z : 0), { zoom: z, duration: 450 });
   }
 
@@ -189,13 +179,12 @@
       else if (e.key === "ArrowRight") cycle(1);
       else if (e.key === "Escape") selected = null;
     };
-    // stop iOS Safari zooming the page instead of the board
-    const gesture = (e: Event) => e.preventDefault();
+    const stopSafariPageZoom = (e: Event) => e.preventDefault();
     window.addEventListener("keydown", onKey);
-    document.addEventListener("gesturestart", gesture);
+    document.addEventListener("gesturestart", stopSafariPageZoom);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.removeEventListener("gesturestart", gesture);
+      document.removeEventListener("gesturestart", stopSafariPageZoom);
     };
   });
 

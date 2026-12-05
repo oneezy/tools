@@ -168,9 +168,7 @@ function openInBrowser(target: string) {
         : ["xdg-open", [target]];
   try {
     spawn(cmd, cmdArgs, { stdio: "ignore", detached: true }).unref();
-  } catch {
-    /* opening is best-effort */
-  }
+  } catch {}
 }
 
 main().catch((e: unknown) => {

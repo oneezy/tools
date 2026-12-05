@@ -1,11 +1,3 @@
-// GitHub as a source, without git: a web app cannot clone. Browser-safe (fetch, DecompressionStream).
-//
-// Two ways in, each one GitHub API request (60/hour unauthenticated):
-// - "tree": git/trees/<ref>?recursive=1, then raw.githubusercontent.com for only the files the
-//   analyzer reads. Both hosts send Access-Control-Allow-Origin: *, so this works from a browser.
-// - "tarball": repos/<o>/<r>/tarball/<ref>. The redirect target, codeload.github.com, only allows
-//   render.githubusercontent.com as an origin, so use this from Node or a server function.
-
 import { analyze, filesToRead } from "./analyze.js";
 import type { Graph, Source } from "./types.js";
 import { dirname, memoryFileSet, scopeFileSet, trimSlashes, type FileSet } from "./vfs.js";
@@ -21,6 +13,7 @@ export interface RepoRef {
   refPath?: string[];
 }
 
+// "tarball" needs Node or a server: codeload.github.com only allows render.githubusercontent.com as a CORS origin.
 export type Via = "tree" | "tarball";
 
 export interface LoadOptions {
@@ -74,7 +67,6 @@ export function parseRepoInput(input: string): RepoRef | null {
       return valid({ owner, repo, refPath: rest.map(decodeURIComponent) });
     return valid({ owner, repo });
   }
-  // owner/repo, optionally owner/repo@ref
   const short = /^([^/\s@]+)\/([^/\s@]+?)(?:\.git)?(?:@([^\s]+))?$/.exec(s);
   if (short) return valid({ owner: short[1], repo: short[2], ...(short[3] ? { ref: short[3] } : {}) });
   return null;
@@ -126,7 +118,6 @@ export async function fetchGitHubFiles(input: string | RepoRef, opts: LoadOption
       return { files: scopeFileSet(got.files, subpath), source, warnings: got.warnings };
     } catch (e) {
       lastErr = e;
-      // only a missing ref is worth retrying with a longer branch name
       if (!(e instanceof GitHubError && e.status === 404 && candidates.length > 1)) throw e;
     }
   }
@@ -171,9 +162,7 @@ async function viaTree(r: RepoRef, ref: string, subpath: string | undefined, opt
     : [];
   const files = new Map<string, string>();
   const failed = new Set<string>();
-  // a file that would not load reads as empty while planning, so the next round does not ask for it again
   const planRead = (p: string) => files.get(p) ?? (failed.has(p) ? "" : undefined);
-  // only download what the scoped map will read
   const scoped = scopeFileSet({ paths, read: planRead }, resolveSubpath(paths, subpath)).paths;
   const rawUrl = (p: string) => `${raw}/${r.owner}/${r.repo}/${encodePath(ref)}/${encodePath(p)}`;
   for (let round = 0; round < 4; round++) {
@@ -252,9 +241,7 @@ async function check(res: Response, r: RepoRef, ref: string): Promise<void> {
   let detail = "";
   try {
     detail = ((await res.json()) as { message?: string }).message ?? "";
-  } catch {
-    /* no body */
-  }
+  } catch {}
   throw new GitHubError(
     `GitHub answered ${res.status} for ${r.owner}/${r.repo}@${ref}${detail ? `: ${detail}` : ""}`,
     res.status,
@@ -272,8 +259,6 @@ async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>): Prom
   };
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker));
 }
-
-/* ---------- tar.gz ---------- */
 
 export async function gunzip(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));

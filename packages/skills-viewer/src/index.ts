@@ -1,6 +1,3 @@
-// Browser-safe entry: everything here runs in a browser, a server function or Node.
-// Local folders need node:fs; import those from "skills-viewer/node".
-
 export { analyze, filesToRead, VERSION, type AnalyzeOptions } from "./analyze.js";
 export {
   fetchGitHubFiles,

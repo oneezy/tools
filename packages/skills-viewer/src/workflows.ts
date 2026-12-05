@@ -3,7 +3,6 @@ import type { ParsedSkill } from "./parse.js";
 import type { WorkflowDocument, WorkflowEvidence, WorkflowReference, WorkflowStep } from "./types.js";
 import { dirname, join, relativeTo, type FileSet } from "./vfs.js";
 
-// These are document syntaxes and instruction cues, never directory-name categories.
 const TEXT = /\.(md|mdx|markdown|txt)$/i;
 const ACTION =
   /^(?:\*\*)?(?:run|call|invoke|use|read|load|open|follow|execute|start|launch|dispatch|spawn|ask|write|create|collect|combine|wait|repeat|choose|select|return|check|review|research|summarize|inspect|compare|gather|send|save|update|apply|acknowledge)\b/i;
@@ -116,7 +115,6 @@ export function analyzeWorkflows(skills: ParsedSkill[], fs: FileSet): WorkflowDo
     const owner = skills.find((s) => s.id === input.owner)!;
     const refs: WorkflowReference[] = [];
     for (const mention of mentions.filter((m) => m.source === input.id && m.target && m.pattern !== "link")) {
-      // Only explicit invocations and resolved names become skill links. No execution order follows from them.
       const sourceLine = input.body[mention.line - input.bodyStart];
       const negated = /\b(?:do not|don't|never|must not|avoid)\b/i.test(sourceLine);
       refs.push({
@@ -129,7 +127,6 @@ export function analyzeWorkflows(skills: ParsedSkill[], fs: FileSet): WorkflowDo
       const tokens: string[] = [];
       for (const match of line.matchAll(/\[[^\]]*\]\(\s*(?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\s*\)|`([^`\n]+)`/g))
         tokens.push(match[1] ?? match[2] ?? match[3]);
-      // Unquoted paths must contain a separator or extension. Plain prose words are not paths.
       for (const match of line.matchAll(
         /(?:^|\s)((?:\.?\.?\/)?[\w.-]+(?:\/[\w.-]+)+(?:\/)?|[\w-]+\.[\w]+)(?=$|[\s,;])/g,
       ))
@@ -142,7 +139,6 @@ export function analyzeWorkflows(skills: ParsedSkill[], fs: FileSet): WorkflowDo
           continue;
         }
         if (!token || /^\.{1,2}\/?$/.test(token)) continue;
-        // Resolve from the referring document first; then the owning skill. Never guess by basename.
         for (const path of new Set([join(dirname(input.file), token), join(owner.dir, token)])) {
           let target = atPath.get(path);
           let kind: WorkflowReference["kind"] = documents.get(target ?? "")?.kind === "skill" ? "reference" : "file";
@@ -221,7 +217,6 @@ function sequences(
       if (!run.length) listIntro = intro;
       intro = undefined;
       const label = numbered[1];
-      // A list of nouns, examples or menu entries is not an execution sequence.
       if ((!listIntro && !ACTION.test(label)) || /\b(?:example|for instance)\b/i.test(label)) invalid = true;
       current = {
         id: `${input.id}:step:${input.bodyStart + i}`,
@@ -281,8 +276,6 @@ function sequences(
       ]);
   }
   flush();
-  // Numbered section headings carry order too. Their body references belong to that section.
-  // All peers must be action headings; an ordinary numbered taxonomy stays a reference document.
   const headings = input.body.flatMap((line, i) => {
     const match = /^(#{1,6})\s+(\d+)[.)]\s+(.+)$/.exec(line);
     return match ? [{ i, level: match[1].length, label: match[3], number: match[2] }] : [];
@@ -291,7 +284,6 @@ function sequences(
   for (const level of levels) {
     const peers = headings.filter((h) => h.level === level);
     if (peers.length < 2 || !peers.every((h) => ACTION.test(h.label))) continue;
-    // Do not join numbered sections separated by unrelated peer headings or a numbering reset.
     const groups: (typeof peers)[] = [];
     let group: typeof peers = [];
     for (const h of peers) {

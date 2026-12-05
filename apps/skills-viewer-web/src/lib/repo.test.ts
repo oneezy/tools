@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { formatRepo, parseRepoInput } from "./repo.ts";
 
-// parsing itself is the engine's (and tested there); this checks the round trip the page relies on
 describe("formatRepo", () => {
   it.each([
     ["mattpocock/skills", "mattpocock/skills"],
