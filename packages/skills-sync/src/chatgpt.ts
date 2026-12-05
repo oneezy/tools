@@ -8,13 +8,14 @@ import type { Release } from "./release.js";
 export const CHATGPT_LINE = "@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release";
 
 /**
- * The oneezy plugin version whose /oneezy-skills first carries the procedure CHATGPT_LINE runs
- * (references/chatgpt-update.md, oneezy/skills ADR-0015). An account copy older than this, or none, cannot follow the
- * line, so Justin first brings oneezy up with CHATGPT_BOOTSTRAP, which asks Plugin Creator directly.
+ * The oneezy plugin version whose /oneezy-skills first carries the procedure CHATGPT_LINE runs in its current form
+ * (references/chatgpt-update.md, oneezy/skills ADR-0015): removals checked against earlier releases, one copy of each
+ * plugin. An older account copy stops on a rewrite's removals, so Justin first brings oneezy up with CHATGPT_BOOTSTRAP,
+ * which asks Plugin Creator directly.
  */
-export const CHATGPT_PROCEDURE_SINCE = "0.46.0";
+export const CHATGPT_PROCEDURE_SINCE = "0.56.0";
 export const CHATGPT_BOOTSTRAP =
-  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files the release dropped with paths relative to the plugin root, delete nothing if under half the paths match, then read it back and report";
+  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report";
 
 /** The account's oneezy copy predates the update procedure (or the account has none): the first run needs CHATGPT_BOOTSTRAP. */
 export function needsBootstrap(state: ChatgptState): boolean {
@@ -41,9 +42,9 @@ export interface ChatgptPlugin {
   /** the release's version of this plugin */
   latest: string | null;
   current: boolean;
-  /** newer than the release (the release job is still running): never behind */
+  /** above the release, with its skills: ChatGPT's updater raised the version (or the release job is still running) */
   ahead: boolean;
-  /** at the release's version but with other skills: which ones (`skills differ: missing a; extra b`) */
+  /** at or above the release's version but with other skills: which ones (`skills differ: missing a; extra b`) */
   differ: string | null;
 }
 
@@ -84,11 +85,12 @@ export function chatgptState(codex: HarnessState | undefined, release: Release |
         const missing = p.skills.filter((s) => !skills.includes(s));
         const extra = skills.filter((s) => !p.skills.includes(s));
         const atRelease = gap === "same" || gap === "unversioned";
+        // ChatGPT's updater raises a version on its own, so above the release says nothing: the skills still must match
         const differ =
-          atRelease && (missing.length || extra.length)
+          gap !== "behind" && (missing.length || extra.length)
             ? `skills differ: ${[missing.length ? `missing ${missing.join(", ")}` : "", extra.length ? `extra ${extra.join(", ")}` : ""].filter(Boolean).join("; ")}`
             : null;
-        return { x, ahead: gap === "ahead", current: atRelease && !differ, differ };
+        return { x, ahead: gap === "ahead" && !differ, current: atRelease && !differ, differ };
       })
       .sort((a, b) => Number(b.current || b.ahead) - Number(a.current || a.ahead));
     const best = copies[0];

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Bring local checkouts current: main, dev and next fast-forwarded, a clean main folder on the integration branch (next,
-# else dev), local edits already there dropped, merged local branches deleted. Never a rebase, reset, force, stash or
-# clean; a checked-out, dirty, detached or ahead branch is named and left alone, and main, dev, next, *-keep,
-# research/*, prototype/* and a branch checked out in a worktree are never deleted. A problem is one line starting
-# "warning:"; always exits 0.
+# else dev), local edits already there dropped, merged local branches deleted. Clean means no tracked change: untracked
+# and ignored files stay where they are, and a switch or fast-forward that would overwrite one stops with a warning.
+# Never a rebase, reset, force, stash or clean; a checked-out, dirty, detached or ahead branch is named and left alone,
+# and main, dev, next, *-keep, research/*, prototype/* and a branch checked out in a worktree are never deleted. A
+# problem is one line starting "warning:"; always exits 0.
 #   bash branches.sh [--startup] [--only | --others] [--budget <seconds>] [<folder>]
 #   --startup  also move a thread's fresh claude/* branch onto the integration branch
 #   --only     only <folder>'s repository (default: here); --others only the git repositories beside it, or inside it
@@ -69,6 +70,7 @@ landed() {
     xy=${entry:0:2} p=${entry:3}
     case $xy in *R* | *C* | U* | *U) return 1 ;; esac
     want=$(git -C "$r" rev-parse -q --verify "origin/$integration:$p" 2>/dev/null)
+    [ "$xy" = "??" ] && [ -z "$want" ] && continue
     staged=$(git -C "$r" rev-parse -q --verify ":$p" 2>/dev/null)
     [ "$staged" = "$want" ] || [ "$staged" = "$(git -C "$r" rev-parse -q --verify "HEAD:$p" 2>/dev/null)" ] || return 1
     if [ -e "$r/$p" ]; then
@@ -108,15 +110,27 @@ merged() {
   git -C "$r" diff --name-only -z "$mb" "$tip" | xargs -0 git -C "$r" --literal-pathspecs diff --quiet "$tip" "$base" --
 }
 
+# git refuses to overwrite an untracked file; --no-overwrite-ignore makes it refuse for an ignored one too (a .env).
+switch_to() {
+  if git -C "$1" rev-parse -q --verify "refs/heads/$2" >/dev/null; then
+    git -C "$1" switch -q --no-overwrite-ignore "$2"
+  else
+    git -C "$1" switch -q --no-overwrite-ignore -c "$2" --track "origin/$2"
+  fi
+}
+
+# git's refusal in one line: its first line and the first file it names.
+refusal() { printf '%s\n' "$1" | sed -n '1{s/[[:space:]]*$//;h;};2{s/^[[:space:]]*/ /;H;};${x;s/\n//g;p;}'; }
+
 move_thread() {
-  local wt=$1 integration=$2 b log old
+  local wt=$1 integration=$2 b log old out
   b=$(git -C "$wt" symbolic-ref -q --short HEAD) || return 0
   case $b in claude/*) ;; *) return 0 ;; esac
   [ "$(git -C "$wt" rev-parse HEAD)" != "$(git -C "$wt" rev-parse "origin/$integration")" ] || return 0
   log=$(git -C "$wt" reflog show --format=%gs "refs/heads/$b" 2>/dev/null)
   case $log in *$'\n'* | "") return 0 ;; "branch: Created from "*) ;; *) return 0 ;; esac
   git -C "$wt" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null && return 0
-  if [ -n "$(git -C "$wt" --no-optional-locks status --porcelain)" ]; then
+  if [ -n "$(git -C "$wt" --no-optional-locks status --porcelain --untracked-files=no)" ]; then
     echo "$wt: $b has changes; left on the commit it was cut from"
     return 0
   fi
@@ -124,16 +138,16 @@ move_thread() {
   old=$(git -C "$wt" rev-parse HEAD)
   git -C "$wt" for-each-ref --contains "$old" --format='%(refname)' refs/heads refs/remotes |
     grep -qvxF "refs/heads/$b" || return 0
-  if git -C "$wt" checkout -q --no-track -B "$b" "origin/$integration" 2>/dev/null; then
+  if out=$(git -C "$wt" checkout -q --no-overwrite-ignore --no-track -B "$b" "origin/$integration" 2>&1); then
     echo "$wt: thread branch $b moved onto origin/$integration ($(git -C "$wt" rev-parse --short HEAD), was ${old:0:7})"
   else
-    echo "warning: $wt: could not move $b onto origin/$integration"
+    echo "warning: $wt: could not move $b onto origin/$integration: $(refusal "$out")"
   fi
 }
 
 # Runs in a background subshell, so its EXIT trap and returns stay its own.
 tend() {
-  local r=$1 session=$2 st out rc integration head dirty b old new tip
+  local r=$1 session=$2 st out rc integration head dirty b old new tip gone restore
   local -a did=() deleted=() ahead=()
   info() { [ "$session" = 1 ] && echo "$@"; return 0; }
   st=$(git -C "$r" --no-optional-locks status --porcelain --untracked-files=all 2>&1) || {
@@ -152,13 +166,22 @@ tend() {
     return
   }
   trap 'rmdir "$lock" 2>/dev/null' EXIT
+  gone=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir)/oneezy-origin-gone
   out=$(with_timeout "$fetch_timeout" git -C "$r" fetch --quiet --prune origin 2>&1)
   rc=$?
   if [ $rc -ne 0 ]; then
     [ $rc = 124 ] && out="timed out after $fetch_timeout s"
-    echo "warning: $r: fetch of origin failed: $(first_line "$out")"
+    case $out in
+      *"Repository not found"* | *"does not appear to be a git repository"*)
+        [ -e "$gone" ] && return
+        printf '%s\n' "$out" >"$gone"
+        echo "warning: $r: origin $(git -C "$r" config --get remote.origin.url) is gone ($(first_line "$out")); skipped from now on until it answers"
+        ;;
+      *) echo "warning: $r: fetch of origin failed: $(first_line "$out")" ;;
+    esac
     return
   fi
+  rm -f "$gone"
   if git -C "$r" rev-parse -q --verify refs/remotes/origin/next >/dev/null; then
     integration=next
   elif git -C "$r" rev-parse -q --verify refs/remotes/origin/dev >/dev/null; then
@@ -182,18 +205,17 @@ tend() {
       echo "warning: $r: could not drop local edits already on origin/$integration"
     fi
   fi
-  st=$(git -C "$r" --no-optional-locks status --porcelain --untracked-files=all)
+  st=$(git -C "$r" --no-optional-locks status --porcelain --untracked-files=no)
   if [ -n "$head" ] && [ "$head" != "$integration" ]; then
     case $head in
       main | dev | next)
         if [ -n "$st" ] || [ "$(git -C "$r" symbolic-ref -q --short HEAD)" != "$head" ]; then
-          info "$r: on $head with $(changed); left on $head"
-        elif { git -C "$r" rev-parse -q --verify "refs/heads/$integration" >/dev/null && git -C "$r" switch -q "$integration"; } ||
-          git -C "$r" switch -q -c "$integration" --track "origin/$integration" 2>/dev/null; then
+          echo "$r: on $head with $(changed); left on $head, not switched to $integration"
+        elif out=$(switch_to "$r" "$integration" 2>&1); then
           did+=("switched from $head to $integration")
           head=$integration
         else
-          echo "warning: $r: could not switch from $head to $integration"
+          echo "warning: $r: could not switch from $head to $integration: $(refusal "$out")"
         fi
         ;;
       *) info "$r: on $head$([ -n "$st" ] && echo ", $(changed)"); left alone" ;;
@@ -222,13 +244,13 @@ tend() {
     if [ "$old" = "$new" ] || git -C "$r" merge-base --is-ancestor "$new" "$old"; then
       :
     elif [ -n "$st" ]; then
-      info "$r: on $integration with $(changed); not fast-forwarded"
+      echo "$r: on $integration with $(changed); $(git -C "$r" rev-list --count HEAD.."origin/$integration") behind origin, not fast-forwarded"
     elif ! git -C "$r" merge-base --is-ancestor "$old" "$new"; then
       echo "warning: $r: $integration and origin/$integration have each moved on; left alone"
-    elif git -C "$r" merge -q --ff-only "origin/$integration" 2>/dev/null; then
+    elif out=$(git -C "$r" merge -q --ff-only --no-overwrite-ignore "origin/$integration" 2>&1); then
       did+=("$integration fast-forwarded to ${new:0:7}")
     else
-      echo "warning: $r: $integration did not fast-forward to origin/$integration"
+      echo "warning: $r: $integration did not fast-forward to origin/$integration: $(refusal "$out")"
     fi
   fi
 
@@ -236,14 +258,18 @@ tend() {
     move_thread "$session_top" "$integration"
 
   held=$(git -C "$r" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
+  restore=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir)/oneezy-deleted-branches.log
   while IFS= read -r b; do
     case $b in main | dev | next | *-keep | research/* | prototype/*) continue ;; esac
     is_held "$b" && continue
     tip=$(git -C "$r" rev-parse "refs/heads/$b")
     merged "$r" "$tip" "origin/$integration" || continue
-    git -C "$r" branch -q -D "$b" >/dev/null 2>&1 && deleted+=("$b (was ${tip:0:7})")
+    git -C "$r" branch -q -D "$b" >/dev/null 2>&1 || continue
+    deleted+=("$b (was ${tip:0:7})")
+    printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tip" "$b" >>"$restore"
   done < <(git -C "$r" for-each-ref --format='%(refname:lstrip=2)' refs/heads/)
-  [ ${#deleted[@]} -gt 0 ] && did+=("deleted $(count ${#deleted[@]} "merged branch" "merged branches"): $(printf '%s, ' "${deleted[@]}" | sed 's/, $//')")
+  [ ${#deleted[@]} -gt 0 ] &&
+    did+=("deleted $(count ${#deleted[@]} "merged branch" "merged branches"): $(printf '%s, ' "${deleted[@]}" | sed 's/, $//') (git branch <name> <sha> restores one; every tip is in $restore)")
 
   [ ${#did[@]} -gt 0 ] && echo "$r: $(printf '%s; ' "${did[@]}" | sed 's/; $//')"
 
