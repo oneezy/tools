@@ -40,7 +40,7 @@ Manual steps (1): ...
 
 ## Skill names
 
-One line after the checkouts: `Skill names (<release tag>): ✅ no repo names a dropped or renamed skill`, or ❌ with `counts.change` and the repos they are in. Under a ❌, one line per repo: migrate's pull request, held note or `not reached`, else its first finding (`file:line match → replacement`). Then, in one line, the `leave` count and each `unknown` name with its repo. An `owned.error` is a red line in the tool's words.
+One line after the checkouts: `Skill names (<release tag>): ✅ no repo names a dropped or renamed skill`, or ❌ with `counts.change` and the repos they are in. Under a ❌, one line per repo: migrate's pull request (or `inReview`), held note or `not reached`, else its first finding (`file:line match → replacement`). Then, in one line, the `leave` count, the idle and empty repos `owned` counts, and each `unknown` name outside `leave` with its repo. An `owned.error` is a red line in the tool's words.
 
 On a machine, add the last background skills sync: `bash ../oneezy-skills/scripts/start.sh --last` beside this skill, quoted as it prints.
 

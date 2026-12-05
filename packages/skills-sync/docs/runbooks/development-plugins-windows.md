@@ -276,7 +276,7 @@ In the chat:
 
 ```text
 /plugin
-/play:hi
+/play:play-hi
 ```
 
 In the main window:
@@ -293,8 +293,8 @@ foreach ($p in $P1, $P2, $N) {
 
 - P1 and P2: `Source: play@oneezy-skills-development`. The dev row is `scope: local` with that project's `projectPath` and `enabled: true`. The released rows are still listed (still installed) with `enabled: false`.
 - In `/plugin`, Play from `oneezy-skills-development` is enabled, the released Play is disabled or not loaded (if its origin is `synced`, the chat reports it not loaded), and the Errors tab has no same-name or hooks note. Only one `play:*` skill set is offered.
-- `/play:hi` answers with a first line `# What up chinchilla ?!`.
-- N: `Source:` is the released copy (`play@synced` or `play@oneezy-skills`), and the dev row is `enabled: false`. `/play:hi` is the released text, or `hi` does not exist there. Record which.
+- `/play:play-hi` answers with a first line `# What up chinchilla ?!`.
+- N: `Source:` is the released copy (`play@synced` or `play@oneezy-skills`), and the dev row is `enabled: false`. `/play:play-hi` is the released text, or `play-hi` does not exist there. Record which.
 - An unrelated Plugin (such as `oneezy`) is listed `enabled: true` in P1, P2 and N, and its skills complete after typing `/oneezy:`.
 
 **Record:** `Note "6.1" "trust prompt: <wording or none>; P1 <source>; P2 <source>; N <source>; unrelated plugin ok: <yes/no>"`
@@ -303,7 +303,7 @@ Keep the P1 chat open for step 7.
 
 ### 6.2 Claude Code Desktop
 
-Open P1 in Claude Code Desktop and repeat `/plugin` and `/play:hi`. Then open P1 again with Desktop's worktree option and repeat them. Open N and repeat them.
+Open P1 in Claude Code Desktop and repeat `/plugin` and `/play:play-hi`. Then open P1 again with Desktop's worktree option and repeat them. Open N and repeat them.
 
 **Expect:** the same as 6.1 in P1 and N. Record which copy loads in the Desktop worktree (the docs say it reads the main checkout's project settings; this is unproven).
 
@@ -320,7 +320,7 @@ List every skill you can see whose name starts with play:, with the file path of
 Then in the P1 and P2 chats:
 
 ```text
-$play:hi
+$play:play-hi
 ```
 
 Cross-check with the CLI. It reads the same config, but the app may not agree (step 13, question 9):
@@ -334,7 +334,7 @@ Set-Location $P1; skills-sync develop status
 
 **Expect:**
 
-- P1 and P2: one `play:*` set, from `...\cache\oneezy-skills-dev\play\...`, and `$play:hi` answers with the first line `# What up chinchilla ?!`.
+- P1 and P2: one `play:*` set, from `...\cache\oneezy-skills-dev\play\...`, and `$play:play-hi` answers with the first line `# What up chinchilla ?!`.
 - N: only the released set (path under `...\cache\oneezy-skills\play\...`), or none.
 - The second `foreach` prints the same count for P1, P2 and N (unrelated Plugins unchanged).
 - The Plugin list still has `play@oneezy-skills` `installed: true`, and `play@oneezy-skills-dev` `enabled: false` (the user switch).
@@ -391,27 +391,27 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.Comm
 
 ### 7.3 One source, edited through either project
 
-Edit through P1's alias, then through P2's. Both edit `$Lib\skills\play\hi\SKILL.md`.
+Edit through P1's alias, then through P2's. Both edit `$Lib\skills\play\play-hi\SKILL.md`.
 
 ```powershell
-$f1 = "$P1\.agents\skills-library\skills\play\hi\SKILL.md"
+$f1 = "$P1\.agents\skills-library\skills\play\play-hi\SKILL.md"
 (Get-Content $f1 -Raw) -replace '# What up chinchilla \?!', '# What up chinchilla ?! edit-1-via-P1' | Set-Content $f1 -NoNewline
 Start-Sleep 3
 git -C $Tools diff --stat
-Select-String "edit-1-via-P1" "$Lib\skills\play\hi\SKILL.md", "$P2\.agents\skills-library\skills\play\hi\SKILL.md", "$Lib\dist\development\plugins\play\skills\hi\SKILL.md"
+Select-String "edit-1-via-P1" "$Lib\skills\play\play-hi\SKILL.md", "$P2\.agents\skills-library\skills\play\play-hi\SKILL.md", "$Lib\dist\development\plugins\play\skills\play-hi\SKILL.md"
 
-$f2 = "$P2\.agents\skills-library\skills\play\hi\SKILL.md"
+$f2 = "$P2\.agents\skills-library\skills\play\play-hi\SKILL.md"
 (Get-Content $f2 -Raw) -replace 'edit-1-via-P1', 'edit-1-via-P1 edit-2-via-P2' | Set-Content $f2 -NoNewline
 Start-Sleep 3
-Select-String "edit-2-via-P2" "$Lib\skills\play\hi\SKILL.md", "$P1\.agents\skills-library\skills\play\hi\SKILL.md", "$Lib\dist\development\plugins\play\skills\hi\SKILL.md"
-$out = "$Lib\dist\development\plugins\play\skills\hi\SKILL.md"
+Select-String "edit-2-via-P2" "$Lib\skills\play\play-hi\SKILL.md", "$P1\.agents\skills-library\skills\play\play-hi\SKILL.md", "$Lib\dist\development\plugins\play\skills\play-hi\SKILL.md"
+$out = "$Lib\dist\development\plugins\play\skills\play-hi\SKILL.md"
 $goodHash = (Get-FileHash $out).Hash; $goodHash
 ```
 
 **Expect:**
 
 - W1 prints exactly one new line per edit: `build 2: play built`, then `build 3: play built`.
-- `git diff --stat` shows one file, `packages/skills/skills/play/hi/SKILL.md`.
+- `git diff --stat` shows one file, `packages/skills/skills/play/play-hi/SKILL.md`.
 - Every `Select-String` finds the marker in the source, in the other project's alias and in the build output.
 
 **Record:** `Note "7.3" "builds printed: <lines>; diff files: <n>; markers in source, both aliases and output: <yes/no>"`
@@ -427,8 +427,8 @@ Start-Sleep 5
 Then open the file in each editor, save with Ctrl+S without changing it, and wait five seconds:
 
 ```powershell
-code "$P2\.agents\skills-library\skills\play\hi\SKILL.md"
-notepad "$P1\.agents\skills-library\skills\play\hi\SKILL.md"
+code "$P2\.agents\skills-library\skills\play\play-hi\SKILL.md"
+notepad "$P1\.agents\skills-library\skills\play\play-hi\SKILL.md"
 ```
 
 Then in each editor, add this text at the end of the file and save. Remove it and save again after the check:
@@ -471,17 +471,17 @@ Source edited, output built, Plugin installed and chat loaded are four states. C
 **Claude Code.** Use the P1 chat left open in step 6.1.
 
 ```text
-/play:hi
+/play:play-hi
 ```
 
 **Expect (before reload):** the old first line `# What up chinchilla ?!`, with no markers. The build is done, but the chat has not loaded it.
 
 ```text
 /reload-plugins
-/play:hi
+/play:play-hi
 ```
 
-**Expect (after):** `/reload-plugins` prints a `Reloaded: ...` line, and `/play:hi` starts with `# What up chinchilla ?! edit-1-via-P1 edit-2-via-P2`. Then start a new chat in P2: the same marker. Start a new chat in N: no marker. Repeat in Claude Code Desktop.
+**Expect (after):** `/reload-plugins` prints a `Reloaded: ...` line, and `/play:play-hi` starts with `# What up chinchilla ?! edit-1-via-P1 edit-2-via-P2`. Then start a new chat in P2: the same marker. Start a new chat in N: no marker. Repeat in Claude Code Desktop.
 
 **Codex.** The watcher builds; it does not touch Codex's cache copy.
 
@@ -496,7 +496,7 @@ skills-sync develop setup
 Without restarting the app, open a new chat in P1:
 
 ```text
-$play:hi
+$play:play-hi
 ```
 
 Record whether the markers show. Then quit and restart the app, open new chats in P1, P2 and N, and run it again.
@@ -513,7 +513,7 @@ Set-Location $P1; skills-sync develop status
 ### 7.7 A later build failure keeps the last good build, and fixing it recovers
 
 ```powershell
-$f = "$P1\.agents\skills-library\skills\play\hi\SKILL.md"
+$f = "$P1\.agents\skills-library\skills\play\play-hi\SKILL.md"
 Copy-Item $f "$Evidence\hi-good.md"
 $goodHash = (Get-FileHash $out).Hash
 (Get-Content $f -Raw) -replace '(?m)^name:.*$', 'name: wrong-name' | Set-Content $f -NoNewline
@@ -522,7 +522,7 @@ Start-Sleep 4
 Set-Location $P1; skills-sync develop status; "exit $LASTEXITCODE"
 ```
 
-Start a new Claude Code chat in P1 and type `/play:hi`. Then fix it:
+Start a new Claude Code chat in P1 and type `/play:play-hi`. Then fix it:
 
 ```powershell
 Copy-Item "$Evidence\hi-good.md" $f -Force
@@ -532,7 +532,7 @@ Start-Sleep 4
 
 **Expect:**
 
-- W1 prints `build n: play stale` and `  ! play: skills/play/hi/SKILL.md: name: wrong-name is not the folder's name, hi`.
+- W1 prints `build n: play stale` and `  ! play: skills/play/play-hi/SKILL.md: name: wrong-name is not the folder's name, play-hi`.
 - The hash comparison prints `True`: the last good output is untouched.
 - `develop status` shows `plugin play: development build stale`.
 - The new chat still answers with the markers. It does not fall back to the released copy.
@@ -578,7 +578,7 @@ Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.Comm
 ### 8.2 Restart catches up on edits made while stopped
 
 ```powershell
-$f1 = "$P1\.agents\skills-library\skills\play\hi\SKILL.md"
+$f1 = "$P1\.agents\skills-library\skills\play\play-hi\SKILL.md"
 (Get-Content $f1 -Raw) -replace 'edit-2-via-P2', 'edit-2-via-P2 edit-4-while-stopped' | Set-Content $f1 -NoNewline
 Start-Sleep 3
 Select-String "edit-4-while-stopped" $out
@@ -751,10 +751,10 @@ npm view @oneezy/skills-sync version
 Start a new Claude Code session in P1 (the hook runs its sync), then in it:
 
 ```text
-/play:hi
+/play:play-hi
 ```
 
-and in a second window `Set-Location $P1; claude plugin details play`. Do the same in N. Restart the ChatGPT desktop app and open new chats in P1 and N, each running `$play:hi`.
+and in a second window `Set-Location $P1; claude plugin details play`. Do the same in N. Restart the ChatGPT desktop app and open new chats in P1 and N, each running `$play:play-hi`.
 
 **Expect:** P1 shows `Source: play@oneezy-skills-development` and the marker; N shows the released copy and no marker, in both Harnesses.
 
@@ -875,7 +875,7 @@ codex -C $P1 debug prompt-input | Select-String "play:"
 codex -C $P2 debug prompt-input | Select-String "play:"
 ```
 
-Start a new Claude Code chat in P1 and type `/reload-plugins` in the old one, then run `/play:hi` in each. Restart the ChatGPT desktop app, then run `$play:hi` in new chats in P1 and P2.
+Start a new Claude Code chat in P1 and type `/reload-plugins` in the old one, then run `/play:play-hi` in each. Restart the ChatGPT desktop app, then run `$play:play-hi` in new chats in P1 and P2.
 
 **Expect:** P1 has no `scope: local` dev row and the released `play` is `enabled: true`; the chat answers with the released text. Codex in P1 lists the released set only (after the restart). P2 still loads the development copy in both Harnesses. `oneezy-skills-development` is still in Claude's marketplace list (the per-user, inactive entry), and the marketplace Plugins are all still installed.
 
@@ -918,7 +918,7 @@ Rename-Item "$Lib\dist\development.aside" "development"
 
 ```powershell
 SnapDiff "00-baseline" "60-after-remove" | Select-String "synced|created-by-me-remote|workspace-"
-git -C $Tools checkout -- packages/skills/skills/play/hi/SKILL.md
+git -C $Tools checkout -- packages/skills/skills/play/play-hi/SKILL.md
 git -C $Tools status --short
 git -C $Tools grep -n "proof-217" -- ":!packages/skills-sync/docs"
 git -C $P1 status --short; git -C $P2 status --short

@@ -69,7 +69,7 @@ Inside ChatGPT no script runs. There, sync, update and missing-skill requests al
 
 ## Finish
 
-1. **Migrate.** After a plain sync that installed something (a sync with nothing to install prints nothing), run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
+1. **Migrate.** After a sync that installed a new release (a sync with nothing to install prints nothing), run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
 2. **Status.** Run the script with `status --json`, even after a failed run, and end with `/oneezy-status` in Skills Sync mode, handing it that output, the output of the commands this run made, and the migrate report.
 
 Done when every requested change has landed in `dev` or is held as review-only, every harness this run touched has a verified result or a named blocker, `/oneezy-migrate` has reported, and `/oneezy-status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.

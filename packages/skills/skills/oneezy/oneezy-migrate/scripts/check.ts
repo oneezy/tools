@@ -12,17 +12,19 @@ a repository's Markdown still names one. A script, no model: agents act on its J
   node check.ts [<repo>...]                 JSON for the latest release and each repository's findings
   node check.ts --library <tools> [<repo>...]
                                             the same against the library checkout, before it is released
-  node check.ts --owned [<repo>...]         also every other repository the GitHub account owns or reaches through an
-                                            organization (not the release repository), each base (next, else dev, else
-                                            the default branch) cloned, Markdown only
+  node check.ts --owned [<repo>...]         also every other active repository the GitHub account owns, collaborates on
+                                            or reaches through an organization (not the release repository), each base
+                                            (next, else dev, else the default branch) cloned, Markdown only
   node check.ts --line [--offline] <repo>   one warning line, or nothing, for the session start
 
   --cache <dir>        where the latest release's names and the --owned clones are kept (default: <temp>/oneezy-session-start)
   --offline            read the kept names only; no network
+  --active <days>      with --owned, a repository counts as active when pushed to within this many days (default 90;
+                       0 checks every one)
   --since <ref>        with --library, the released commit its renames are read from (default: origin/main)
   --release-repo <o/n> the library's release repository (default: the one this plugin was built from)
-  --release-base <url>, --raw-base <url>, --git-base <url> and --owned-list <file>: where releases, their files, clones
-                       and the account's repository list (one page, as GitHub returns it) come from (tests)
+  --release-base <url>, --raw-base <url>, --git-base <url> and --gh-files <dir>: where releases, their files, clones
+                       and GitHub's answers (<dir>/<endpoint path>.json, in place of gh api) come from (tests)
 
 Exit 0 with a report, findings or not; exit 1 when the release cannot be read.`;
 
@@ -75,10 +77,12 @@ interface Finding {
 interface RepoReport {
   path: string;
   origin: string | null;
-  /** For a clone --owned made: the branch it holds, where a fix lands. */
+  /** Where a fix lands: the integration branch, else the default branch. */
   base?: string;
-  /** For a clone --owned made: whether the account or one of its organizations owns the repository. */
-  account?: Account;
+  /** How the signed-in GitHub account reaches the repository, when GitHub says. */
+  affiliation?: Affiliation;
+  /** An open pull request from a migrate branch (its name's last part begins `migrate-`): a fix already in review. */
+  inReview?: string;
   findings: Finding[];
   error?: string;
 }
@@ -157,7 +161,7 @@ const run = (cmd: string, args: string[]) =>
     timeout: 180_000,
   });
 
-const orNull = (attempt: () => string) => {
+const orNull = <T>(attempt: () => T): T | null => {
   try {
     return attempt();
   } catch {
@@ -442,37 +446,71 @@ const firstErrorLine = (error: unknown) => {
   return (stderr || message || "failed").trim().split("\n")[0];
 };
 
-/** Who owns a repository the account reaches: the account itself, or an organization it belongs to. */
-type Account = "user" | "organization";
+/** A GitHub REST call's parsed answer: `gh api`, or with `--gh-files <dir>` (tests) `<dir>/<endpoint path>.json`. */
+type GitHub = (endpoint: string) => unknown;
+const ghApi: GitHub = (endpoint) => JSON.parse(run("gh", ["api", endpoint]));
+const ghFiles =
+  (dir: string): GitHub =>
+  (endpoint) =>
+    JSON.parse(fs.readFileSync(path.join(dir, `${endpoint.split("?")[0]}.json`), "utf8"));
 
-/** One page of the signed-in GitHub account's repositories, as GitHub's REST API returns it. */
-const accountRepos = (page: number) =>
-  run("gh", ["api", `user/repos?affiliation=owner,organization_member&per_page=100&page=${page}`]);
-
-/** Every repository the signed-in GitHub account owns or reaches through an organization; archives and forks left out. */
-function ownedRepos(pages: (page: number) => string = accountRepos): Map<string, Account> {
-  const repos = new Map<string, Account>();
+/** Every item of a GitHub list endpoint, page by page. */
+function allPages<T>(github: GitHub, endpoint: string): T[] {
+  const items: T[] = [];
   for (let page = 1; ; page++) {
-    const list = JSON.parse(pages(page)) as {
-      full_name: string;
-      archived?: boolean;
-      fork?: boolean;
-      owner?: { type?: string };
-    }[];
-    for (const r of list)
-      if (!r.archived && !r.fork) repos.set(r.full_name, r.owner?.type === "Organization" ? "organization" : "user");
-    if (list.length < 100) return new Map([...repos].sort(([a], [b]) => a.localeCompare(b)));
+    const list = github(`${endpoint}${endpoint.includes("?") ? "&" : "?"}per_page=100&page=${page}`) as T[];
+    items.push(...list);
+    if (list.length < 100) return items;
   }
+}
+
+/** How the signed-in account reaches a repository, in GitHub's own words for `user/repos`. */
+type Affiliation = "owner" | "collaborator" | "organization";
+
+interface GitHubRepo {
+  full_name: string;
+  archived?: boolean;
+  fork?: boolean;
+  pushed_at?: string | null;
+  owner?: { type?: string };
+  permissions?: { admin?: boolean };
+}
+
+/** On a personal account's repository only its owner has admin; a collaborator never does. */
+const affiliationOf = (repo: GitHubRepo): Affiliation =>
+  repo.owner?.type === "Organization" ? "organization" : repo.permissions?.admin ? "owner" : "collaborator";
+
+/** The repository's open pull request from a migrate branch, if any. */
+function migrateInReview(github: GitHub, repo: string): string | undefined {
+  const pulls = allPages<{ html_url: string; head?: { ref?: string } }>(github, `repos/${repo}/pulls?state=open`);
+  return pulls.find((pull) => /(^|\/)migrate-[^/]*$/.test(pull.head?.ref ?? ""))?.html_url;
+}
+
+/** The folder a repository's name is cloned into: Windows refuses a folder name that ends in a dot. */
+const cloneFolder = (cacheDir: string, repo: string) =>
+  path.join(
+    cacheDir,
+    "repos",
+    ...repo.split("/").map((part) => part.replace(/\.+$/, (dots) => "%2E".repeat(dots.length))),
+  );
+
+/** A checkout's base as its last fetch saw origin: `next`, else `dev`, else the branch origin's HEAD names. */
+function checkoutBase(top: string): string | undefined {
+  const branch = ["next", "dev"].find((name) =>
+    git(top, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${name}`),
+  );
+  return branch ?? git(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")?.replace(/^origin\//, "");
 }
 
 /**
  * A shallow, Markdown-only clone in `dir` of a repository's base: its integration branch (the glossary's: `next` when
  * origin has it, else `dev`), else its default branch. The repository is on GitHub, not a checkout, so the session
- * start's branches.sh cannot pick it.
+ * start's branches.sh cannot pick it. Null for an empty repository: nothing to check.
  */
-function cloneBase(repo: string, dir: string, gitBase: string): string {
+function cloneBase(repo: string, dir: string, gitBase: string): string | null {
   const url = `${gitBase}/${repo}.git`;
   const refs = run("git", ["ls-remote", "--symref", url, "HEAD", "refs/heads/next", "refs/heads/dev"]);
+  if (!refs.trim()) return null;
   const base =
     ["next", "dev"].find((branch) => new RegExp(`\\trefs/heads/${branch}$`, "m").test(refs)) ??
     /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(refs)?.[1];
@@ -494,7 +532,64 @@ function summaryLine(report: RepoReport): string {
   if (!live.length) return "";
   const first = live[0];
   const names = new Set(live.map((f) => f.match)).size;
-  return `warning: ${path.basename(report.path)} names ${names} skill${names === 1 ? "" : "s"} the latest release dropped or renamed (${first.file}:${first.line} ${first.match}, ${first.kind}); run /oneezy-migrate`;
+  return `warning: ${path.basename(report.path)} names ${names} skill${names === 1 ? "" : "s"} the latest release dropped or renamed (${first.file}:${first.line} ${first.match}, ${first.kind}); run /oneezy-migrate for this repo`;
+}
+
+/** What `--owned` reports about the account's repositories beside their entries. */
+interface Sweep {
+  /** Active repositories checked. */
+  repos: number;
+  /** The push date a repository needs to count as active; null when every one counts. */
+  pushedSince?: string | null;
+  /** Repositories nobody pushed to since then, left out. */
+  idle?: number;
+  /** Empty repositories: nothing to check. */
+  empty?: number;
+  error?: string;
+}
+
+/**
+ * Every other active repository the signed-in account reaches, cloned at its base and checked: archives, forks, the
+ * release repository and the repositories already checked left out.
+ */
+function sweep(
+  github: GitHub,
+  options: { release: Release; checked: Set<string | null>; days: number; cacheDir: string; gitBase: string },
+): { sweep: Sweep; reports: RepoReport[]; affiliations: Map<string, Affiliation> } {
+  let listed: GitHubRepo[];
+  try {
+    listed = allPages<GitHubRepo>(github, "user/repos?affiliation=owner,collaborator,organization_member");
+  } catch (error) {
+    const why = `cannot list the GitHub account's repositories: ${firstErrorLine(error)}`;
+    return { sweep: { repos: 0, error: why }, reports: [], affiliations: new Map() };
+  }
+  const reached = listed.filter((r) => !r.archived && !r.fork).sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const affiliations = new Map(reached.map((r) => [r.full_name, affiliationOf(r)]));
+  const since = options.days ? Date.now() - options.days * 24 * 60 * 60 * 1000 : null;
+  const others = reached.filter((r) => r.full_name !== options.release.repo && !options.checked.has(r.full_name));
+  const active = others.filter((r) => since === null || !r.pushed_at || Date.parse(r.pushed_at) >= since);
+  const reports: RepoReport[] = [];
+  let empty = 0;
+  for (const { full_name: repo } of active) {
+    const dir = cloneFolder(options.cacheDir, repo);
+    try {
+      const base = cloneBase(repo, dir, options.gitBase);
+      if (base) reports.push({ ...scanRepo(dir, options.release), origin: repo, base });
+      else empty++;
+    } catch (error) {
+      reports.push({ path: dir, origin: repo, findings: [], error: `cannot clone: ${firstErrorLine(error)}` });
+    }
+  }
+  return {
+    sweep: {
+      repos: active.length - empty,
+      pushedSince: since === null ? null : new Date(since).toISOString().slice(0, 10),
+      idle: others.length - active.length,
+      empty,
+    },
+    reports,
+    affiliations,
+  };
 }
 
 const CACHE_FILE = "skill-names.json";
@@ -514,8 +609,9 @@ function main(argv: string[]): number {
       "release-base": { type: "string" },
       "raw-base": { type: "string" },
       "git-base": { type: "string", default: "https://github.com" },
-      "owned-list": { type: "string" },
+      "gh-files": { type: "string" },
       owned: { type: "boolean", default: false },
+      active: { type: "string", default: "90" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -564,34 +660,32 @@ function main(argv: string[]): number {
     }
   }
 
-  const repos = positionals.map((dir) => scanRepo(dir, release));
-  let owned: { repos: number; error?: string } | undefined;
+  const repos = positionals.map((dir) => {
+    const report = scanRepo(dir, release);
+    return report.error ? report : { ...report, base: checkoutBase(report.path) };
+  });
+  const github = values["gh-files"] ? ghFiles(values["gh-files"]) : ghApi;
+  let owned: Sweep | undefined;
+  let affiliations = new Map<string, Affiliation>();
   if (values.owned) {
-    let list = new Map<string, Account>();
-    try {
-      const listed = values["owned-list"];
-      list = ownedRepos(listed ? () => fs.readFileSync(listed, "utf8") : undefined);
-    } catch (error) {
-      owned = { repos: 0, error: `cannot list the GitHub account's repositories: ${firstErrorLine(error)}` };
-    }
-    const generatedMirror = release.repo;
-    const skip = new Set([generatedMirror, ...repos.map((r) => r.origin)]);
-    const wanted = [...list].filter(([repo]) => !skip.has(repo));
-    owned ??= { repos: wanted.length };
-    for (const [repo, account] of wanted) {
-      const dir = path.join(cacheDir, "repos", ...repo.split("/"));
-      try {
-        const base = cloneBase(repo, dir, values["git-base"]);
-        repos.push({ ...scanRepo(dir, release), origin: repo, base, account });
-      } catch (error) {
-        repos.push({ path: dir, origin: repo, account, findings: [], error: `cannot clone: ${firstErrorLine(error)}` });
-      }
-    }
+    const days = Number(values.active);
+    if (!Number.isFinite(days) || days < 0) return fail(`--active takes a number of days, not ${values.active}`);
+    const checked = new Set(repos.map((r) => r.origin));
+    const found = sweep(github, { release, checked, days, cacheDir, gitBase: values["git-base"] });
+    ({ sweep: owned, affiliations } = found);
+    repos.push(...found.reports);
   }
   if (values.line) {
     const line = repos.map(summaryLine).find(Boolean);
     if (line) process.stdout.write(`${line}\n`);
     return 0;
+  }
+  for (const report of repos) {
+    const repo = report.origin && githubRepo(report.origin);
+    if (!repo || report.error) continue;
+    report.affiliation =
+      affiliations.get(repo) ?? orNull(() => affiliationOf(github(`repos/${repo}`) as GitHubRepo)) ?? undefined;
+    if (report.findings.some(needsChange)) report.inReview = orNull(() => migrateInReview(github, repo)) ?? undefined;
   }
   const all = repos.flatMap((r) => r.findings);
   process.stdout.write(

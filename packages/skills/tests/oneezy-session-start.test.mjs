@@ -467,7 +467,7 @@ test("the session start warns once when the session's repository names a skill t
   );
   const env = {SKILLS_SYNC_CLI: echoCli(m), CLAUDE_CODE_REMOTE: 'true'};
   const out = bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {cwd: app.work, env});
-  assert.match(out, /^warning: app names 1 skill the latest release dropped or renamed \(AGENTS\.md:3 \/alpha-old, renamed\); run \/oneezy-migrate$/m);
+  assert.match(out, /^warning: app names 1 skill the latest release dropped or renamed \(AGENTS\.md:3 \/alpha-old, renamed\); run \/oneezy-migrate for this repo$/m);
   settled(m);
 });
 

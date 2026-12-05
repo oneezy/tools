@@ -67,7 +67,7 @@ Every one names `oneezy/skills` explicitly, so each is still correct while the s
 | Skill file | What it drives |
 | --- | --- |
 | `oneezy-skills/SKILL.md`, `references/changes.md`, `references/chatgpt-update.md` | A change lands in oneezy/tools `dev` through a ready pull request (`references/changes.md` **Land**). Sync reads the latest `oneezy/skills` release. |
-| `oneezy-migrate/SKILL.md` | A migration under `packages/skills` lands as a skill change through `/oneezy-skills`. `MIGRATIONS.md` is a historical record; leave it as written. |
+| `oneezy-migrate/SKILL.md` | A migration under `packages/skills` opens a skill change's pull request into `dev` (`/oneezy-skills` Land steps 1 to 3); inside `/oneezy-merge release` the release lands it before its promotion. `MIGRATIONS.md` is a historical record; leave it as written. |
 | `oneezy-agents/SKILL.md`, `references/AGENTS-GLOBAL.md` | A rule change lands in tools `dev` as a skill change through `/oneezy-skills` and reaches sessions with the next release. `main` changes only through `/oneezy-merge` or `oneezy/skills`' `land/*`. |
 | `oneezy-naming/SKILL.md` | It keeps `oneezy/skills`' `release-<n>` scheme. |
 | `oneezy-merge/SKILL.md`, `references/release.md`, `scripts/fast-forward-dev.mjs` | Git merge and promotion. A release also bumps the library version when it is already out and publishes the mirror with `publish-mirror.mjs --push`; the mirror's `land.yml` and `library.yml` cut `release-<n>`. |

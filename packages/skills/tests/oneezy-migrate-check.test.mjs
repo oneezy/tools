@@ -136,7 +136,7 @@ test('the session line comes from the names the last online run kept, and says n
   assert.equal(check([...flags, '--line', '--cache', cache]).stdout, '');
   assert.equal(
     check(['--line', '--offline', '--cache', cache, repo]).stdout,
-    'warning: project names 7 skills the latest release dropped or renamed (AGENTS.md:2 alpha:alpha-old, renamed); run /oneezy-migrate\n',
+    'warning: project names 7 skills the latest release dropped or renamed (AGENTS.md:2 alpha:alpha-old, renamed); run /oneezy-migrate for this repo\n',
   );
   assert.equal(check(['--line', '--offline', '--cache', cache, clean]).stdout, '');
 });
@@ -188,14 +188,17 @@ test('the release repository comes from the plugin this script was installed wit
 });
 
 /**
- * A GitHub account as the check sees it: its repository list as `gh api user/repos` returns it, and bare repositories
- * in a folder. Repositories under firm/ belong to an organization; the list also holds the release repository, an
- * archive and a fork.
+ * A GitHub account as the check sees it: GitHub's answers as files (`--gh-files`), and bare repositories in a folder.
+ * An organization owns each repository under firm/; another account owns each under them/, and this one collaborates.
+ * A repository with no branches is empty, and one named idle was last pushed to years ago. The list also holds the
+ * release repository, an archive and a fork; `pulls` gives a repository's open pull requests.
  */
-function account(repos) {
+function account(repos, {pulls = {}} = {}) {
   const dir = temp();
-  for (const [name, branches] of Object.entries(repos)) {
-    const work = join(dir, 'work', name);
+  Object.entries(repos).forEach(([name, branches], i) => {
+    const bare = join(dir, 'github', `${name}.git`);
+    if (!branches.length) return git(dir, 'init', '-q', '--bare', bare);
+    const work = join(dir, 'work', String(i));
     write(join(work, 'docs/a.md'), 'Run /alpha-old.\n');
     write(join(work, 'tool.bin'), 'Run /alpha-old.\n');
     git(dirname(work), 'init', '-q', '-b', branches[0], work);
@@ -207,39 +210,73 @@ function account(repos) {
       git(work, 'add', '-A');
       git(work, 'commit', '-q', '-m', branch);
     }
-    git(dir, 'clone', '-q', '--bare', work, join(dir, 'github', `${name}.git`));
-  }
-  const list = [
-    ...Object.keys(repos).map((full_name) => ({full_name, archived: false, fork: false, owner: {type: full_name.startsWith('firm/') ? 'Organization' : 'User'}})),
-    {full_name: 'owner/library', archived: false, fork: false, owner: {type: 'User'}},
-    {full_name: 'acme/old', archived: true, fork: false},
-    {full_name: 'acme/theirs', archived: false, fork: true},
-  ];
-  write(join(dir, 'user-repos.json'), JSON.stringify(list));
-  return {listing: join(dir, 'user-repos.json'), github: pathToFileURL(join(dir, 'github')).href};
+    git(dir, 'clone', '-q', '--bare', work, bare);
+  });
+  const reached = (full_name) => ({
+    full_name,
+    archived: false,
+    fork: false,
+    pushed_at: full_name.endsWith('/idle') ? '2020-01-01T00:00:00Z' : new Date().toISOString(),
+    owner: {type: full_name.startsWith('firm/') ? 'Organization' : 'User'},
+    permissions: {admin: !full_name.startsWith('them/')},
+  });
+  const gh = join(dir, 'gh');
+  write(join(gh, 'user/repos.json'), JSON.stringify([...Object.keys(repos).map(reached), reached('owner/library'), {...reached('acme/old'), archived: true}, {...reached('acme/theirs'), fork: true}]));
+  for (const name of ['acme/here', 'them/work']) write(join(gh, `repos/${name}.json`), JSON.stringify(reached(name)));
+  for (const [name, list] of Object.entries(pulls)) write(join(gh, `repos/${name}/pulls.json`), JSON.stringify(list));
+  return {gh, github: pathToFileURL(join(dir, 'github')).href};
 }
 
-test('--owned checks the integration branch of every other repository the account reaches, from a Markdown-only clone', () => {
+/** A checkout of a repository on GitHub whose last fetch saw a `dev` branch. */
+function checkout(repo) {
+  const dir = project({'AGENTS.md': 'Run /alpha-old.\n'});
+  git(dir, 'remote', 'add', 'origin', `https://github.com/${repo}.git`);
+  git(dir, 'update-ref', 'refs/remotes/origin/dev', 'HEAD');
+  return dir;
+}
+
+test('--owned checks the integration branch of every other active repository the account reaches, from a Markdown-only clone', () => {
   const {flags} = releases();
-  const {listing, github} = account({'acme/app': ['main', 'dev'], 'firm/shop': ['main', 'dev', 'next'], 'acme/site': ['trunk'], 'acme/here': ['main']});
-  const here = project({'AGENTS.md': 'Run /alpha-old.\n'});
-  git(here, 'remote', 'add', 'origin', 'https://github.com/acme/here.git');
-  const out = report([...flags, '--cache', temp(), '--git-base', github, '--owned-list', listing, '--owned', here]);
-  assert.deepEqual(out.owned, {repos: 3});
-  const repos = out.repos.map((repo) => [repo.origin, repo.base, repo.account, repo.findings.map((f) => `${f.file}:${f.line} ${f.match}`)]);
+  const migrating = {html_url: 'https://github.com/acme/app/pull/7', head: {ref: 'docs/migrate-release-2'}};
+  const {gh, github} = account(
+    {
+      'acme/app': ['main', 'dev'],
+      'firm/shop': ['main', 'dev', 'next'],
+      'acme/site': ['trunk'],
+      'acme/here': ['main'],
+      'them/client': ['main', 'dev'],
+      'acme/empty': [],
+      'acme/dotted.': ['main'],
+      'acme/idle': ['main'],
+    },
+    {pulls: {'acme/app': [{html_url: 'https://github.com/acme/app/pull/6', head: {ref: 'feat/6-other'}}, migrating], 'acme/site': []}},
+  );
+  const owned = ['--cache', temp(), '--git-base', github, '--gh-files', gh, '--owned'];
+  const out = report([...flags, ...owned, checkout('acme/here'), checkout('them/work')]);
+  const {pushedSince, ...counts} = out.owned;
+  assert.match(pushedSince, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(counts, {repos: 5, idle: 1, empty: 1});
+  const repos = out.repos.map((r) => [r.origin, r.base, r.affiliation, r.inReview, r.error, r.findings.map((f) => `${f.file}:${f.line} ${f.match}`)]);
   assert.deepEqual(repos, [
-    ['acme/here', undefined, undefined, ['AGENTS.md:1 /alpha-old']],
-    ['acme/app', 'dev', 'user', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
-    ['acme/site', 'trunk', 'user', ['docs/a.md:1 /alpha-old']],
-    ['firm/shop', 'next', 'organization', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
+    ['acme/here', 'dev', 'owner', undefined, undefined, ['AGENTS.md:1 /alpha-old']],
+    ['them/work', 'dev', 'collaborator', undefined, undefined, ['AGENTS.md:1 /alpha-old']],
+    ['acme/app', 'dev', 'owner', migrating.html_url, undefined, ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
+    ['acme/dotted.', 'main', 'owner', undefined, undefined, ['docs/a.md:1 /alpha-old']],
+    ['acme/site', 'trunk', 'owner', undefined, undefined, ['docs/a.md:1 /alpha-old']],
+    ['firm/shop', 'next', 'organization', undefined, undefined, ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
+    ['them/client', 'dev', 'collaborator', undefined, undefined, ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
   ]);
+  assert.match(out.repos.find((r) => r.origin === 'acme/dotted.').path, /dotted%2E$/);
+
+  const every = report([...flags, ...owned, '--active', '0']);
+  assert.deepEqual(every.owned, {repos: 7, pushedSince: null, idle: 0, empty: 1});
+  assert.ok(every.repos.some((r) => r.origin === 'acme/idle' && !r.error));
 });
 
 test('--owned with no account listing still checks the repositories named, and says why the rest went unchecked', () => {
   const {flags} = releases();
   const repo = project({'AGENTS.md': 'Run /alpha-old.\n'});
-  const refused = join(temp(), 'no-listing.json');
-  const out = report([...flags, '--cache', temp(), '--owned-list', refused, '--owned', repo]);
+  const out = report([...flags, '--cache', temp(), '--gh-files', temp(), '--owned', repo]);
   assert.equal(out.owned.repos, 0);
   assert.match(out.owned.error, /^cannot list the GitHub account's repositories: /);
   assert.deepEqual(out.repos.map((x) => x.findings.length), [1]);

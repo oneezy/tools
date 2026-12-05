@@ -16,4 +16,4 @@ The wrapper scripts pinned `^0.7.6`, CI pinned a commit that exists only on a to
 
 ## Consequences
 
-- A release that drops or renames a skill reaches every machine at once, so every sync is followed by the skill name check and `/oneezy-migrate` across Justin's repos (ADR-0023).
+- A release that drops or renames a skill reaches every machine at once, so after a skill change, or a sync that installed a new release, the skill name check and `/oneezy-migrate` run across Justin's repos (ADR-0023).
