@@ -42,7 +42,7 @@ interface StatusJson {
 
 const LINE = "@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release";
 const BOOTSTRAP =
-  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files the release dropped with paths relative to the plugin root, delete nothing if under half the paths match, then read it back and report";
+  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report";
 
 let gh: FakeGithub;
 let r17: FixtureRelease;
@@ -179,11 +179,11 @@ test("a ChatGPT copy behind the release and one missing are notes and one manual
   assert.ok(lines(r.stdout).includes(`   3. Start another new chat and type: ${LINE}`), r.stdout);
 });
 
-test("once the account's oneezy carries the update procedure (0.46.0 or later), the step is the one line", async () => {
+test("once the account's oneezy carries the update procedure (0.56.0 or later), the step is the one line", async () => {
   const { m, cwd } = await synced();
   codexLogin(m, "chatgpt");
   accountCopy(m, "matt-pocock");
-  accountCopy(m, "oneezy", "0.46.0");
+  accountCopy(m, "oneezy", "0.56.0");
   const j = json(await cli(m, ["status", "--json"], {}, cwd));
   assert.deepEqual(j.manualSteps, [
     {
@@ -224,6 +224,32 @@ test("each copy is judged by its own skills: an account copy still carrying a dr
       ". oneezy@created-by-me-remote 0.43.1 (latest 0.43.1; skills differ: extra old-dropped); manual step below",
     ),
     same.stdout,
+  );
+});
+
+test("ChatGPT raises a copy's version itself, so a copy above the release is current with the release's skills and behind without them", async () => {
+  const { m, cwd } = await synced();
+  codexLogin(m, "chatgpt");
+  accountCopy(m, "matt-pocock", "1.3.3");
+  accountCopy(m, "play", "0.43.1");
+  const stale = new Map(r17.plugins.oneezy.files);
+  stale.set(
+    "skills/old-dropped/SKILL.md",
+    Buffer.from("---\nname: old-dropped\ndescription: a skill the release dropped\n---\n"),
+  );
+  installedPlugin(m, "codex", "oneezy", { files: stale, version: "0.56.1", marketplace: "created-by-me-remote" });
+  const r = await cli(m, ["status"], {}, cwd);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.deepEqual(section(r.stdout, "ChatGPT  account copies, read through Codex"), [
+    "ChatGPT  account copies, read through Codex",
+    ". matt-pocock@created-by-me-remote 1.3.3 (latest 1.3.1; above it, as ChatGPT's updater raises versions itself)",
+    ". oneezy@created-by-me-remote 0.56.1 (latest 0.43.1; skills differ: extra old-dropped); manual step below",
+    ". play@created-by-me-remote 0.43.1 (latest 0.43.0; above it, as ChatGPT's updater raises versions itself)",
+  ]);
+  const j = json(await cli(m, ["status", "--json"], {}, cwd));
+  assert.deepEqual(
+    j.manualSteps.map((s) => s.title),
+    ["Bring the ChatGPT plugins up to release-17: oneezy"],
   );
 });
 

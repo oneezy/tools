@@ -152,12 +152,49 @@ test('a folder on a feature branch or with changes stays where it is, while the 
   assert.match(out, /on feat\/1-round; left alone/);
 
   git(m, r.work, 'checkout', '-q', 'dev');
-  write(join(r.work, 'wip.txt'), 'unfinished\n');
+  write(join(r.work, 'dev.txt'), 'unfinished\n');
   advance(m, r, 'dev');
   out = branches(m, [r.work]);
   assert.equal(head(m, r.work), 'dev');
-  assert.ok(existsSync(join(r.work, 'wip.txt')));
+  assert.equal(readFileSync(join(r.work, 'dev.txt'), 'utf8'), 'unfinished\n');
   assert.match(out, /on dev with 1 changed file; left on dev/);
+});
+
+test('untracked files never hold a folder back: they come along, and one the move would overwrite stops it with a warning', () => {
+  const m = machine();
+  const r = repo(m, 'app', {on: 'dev'});
+  write(join(r.work, '.turbo/cache/x.log'), 'build cache\n');
+  write(join(r.work, 'notes.txt'), 'mine\n');
+  let out = branches(m, [r.work]);
+  assert.equal(head(m, r.work), 'next');
+  assert.match(out, /switched from dev to next/);
+  assert.equal(readFileSync(join(r.work, '.turbo/cache/x.log'), 'utf8'), 'build cache\n');
+  assert.equal(readFileSync(join(r.work, 'notes.txt'), 'utf8'), 'mine\n');
+
+  advance(m, r, 'next', 'notes.txt', 'theirs\n');
+  advance(m, r, 'next');
+  out = branches(m, [r.work]);
+  assert.match(out, /warning: .*next did not fast-forward to origin\/next: .*would be overwritten by merge: notes\.txt/);
+  assert.equal(readFileSync(join(r.work, 'notes.txt'), 'utf8'), 'mine\n');
+  assert.notEqual(tip(m, r.work, 'HEAD'), tip(m, r.work, 'origin/next'));
+});
+
+test('an ignored file the switch would overwrite stops it, so a .env is never lost', () => {
+  const m = machine();
+  const r = repo(m, 'app', {on: 'dev'});
+  advance(m, r, 'dev', '.gitignore', '.env\n');
+  git(m, r.work, 'pull', '-q', '--ff-only');
+  git(m, r.seed, 'checkout', '-q', 'next');
+  git(m, r.seed, 'merge', '-q', '--no-edit', 'origin/dev');
+  write(join(r.seed, '.env'), 'committed\n');
+  git(m, r.seed, 'add', '-f', '.env');
+  git(m, r.seed, 'commit', '-q', '-m', 'env');
+  git(m, r.seed, 'push', '-q', 'origin', 'next');
+  write(join(r.work, '.env'), 'secret\n');
+  const out = branches(m, [r.work]);
+  assert.equal(head(m, r.work), 'dev');
+  assert.match(out, /warning: .*could not switch from dev to next: .*would be overwritten by checkout: \.env/);
+  assert.equal(readFileSync(join(r.work, '.env'), 'utf8'), 'secret\n');
 });
 
 test('a integration branch with commits origin lacks is never moved; one that only fell behind is', () => {
@@ -187,6 +224,30 @@ test('merged local branches go, each named with its old tip; kept names, unmerge
   assert.deepEqual(left.sort(), ['dev', 'feat/4-open', 'feat/5-held', 'main', 'next', 'prototype/y', 'research/x', 'z-keep']);
   assert.match(out, new RegExp(`feat/3-squashed \\(was ${squashed.slice(0, 7)}\\)`));
   assert.match(out, /deleted 2 merged branches/);
+  const restore = readFileSync(join(r.work, '.git/oneezy-deleted-branches.log'), 'utf8');
+  assert.match(restore, new RegExp(`^\\S+ ${squashed} feat/3-squashed$`, 'm'));
+  assert.match(out, /git branch <name> <sha> restores one; every tip is in .*oneezy-deleted-branches\.log/);
+});
+
+test('a repository beside the session that stays behind says why', () => {
+  const m = machine();
+  const r = repo(m, 'notes', {next: false, on: 'dev'});
+  write(join(r.work, 'dev.txt'), 'unfinished\n');
+  write(join(r.work, '.claude/settings.local.json'), '{}\n');
+  advance(m, r, 'dev');
+  const out = branches(m, ['--others', m.dev]);
+  assert.match(out, /\/notes: on dev with 1 changed file; 1 behind origin, not fast-forwarded/);
+});
+
+test('an origin that is gone is named once, then skipped quietly until it answers again', () => {
+  const m = machine();
+  const r = repo(m, 'old', {on: 'dev'});
+  git(m, r.work, 'remote', 'set-url', 'origin', join(m.root, 'nowhere.git'));
+  assert.match(branches(m, ['--others', m.dev]), /warning: .*\/old: origin .*nowhere\.git is gone .*skipped from now on/);
+  assert.equal(branches(m, ['--others', m.dev]), '');
+  git(m, r.work, 'remote', 'set-url', 'origin', r.origin);
+  assert.match(branches(m, ['--others', m.dev]), /\/old: switched from dev to next/);
+  assert.equal(existsSync(join(r.work, '.git/oneezy-origin-gone')), false);
 });
 
 test('local edits that already landed on origin no longer hold the folder back', () => {
@@ -196,8 +257,9 @@ test('local edits that already landed on origin no longer hold the folder back',
   advance(m, r, 'dev', 'new.txt', 'brand new\n');
   write(join(r.work, 'dev.txt'), 'dev\nlanded line\n');
   write(join(r.work, 'new.txt'), 'brand new\n');
+  write(join(r.work, '.turbo/x.log'), 'build cache\n');
   const out = branches(m, [r.work]);
-  assert.equal(git(m, r.work, 'status', '--porcelain'), '');
+  assert.equal(git(m, r.work, 'status', '--porcelain'), '?? .turbo/');
   assert.equal(tip(m, r.work, 'HEAD'), tip(m, r.work, 'origin/dev'));
   assert.match(out, /dropped 2 local edits already on origin\/dev \(git show origin\/dev:<path> gives each back\); dev fast-forwarded/);
 });
@@ -262,10 +324,13 @@ test('--only tends the session repository, --others the ones beside it; one with
 test('an origin out of reach is one warning and changes nothing', () => {
   const m = machine();
   const r = repo(m, 'app', {on: 'dev'});
-  git(m, r.work, 'remote', 'set-url', 'origin', join(m.root, 'gone.git'));
-  const out = branches(m, [r.work]);
-  assert.equal(head(m, r.work), 'dev');
-  assert.match(out, /warning: .*fetch of origin failed/);
+  git(m, r.work, 'remote', 'set-url', 'origin', 'ssh://git.example.invalid/app.git');
+  const offline = {GIT_SSH_COMMAND: 'sh -c "echo ssh: connect to host git.example.invalid port 22: Network is unreachable >&2; exit 255"'};
+  for (let run = 0; run < 2; run++) {
+    const out = branches(m, [r.work], {env: offline});
+    assert.equal(head(m, r.work), 'dev');
+    assert.match(out, /warning: .*fetch of origin failed: ssh: connect to host .*Network is unreachable/);
+  }
 });
 
 test('once the budget is spent no fetch starts, and the repositories left are counted', () => {
@@ -350,6 +415,29 @@ const echoCli = (m) => {
   return cli;
 };
 
+test('a session started outside any repository installs in the repositories inside it that were installed before, and --last shows what it printed', () => {
+  const m = machine();
+  const t = tools(m);
+  const worked = repo(m, 'worked', {on: 'next'});
+  const never = repo(m, 'never', {on: 'next'});
+  for (const r of [worked, never]) write(join(r.work, 'package.json'), '{}\n');
+  write(join(worked.work, 'node_modules/.modules.yaml'), 'old\n');
+  const later = new Date(Date.now() + 5_000);
+  write(join(worked.work, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
+  utimesSync(join(worked.work, 'pnpm-lock.yaml'), later, later);
+  write(join(never.work, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
+  const calls = join(m.root, 'vp-calls');
+  stub(m, 'vp', `echo "\${PWD##*/}" >> '${calls.replaceAll('\\', '/')}'\ntouch node_modules/.modules.yaml`);
+  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env: {SKILLS_SYNC_CLI: echoCli(m)}});
+  assert.match(out, /\/worked: dependencies installed \(pnpm-lock\.yaml changed/);
+  assert.doesNotMatch(out, /\/never: dependencies/);
+  assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), ['worked']);
+  const last = bash(m, join(t.scripts, 'start.sh'), ['--last']);
+  assert.match(last, /^session start: last ran at \S+ in /m);
+  assert.match(last, /\/worked: dependencies installed/);
+  settled(m);
+});
+
 test('start.sh runs the session and the repositories beside it, installs after the branches moved, and shows the sync next time', () => {
   const m = machine();
   const t = tools(m);
@@ -423,7 +511,7 @@ test('a job still running when the budget is spent is one warning line, and star
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
   write(join(app.work, 'package.json'), '{}\n');
-  const installWhoseChildKeepsItsOutputOpen = 'sleep 30 &';
+  const installWhoseChildKeepsItsOutputOpen = 'sleep 45 &';
   stub(m, 'vp', installWhoseChildKeepsItsOutputOpen);
   const budgetThatLeavesInstallItsTenSecondsAfterSlowWindowsBranches = 30;
   const started = Date.now();

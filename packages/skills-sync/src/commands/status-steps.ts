@@ -152,8 +152,9 @@ function chatgptUpdate(machine: Machine, release: Release | null): ManualStep | 
 
 /**
  * A plugin of a library plugin's name installed from another marketplace lists every skill of it a second time beside
- * the library's; the tool never removes it (tools#150), so the person does, by hand. The ChatGPT account's own copies
- * (chatgpt.ts's isAccountMarketplace) are not such a plugin: they are the ChatGPT destination, kept at the release.
+ * the library's. Sync removes it (one copy of each library plugin, Justin 2026-12-05), so this step shows only one
+ * codex could not remove, for the person to uninstall by hand. The ChatGPT account's own copies (chatgpt.ts's
+ * isAccountMarketplace) are not such a plugin: they are the ChatGPT destination, kept at the release.
  */
 function otherPlugins(state: HarnessState, release: Release | null): ManualStep | null {
   if (!release) return null;

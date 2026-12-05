@@ -250,7 +250,7 @@ function chatgptReport(codex: HarnessState | undefined, release: Release | null)
     if (!p.marketplace) return note(`${p.id} not on the ChatGPT account (${latest}); manual step below`);
     const name = `${p.id}@${p.marketplace} ${p.version ?? "no version"}`;
     if (p.current) return green(`${name} (${latest})`);
-    if (p.ahead) return note(`${name} (${latest}; ahead of the release)`);
+    if (p.ahead) return note(`${name} (${latest}; above it, as ChatGPT's updater raises versions itself)`);
     return note(`${name} (${latest}${p.differ ? `; ${p.differ}` : ""}); manual step below`);
   });
   return { ...state, lines };

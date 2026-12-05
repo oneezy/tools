@@ -1,6 +1,6 @@
 # ADR-0015: ChatGPT's plugins are account copies, updated inside ChatGPT and verified through Codex
 
-Date: 2026-10-12. Status: accepted. Amends ADR-0007 (one form per harness) and the tools#150 decision that left Justin to decide whether the ChatGPT copies stay. Decided in the ChatGPT-in-sync work (oneezy/tools#196); Justin asked for everything in sync and for the agent to answer the open questions itself, so each answer below is the agent's pick, recorded here.
+Date: 2026-10-12. Status: accepted, amended 2026-12-05 (below). Amends ADR-0007 (one form per harness) and the tools#150 decision that left Justin to decide whether the ChatGPT copies stay. Decided in the ChatGPT-in-sync work (oneezy/tools#196); Justin asked for everything in sync and for the agent to answer the open questions itself, so each answer below is the agent's pick, recorded here.
 
 ## Context
 
@@ -24,3 +24,12 @@ ChatGPT (the website and the desktop app) holds plugins on Justin's account, not
 
 - The first run uses the account's current, older `/oneezy-skills`, which lacks the procedure, so that once Justin types a Plugin Creator bootstrap line (`docs/agents/chatgpt-upload.md`) that brings the oneezy plugin up; from then on the account carries the procedure and the short line works.
 - A machine without a signed-in Codex cannot say whether ChatGPT is current; its `status` says so in one note.
+
+## Amendment, 2026-12-05: one copy of each plugin
+
+Justin's first run against release 41 (oneezy 0.55.1) stopped twice: on oneezy, whose account copy still held the 94 files the lean rewrite dropped, so "fewer than half the paths shared" read a real removal as a misread; and on PStack, which had two personal copies (0.15.17 and 0.17.0+1a3f69a69279; the release is on 0.15.48). Justin, 2026-12-05: exactly one copy of each library plugin everywhere, the release's, and every other copy removed, in one run with no stop per plugin.
+
+- **The account holds one copy of each library plugin.** The run keeps the copy holding the library's `NOTICE.md`, brings it to the release, and removes every other personal copy with the same name once that copy reads back; ChatGPT's tool deletes it, or the report lists it for Justin to delete. Decision 2 still holds for that one copy: it is ChatGPT's, not a duplicate.
+- **A removal is checked against earlier releases**, not counted: a path an earlier release shipped in that plugin is deleted, and only a path none shipped (or a manifest) stops the plugin.
+- **ChatGPT's own changes are not differences.** Its updater raises a version an upload does not, saves `./skills` for `./skills/` and adds an empty `defaultPrompt`; the procedure compares manifests without those, and `status` judges a copy above the release by its skills. The build keeps emitting `./skills/`: Codex and Claude Code read the same manifest, and changing it would change every plugin's files in the next release.
+- **Codex: a library plugin from any other marketplace is removed by sync**, replacing tools#150's "never removes it"; the account's copies stay, since they are ChatGPT's.

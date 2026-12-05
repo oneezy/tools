@@ -594,6 +594,21 @@ test("an old marketplace of the library's name registered from a local folder is
   assert.deepEqual(again.calls.filter(mutating), []);
 });
 
+test("a library plugin also installed from another marketplace is removed, so Codex has one copy of each", async () => {
+  const m = machine();
+  installedPlugin(m, "codex", "matt-pocock", { marketplace: "mattpocock-skills", version: "1.4.0" });
+  const r = await cli(m, ["--json"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(
+    r.calls.filter((c) => c[2] === "remove"),
+    [["codex", "plugin", "remove", "matt-pocock@mattpocock-skills", "--json"]],
+  );
+  const a = actions(r).find((x) => x.path === "Codex: plugin matt-pocock@mattpocock-skills");
+  assert.equal(a?.kind, "uninstall");
+  assert.equal(a?.note, "doubled every skill of matt-pocock@oneezy-skills");
+  assert.deepEqual(installed(m), ALL_17);
+});
+
 test("the ChatGPT account's copy of a library plugin is left as it is and noted as the ChatGPT destination, never to uninstall", async () => {
   const m = machine();
   installedPlugin(m, "codex", "oneezy", {

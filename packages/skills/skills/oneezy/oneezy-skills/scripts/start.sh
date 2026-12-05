@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The session start each harness's hook entry runs. The skills sync (sync.sh hook) runs detached in the background
 # under its own limit, then keeps the latest release's skill names; the next start shows what it printed. This
-# repository (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, push-skills.sh
-# --retry) run side by side inside the hook entry's 120 s, naming a job still running. Last, a warning when this
+# repository (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, install.sh where
+# installed before, push-skills.sh --retry) run side by side inside the hook entry's 120 s, naming a job still running. Last, a warning when this
 # repository names a skill the latest release dropped or renamed. A cloud session runs only the sync and that warning.
 # Always exits 0.
 #   bash start.sh <harness>    (stdin: the harness's SessionStart JSON; its "source" startup or resume)
-#   bash start.sh --last       the last background skills sync, and whether one is running now
+#   bash start.sh --last       what the last session start printed, the last background skills sync, and whether one runs now
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
@@ -45,6 +45,11 @@ if [ "${1:-}" = --skills-sync ]; then
 fi
 
 if [ "${1:-}" = --last ]; then
+  if [ -f "$state/start.last" ]; then
+    read -r at folder <"$state/start.last"
+    echo "session start: last ran at $at in $folder"
+    tail -n +2 "$state/start.last"
+  fi
   [ -d "$state/skills.lock" ] && echo "skills sync: running now"
   if [ -f "$state/skills.done" ]; then
     read -r at rc <"$state/skills.done"
@@ -99,12 +104,16 @@ session() {
   "$BASH" "$scripts/install.sh" --budget $((deadline - $(now) - 3)) "$top"
 }
 
+# A repository beside this one installs only where it was installed before: one never installed is not worked in here.
 others() {
-  local tools
+  local tools repo
   "$BASH" "$scripts/branches.sh" --others --budget $((budget * 6 / 10)) "$dir"
   tools=$(tools_checkout "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || echo "$dir")")
   [ -n "$tools" ] && [ -e "$(git -C "$tools" rev-parse --path-format=absolute --git-path oneezy-skill-edits.pending)" ] &&
     "$BASH" "$scripts/push-skills.sh" --retry
+  while IFS= read -r repo; do
+    "$BASH" "$scripts/install.sh" --if-installed --budget $((deadline - $(now) - 3)) "$repo"
+  done < <("$BASH" "$scripts/branches.sh" --list --others "$dir")
   return 0
 }
 
@@ -128,17 +137,22 @@ while [ "$(now)" -lt "$deadline" ]; do
   sleep 0.5
 done
 
-for job in "${jobs[@]}"; do
-  cat "${out[$job]}"
-  if kill -0 "${pid[$job]}" 2>/dev/null; then
-    case $job in
-      session) what="this repository's branches and install" ;;
-      others) what="the repositories beside this one" ;;
-    esac
-    echo "warning: $what did not finish in $budget s; the next session start runs it again (so far: ${out[$job]})"
-  else
-    rm -f "${out[$job]}"
-  fi
-done
-stale_names
+# What this start printed is kept for start.sh --last: a delete or a switch in a repository is never only on a screen.
+{
+  for job in "${jobs[@]}"; do
+    cat "${out[$job]}"
+    if kill -0 "${pid[$job]}" 2>/dev/null; then
+      case $job in
+        session) what="this repository's branches and install" ;;
+        others) what="the repositories beside this one" ;;
+      esac
+      echo "warning: $what did not finish in $budget s; the next session start runs it again (so far: ${out[$job]})"
+    else
+      rm -f "${out[$job]}"
+    fi
+  done
+  stale_names
+} | tee "$state/start.next"
+{ echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $dir"; cat "$state/start.next"; } >"$state/start.last"
+rm -f "$state/start.next"
 exit 0
