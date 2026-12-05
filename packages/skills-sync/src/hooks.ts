@@ -1,14 +1,3 @@
-// The one session-start hook entry this tool keeps in each harness's user hooks file (ADR-0010): Claude Code's
-// ~/.claude/settings.json (hooks.SessionStart) and Codex's ~/.codex/hooks.json. The entry runs the session-start script
-// the oneezy-skills skill ships (scripts/start.sh), the harness's own installed copy first, through Git Bash on
-// Windows; before the skill is installed it runs `npx @oneezy/skills-sync@latest hook`, the quiet sync, which installs
-// it. The tool knows its own entry by its command, never by its place in the list, and never edits or removes another
-// entry: the file is parsed, the one group appended at the end (Codex trusts a hook by its position, so nothing is
-// reordered), or an older form of the tool's own handler rewritten where it stands, and written back with the file's
-// own indentation, line endings and trailing newline. The old hand-made sync-dev.sh entry goes only once the new entry
-// is in the file and read back. Codex runs a user hook only after the user trusted it in its TUI; that trust is read
-// from config.toml (hooks.state) and never written here: a missing one, or one recorded for another form of the entry,
-// is a manual step the report names. Hook trust is the user's own tap, so the tool never writes it.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -257,6 +246,7 @@ function withOwn(doc: Json, handler: Json): Json {
   const next = structuredClone(doc);
   const hooks = isObject(next.hooks) ? next.hooks : (next.hooks = {});
   const start = Array.isArray(hooks.SessionStart) ? hooks.SessionStart : (hooks.SessionStart = []);
+  // Codex keys a hook's trust by its position: append, never reorder
   start.push({ matcher: HOOK_MATCHER, hooks: [handler] });
   return next;
 }
@@ -525,12 +515,9 @@ function sortedKeys(value: unknown): unknown {
  */
 function trustedHashes(toml: string): Map<string, string> {
   const out = new Map<string, string>();
-  // a TOML basic or literal string: its text in the first group or the second
   const str = String.raw`(?:"((?:[^"\\]|\\.)*)"|'([^']*)')`;
   const header = new RegExp(String.raw`^\s*\[\s*hooks\s*\.\s*state\s*\.\s*${str}\s*\]`);
   const value = new RegExp(String.raw`^\s*trusted_hash\s*=\s*${str}`);
-  // the key's dotted and inline forms, each with the prefix its table leaves out: hooks.state at the top, state under
-  // [hooks], nothing under [hooks.state]
   const dotted = (prefix: string) => new RegExp(String.raw`^\s*${prefix}${str}\s*\.\s*trusted_hash\s*=\s*${str}`);
   const inline = (prefix: string) =>
     new RegExp(String.raw`^\s*${prefix}${str}\s*=\s*\{[^}]*\btrusted_hash\s*=\s*${str}`);
@@ -544,7 +531,6 @@ function trustedHashes(toml: string): Map<string, string> {
   const set = (key: string, hash: string) => {
     if (key.trim()) out.set(key.trim(), hash);
   };
-  // the table the lines below belong to; null in a hooks.state."<key>" table, where no other form applies
   let table: string | null = "";
   let pending: string | null = null;
   for (const line of toml.split(/\r?\n/)) {

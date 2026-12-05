@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-// skills-sync: one skills library, every harness on this machine. Two kinds of command. The machine commands (sync,
-// status, branches, unlink) act on this machine against the latest release of the library on GitHub and keep nothing of
-// their own here: no library clone, no answers file, nothing remembered between runs (ADR-0012; settings come from the
-// release's skills-sync.json, machine facts are detected on every run). The library commands (update, refresh, versions,
-// add, remove, build, check, the alias migrations) run inside a checkout of the library, named by --repo or found
-// above the current folder, and keep every flag they had.
 import fs from "node:fs";
 import path from "node:path";
 import { addSource } from "./add.js";
@@ -346,7 +340,6 @@ function parseArgs(argv: string[]): Args {
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     const next = () => argv[++i] ?? "";
-    // a machine command names every flag but these four as ignored, once, in the order given
     if (x.startsWith("-") && !["--plan", "--json", "--quiet", "--library", "-h", "--help"].includes(x))
       if (!a.given.includes(x)) a.given.push(x);
     if (x === "-h" || x === "--help") {
@@ -423,12 +416,10 @@ async function machineCommand(args: Args): Promise<void> {
     process.stderr.write(`${args.command}: --library names the release repo as owner/repo, not ${repo}\n`);
     process.exit(2);
   }
-  // the session start runs `hook` bare: a flag on it is a mistake, and --plan on a run that must write would be a silent one
   if (args.command === "hook" && (args.plan || args.json || args.quiet || args.given.length)) {
     process.stderr.write("hook takes no flags but --library\n");
     process.exit(2);
   }
-  // a word none of them expects (branches takes repos) is a mistake, not something to drop silently
   if (args.command !== "branches" && args.positional.length) {
     process.stderr.write(`${args.command}: takes no argument (got ${args.positional.join(" ")})\n`);
     process.exit(2);
@@ -461,7 +452,7 @@ async function machineCommand(args: Args): Promise<void> {
     return printReport(r.report, args, { oldLibrary: r.machine.oldLibrary, oldLocalFile: r.machine.oldLocalFile });
   }
   const r = await runSync({ repo, plan: args.plan, cwd });
-  // Windows: the same sync inside every WSL distro (ADR-0010), each a machine of its own; never from the cloud
+  // on Windows each WSL distro is a machine of its own
   const wsl = r.machine.cloud ? [] : fanOut(r.report, args);
   if (r.report.conflicts().length) process.exitCode = 1;
   printReport(r.report, args, {
@@ -475,7 +466,6 @@ async function machineCommand(args: Args): Promise<void> {
  * (its last line), a note when the distro has no Node to run it with, a conflict when it failed.
  */
 function fanOut(report: Report, args: Args): WslRun[] {
-  // this run's flags travel: the distro plans, prints and reads the same release repo as the host
   const flags = [
     ...(args.plan ? ["--plan"] : []),
     ...(args.json ? ["--json"] : []),
@@ -552,9 +542,7 @@ async function libraryCommand(args: Args): Promise<void> {
     if (args.command === "migrate-aliases" && !args.aliasFile) bail("migrate-aliases requires --alias-file");
   }
 
-  // the library: --repo, $SKILLS_REPO, or a library folder above here; never cloned
   const root = args.repo ? real(path.resolve(args.repo)) : findLibrary(cwd);
-  // the first add is how a library gets its config: with --repo, skills/ alone is enough for it
   const firstAdd = args.command === "add" && !!args.repo && !!root && isDir(path.join(root, "skills"));
   if (!root || (!looksLikeLibrary(root) && !firstAdd))
     bail("no skills library found: run this inside one, or pass --repo <path>");
@@ -584,7 +572,6 @@ async function libraryCommand(args: Args): Promise<void> {
     return printReport(report, args, { receipt: path.resolve(args.receipt!) });
   }
 
-  // how the working set's links are made in this checkout: the flag, else what the checkout's local file says
   setLinkMode(args.links ?? readLocal(lib.root).links ?? "auto");
   if (args.command === "check") return runCheck(lib, args);
   if (args.command === "update" || args.command === "refresh") return runUpdate(lib, args, log, setup);
@@ -718,7 +705,6 @@ function reportRefresh(
       `skills-sync ${args.command}`,
       `${u.source}: adapt rule rules[${u.rule}] (find ${JSON.stringify(u.find)}) matches nothing upstream now; fix it or remove it from ${path.basename(lib.configFile)}`,
     );
-  // text output prints every conflict with the file actions; --json would carry them only in its actions
   if (args.json) for (const a of r.report.conflicts()) warn(`skills-sync ${args.command}`, line(a).trim());
   const gone = r.gone.map((g) => g.split(":")[1]);
   const remembered = [...new Set([...unavailable, ...gone])];
@@ -832,7 +818,6 @@ function runAdd(lib: Library, args: Args, log: (m: string) => void, report: Repo
   );
   const local = readLocal(lib.root);
   const unavailable = args.retry ? [] : (local.unavailable ?? []);
-  // only the new source resolves upstream: every other one stays at the lock, as update <source> leaves them
   const res = refresh(lib, {
     frozen: false,
     only: [r.id],
@@ -876,7 +861,6 @@ function runRemove(lib: Library, args: Args, log: (m: string) => void, report: R
   }
   apply(r.report, args.plan);
   report.merge(r.report);
-  // the config write failed: the packages stay with it
   if (!r.report.actions.some((a) => a.failed)) {
     const b = build(lib, {
       plugins: true,
@@ -1114,7 +1098,6 @@ function runCheck(lib: Library, args: Args): void {
 function printReport(r: Report, args: Args, extra: Record<string, unknown> = {}): void {
   if (r.actions.some((action) => action.failed)) process.exitCode = 1;
   if (args.json) {
-    // a write's payload is the file body; bytes (an attribution file) are summarised, text is kept as before
     const actions = r.actions.map((a) =>
       Buffer.isBuffer(a.payload) ? { ...a, payload: `<${a.payload.length} bytes>` } : a,
     );
@@ -1125,7 +1108,6 @@ function printReport(r: Report, args: Args, extra: Record<string, unknown> = {})
   }
   const changes = r.changes();
   const conflicts = r.conflicts();
-  // quiet with nothing changed or red: only a loud note (the block that could not be updated), else nothing
   if (args.quiet && !changes.length && !conflicts.length) {
     for (const a of r.actions) if (a.kind === "note" && a.loud) process.stdout.write(line(a) + "\n");
     return;

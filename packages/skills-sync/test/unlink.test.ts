@@ -1,10 +1,3 @@
-// unlink takes away what this tool put on the machine, and only that: the plugins it installed from the library's
-// catalog (and the catalog's registration once none is left), its loose links (to a library copy, or dangling) in every
-// harness skills folder, Codex's old one included, and the skills block in each global instructions file (the file too
-// when it held nothing else). An account plugin, a plugin from another marketplace, a link to somewhere else, a real
-// skill folder, a hook entry someone else wrote, Codex's trust record and the text around the block stay byte for byte;
-// the tool's own session hook entry goes (the hooks file too when it held nothing else). --plan removes nothing and runs
-// no plugin command that changes anything; a second unlink has nothing to do.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -100,31 +93,23 @@ async function seeded(): Promise<Seeded> {
   const m = machine();
   libraryCopy(m);
   const r17 = gh.fixture.releases.find((r) => r.number === 17)!;
-  // the library on the pretend GitHub: the sync after unlink gives Codex its plugins from there
   githubClone(m, r17);
-  // Claude Code: the account plugin (stays), the tool's plugin from the library's catalog, one from another marketplace
   syncedPlugin(m, "oneezy", { files: r17.plugins.oneezy.files });
   installedPlugin(m, "claude-code", "oneezy", { files: r17.plugins.oneezy.files });
   installedPlugin(m, "claude-code", "tools", { marketplace: "someone-else", version: "2.0.0", skills: ["one"] });
-  // Codex: two of the tool's plugins
   installedPlugin(m, "codex", "matt-pocock", { files: r17.plugins["matt-pocock"].files });
   installedPlugin(m, "codex", "play", { files: r17.plugins.play.files });
-  // links: to the library copy, dangling, the user's own (outside any library), and a real folder
   const grilling = looseLink(m, "claude-code", "grilling");
   const gone = looseLink(m, "claude-code", "gone");
   fs.rmSync(path.join(m.base, "old-library", ".agents", "skills", "gone"), { recursive: true });
   const mine = looseLink(m, "claude-code", "mine", path.join(m.base, "mine", "mine"));
   const real = skillFolder(m, "claude-code", "real");
   const tdd = looseLink(m, "codex", "tdd", undefined, codexLegacySkills(m));
-  // a hook entry someone else wrote, then the tool's own in both harnesses: on Claude Code as this version writes it, on
-  // Codex the line versions up to 0.17 wrote, which unlink knows as the tool's too; Codex trusted the tool's
   const claudeSettings = hookEntry(m, "claude-code", "echo hello");
   const settingsBefore = read(claudeSettings);
   hookEntry(m, "claude-code", ownCommand(m, "claude-code"));
   const codexHooks = hookEntry(m, "codex", LEGACY_HOOK_COMMAND);
   const codexConfig = codexTrust(m, 0);
-  // the blocks, as a sync left them: Claude's among the user's own text, Codex's alone in its file (a sync here would
-  // already take the tool's plugin off Claude Code: the account plugin above outranks it)
   const claudeMd = globalFile(m, "claude-code");
   write(claudeMd, "# Mine\n\nAbove the block.\n");
   blockIn(claudeMd, "skills", "the skills block");
@@ -187,7 +172,6 @@ test("unlink removes the tool's plugins, its marketplace registration, its links
   const r = await cli(m, ["unlink"]);
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, "");
-  // the plugins: the tool's gone with its marketplace, the other marketplace's and the account plugin stay
   assert.deepEqual(Object.keys(state(m.claudeHome).plugins), ["tools@someone-else"]);
   assert.deepEqual(Object.keys(state(m.claudeHome).marketplaces), ["someone-else"]);
   assert.deepEqual(state(m.codexHome), { marketplaces: {}, plugins: {} });
@@ -202,16 +186,12 @@ test("unlink removes the tool's plugins, its marketplace registration, its links
       "codex plugin marketplace remove oneezy-skills --json",
     ],
   );
-  // the links: the tool's gone, the user's link and folder stay
   for (const gone of [s.grilling, s.gone, s.tdd]) assert.equal(lexists(gone), false, gone);
   assert.ok(lexists(s.mine) && fs.existsSync(path.join(s.mine, "SKILL.md")), "the user's link stays");
   assert.ok(fs.existsSync(path.join(s.real, "SKILL.md")), "a real folder stays");
-  // the blocks: Claude's text around it byte for byte, Codex's file gone, the hook file untouched
   assert.equal(read(s.claudeMd), without(claudeBefore));
   assert.equal(read(s.claudeMd), "# Mine\n\nAbove the block.\n\nBelow the block.\n");
   assert.equal(fs.existsSync(s.codexMd), false);
-  // the hook entries: the user's stays as it was written, the tool's went with the file it alone wrote; Codex's trust
-  // record is Codex's
   assert.equal(read(s.claudeSettings), s.settingsBefore);
   assert.equal(fs.existsSync(s.codexHooks), false);
   assert.equal(read(s.codexConfig), configBefore);
@@ -226,8 +206,6 @@ test("unlink removes the tool's plugins, its marketplace registration, its links
   );
   const quiet = await cli(m, ["unlink", "--quiet"]);
   assert.equal(quiet.stdout + quiet.stderr, "");
-  // and a sync afterwards puts the blocks and the hook entries back (and Codex's plugins, from GitHub), nothing else of
-  // the old state
   const sync = await cli(m, ["--json"]);
   assert.equal(sync.status, 0, sync.stderr);
   assert.deepEqual(
@@ -378,19 +356,16 @@ test("a block sync appended to a file goes with the blank line sync put before i
   write(agents, "mine\n");
   const synced = await cli(m, ["--quiet"]);
   assert.equal(synced.status, 0, synced.stderr + synced.stdout);
-  // sync stamps its start marker built-in with the text's sha256
   assert.ok(read(agents).startsWith(`mine\n\n${START.replace(" -->", " built-in sha256:")}`), read(agents));
   const r = await cli(m, ["unlink", "--quiet"]);
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.equal(read(agents), "mine\n");
-  // the rule unlink and the forms share: an empty target (the link could not be read) is never a dangling link
   assert.equal(isLibraryCopy("", "oneezy/skills", m.home), false);
   assert.equal(isLibraryCopy(path.join(m.base, "nowhere"), "oneezy/skills", m.home), true);
 });
 
 test("a link into ~/.skills-sync through another name for it (a link to that folder, as a Windows short name is) is the tool's: the real paths are compared", () => {
   const m = machine({ clis: [] });
-  // the old clone at ~/.skills-sync, no skills-sync.json in it: only the place says it is the tool's
   const skill = path.join(m.home, ".skills-sync", ".agents", "skills", "grilling");
   write(path.join(skill, "SKILL.md"), "grilling");
   const alias = path.join(m.base, "alias");
@@ -398,7 +373,6 @@ test("a link into ~/.skills-sync through another name for it (a link to that fol
   const target = path.join(alias, ".agents", "skills", "grilling");
   assert.ok(fs.existsSync(path.join(target, "SKILL.md")));
   assert.equal(isLibraryCopy(target, "oneezy/skills", m.home), true);
-  // the same folder elsewhere, reached by no such link, is not
   const elsewhere = path.join(m.base, "elsewhere", "grilling");
   write(path.join(elsewhere, "SKILL.md"), "grilling");
   assert.equal(isLibraryCopy(elsewhere, "oneezy/skills", m.home), false);
@@ -460,7 +434,6 @@ test("Hermes: unlink removes the plugins hermes recorded as installed from the l
   const again = await cli(m, ["unlink"]);
   assert.equal(again.status, 0, again.stderr + again.stdout);
   assert.ok(again.stdout.trimEnd().endsWith("0 changed, 0 already right, 0 left alone"), again.stdout);
-  // without hermes on PATH the tool's plugins cannot be removed through hermes: one line names them, exit 0
   const m2 = machine({ harnesses: ["hermes"], clis: [] });
   hermesPlugin(m2, "oneezy", { version: "0.43.1", skills: ["oneezy-status"] });
   const r2 = await cli(m2, ["unlink", "--json"]);

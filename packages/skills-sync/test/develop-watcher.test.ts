@@ -1,8 +1,3 @@
-// develop watch: the one Development watcher of a Library, owned by the terminal that started it. Each test runs the
-// built CLI on a pretend machine (temporary home, fake Harnesses), inside a fake terminal process (fixtures/fake-terminal)
-// that a test can close by killing it. The Library has two own Groups; projects a and b are connected to it with play,
-// so their Source aliases are two ways into the one source. Tests assert the processes alive, what the watcher printed,
-// the development output and status.json on disk, and develop status --json.
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
@@ -142,7 +137,6 @@ test("the first terminal owns the watcher and builds the connected Plugins; a la
 
   assert.match(builds(first)[0] ?? "", /build 1: play built/);
   assert.match(built() ?? "", /play-hi body/);
-  // only what a connected project selected: nobody uses oneezy
   assert.equal(fs.existsSync(path.join(output, "plugins", "oneezy")), false);
   const status = fs.readFileSync(path.join(output, "status.json"), "utf8");
 
@@ -252,12 +246,12 @@ test("a terminal that is a Node process (pnpm) takes the watcher with it on Wind
   const s = (await cli(m, ["develop", "status", "--json"], {}, b)).json as unknown as StatusJson;
   assert.equal(s.watcher.state, "stopped", record);
   if (process.platform === "win32") {
-    // Windows ended the watcher with its parent's job: it had no moment to write, so the record still names it
+    // Windows ends the watcher with its parent's job, before it can write
     assert.equal(JSON.parse(record).state, "running", record);
     assert.doesNotMatch(t.log(), /Watcher stopped/);
     assert.match(s.watcher.note, new RegExp(`its owner \\(pid ${pid}\\) ended without stopping`));
   } else {
-    // elsewhere the watcher outlives its parent long enough to notice and stop cleanly
+    // elsewhere the watcher outlives its parent long enough to stop cleanly
     assert.equal(JSON.parse(record).state, "stopped", record);
     assert.match(t.log(), /Watcher stopped: its terminal closed/);
   }
@@ -295,10 +289,8 @@ test("identical saves and generated output do no work; edits, additions, renames
     assert.match(builds(t)[count - 1] ?? "", new RegExp(`build ${count}: play built`));
   };
 
-  // the same bytes saved again, through the alias and at the source
   fs.writeFileSync(via(a, "skills/play/play-hi/SKILL.md"), skill("play-hi"));
   fs.writeFileSync(path.join(lib, "skills-sync.json"), fs.readFileSync(path.join(lib, "skills-sync.json")));
-  // generated output: the release packages, the Hermes rendering, the archives, the development output itself
   write(path.join(lib, "plugins", "play", "NOTICE.md"), "release\n");
   write(path.join(lib, "dist", "hermes", "play", "x.md"), "hermes\n");
   write(path.join(lib, "artifacts", "play-1.2.3.zip"), "zip\n");
@@ -330,7 +322,6 @@ test("identical saves and generated output do no work; edits, additions, renames
   fs.rmSync(via(a, "skills/play/play-three"), { recursive: true });
   await after("a removal", 6);
   assert.equal(built("play-three/SKILL.md"), null);
-  // an edit to a Plugin nobody selects changes no output, and is checked without writing
   fs.writeFileSync(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), skill("hello", "edited"));
   await until("a check", () => builds(t).length === 7);
   assert.match(builds(t)[6] ?? "", /build 7: play unchanged/);
@@ -383,7 +374,6 @@ test("a failed build keeps the last successful one and says so; the fix rebuilds
     (s.json!.plugins as { id: string; build: string }[]).map((p) => [p.id, p.build]),
     [["play", "stale"]],
   );
-  // the same broken bytes again: nothing to do
   fs.writeFileSync(via(a, "skills/play/play-hi/SKILL.md"), "---\nname: play-hi\n---\nno description\n");
   await wait(800);
   assert.equal(builds(t).length, 2);

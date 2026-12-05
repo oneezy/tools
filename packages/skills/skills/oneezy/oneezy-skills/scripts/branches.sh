@@ -1,22 +1,11 @@
 #!/usr/bin/env bash
-# Keep Justin's local checkouts current: the branch duties of the session start (start.sh), also run by dev.sh for the
-# tools checkout. Per git repository with an origin and a dev or next branch:
-#   - fetch origin; the integration branch is next when origin has it, else dev;
-#   - main, dev and next fast-forwarded to origin (made when missing), unless checked out somewhere or ahead of origin;
-#   - the main folder switched to the integration branch when it is clean and on main, dev or next, then fast-forwarded;
-#     a folder on any other branch, dirty or detached is named and left where it is;
-#   - local edits whose content is already on origin's integration branch (skill edits push-skills.sh sent and that landed)
-#     dropped first, so they never hold the folder back;
-#   - on --startup, a thread's fresh claude/* branch (never moved since it was cut, clean, not on origin) moved onto the
-#     integration branch;
-#   - local branches whose work is already on origin's integration branch deleted, each named with its old tip; never main,
-#     dev, next, *-keep, research/*, prototype/* or a branch checked out in a worktree.
-# Never a rebase, a reset of work, a force, a stash or a git clean. Prints what changed, and why a repository was left
-# alone; a problem starts with "warning:".
+# Bring local checkouts current: main, dev and next fast-forwarded, a clean main folder on the integration branch (next,
+# else dev), local edits already there dropped, merged local branches deleted. Never a rebase, reset, force, stash or
+# clean; a checked-out, dirty, detached or ahead branch is named and left alone. Always exits 0.
 #   bash branches.sh [--startup] [--only | --others] [--budget <seconds>] [<folder>]
-# <folder> (default: here) is where the session runs. Its repository, or with --others the git repositories beside it
-# (with no repository there, the ones inside it); both when neither flag is given. Six repositories at a time; a fetch
-# gets 15 s ($ONEEZY_FETCH_TIMEOUT); no fetch starts once the budget (default 60 s) is spent.
+#   --startup  also move a thread's fresh claude/* branch onto the integration branch
+#   --only     only <folder>'s repository (default: here); --others only the git repositories beside it
+#   --budget   no fetch starts after this (default 60 s); each fetch gets $ONEEZY_FETCH_TIMEOUT (default 15 s)
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
@@ -36,7 +25,6 @@ dir=$(cd "$dir" 2>/dev/null && pwd) || { echo "warning: branches: no folder $dir
 deadline=$(($(now) + budget))
 fetch_timeout=${ONEEZY_FETCH_TIMEOUT:-15}
 
-# The main worktree of the repository $1 is in (the folder holding the common .git), else its top folder.
 main_folder() {
   local common
   common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
@@ -64,9 +52,7 @@ some() {
   if [ "$n" -gt 8 ]; then shown="${*:1:8}"; echo "${shown// /, } and $((n - 8)) more"; else shown="$*"; echo "${shown// /, }"; fi
 }
 
-# Every path git status names in $1 holds what origin/$2 has, in the folder and in the index (a staged copy is either
-# the commit's or origin's): nothing there is unfinished work. The paths go into `landed_paths` for drop_landed, so
-# only what was checked is ever dropped.
+# Fills landed_paths: drop_landed drops only these, so nothing unchecked is ever lost.
 landed() {
   local r=$1 integration=$2 entry xy p blob want staged
   landed_paths=()
@@ -86,8 +72,7 @@ landed() {
   done < <(git -C "$r" --no-optional-locks status --porcelain=v1 -z --untracked-files=all)
 }
 
-# Drop the edits landed() vouched for, each checked again just before (a chat may still be writing), so the
-# fast-forward brings origin's copy of the same content.
+# Each file is checked again: a chat may still be writing it.
 drop_landed() {
   local r=$1 integration=$2 p want
   for p in "${landed_paths[@]}"; do
@@ -105,8 +90,7 @@ drop_landed() {
   done
 }
 
-# The local branch $2 holds nothing origin/$3 lacks: its tip is in it, or (a squash merge) every file the branch
-# changed reads the same there.
+# Merged by ancestry, or by a squash merge: every file the branch changed reads the same in base.
 merged() {
   local r=$1 tip=$2 base=$3 mb
   git -C "$r" merge-base --is-ancestor "$tip" "$base" && return 0
@@ -115,8 +99,6 @@ merged() {
   git -C "$r" diff --name-only -z "$mb" "$tip" | xargs -0 git -C "$r" --literal-pathspecs diff --quiet "$tip" "$base" --
 }
 
-# A thread's branch that has not moved since Claude Code cut it, is clean and is not on origin: its worktree goes onto
-# origin's integration branch, as the cloud setup does for a new cloud thread.
 move_thread() {
   local wt=$1 integration=$2 b log old
   b=$(git -C "$wt" symbolic-ref -q --short HEAD) || return 0
@@ -129,7 +111,7 @@ move_thread() {
     echo "$wt: $b has changes; left on the commit it was cut from"
     return 0
   fi
-  # the commit it was cut from stays reachable from another branch, so moving it loses nothing
+  # only when the commit it was cut from stays reachable from another branch, so moving it loses nothing
   old=$(git -C "$wt" rev-parse HEAD)
   git -C "$wt" for-each-ref --contains "$old" --format='%(refname)' refs/heads refs/remotes |
     grep -qvxF "refs/heads/$b" || return 0
@@ -140,12 +122,10 @@ move_thread() {
   fi
 }
 
-# One repository, in a subshell of its own: what it says goes to stdout; "late" on fd 3 when the budget ran out before
-# its fetch.
+# Runs in a background subshell, so its EXIT trap and returns stay its own.
 tend() {
   local r=$1 session=$2 st out rc integration head dirty b old new tip
   local -a did=() deleted=() ahead=()
-  # a folder left where it is is worth a line in the session's own repository only
   info() { [ "$session" = 1 ] && echo "$@"; return 0; }
   st=$(git -C "$r" --no-optional-locks status --porcelain --untracked-files=all 2>&1) || {
     echo "warning: $r: git status not read: $(first_line "$st"); left alone"
@@ -182,7 +162,6 @@ tend() {
   is_held() { printf '%s\n' "$held" | grep -qxF -- "$1"; }
   changed() { count "$(printf '%s' "$st" | grep -c .)" "changed file"; }
 
-  # the main folder: edits already on origin dropped, then onto the integration branch when it holds no unfinished work
   dirty=$(printf '%s' "$st" | grep -c .)
   if [ -z "$head" ]; then
     info "$r: detached HEAD; left alone"
@@ -212,7 +191,6 @@ tend() {
     esac
   fi
 
-  # the long-lived branches no worktree has checked out
   held=$(git -C "$r" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
   for b in main dev next; do
     new=$(git -C "$r" rev-parse -q --verify "refs/remotes/origin/$b") || continue
@@ -229,7 +207,6 @@ tend() {
     fi
   done
 
-  # the integration branch in the main folder
   if [ "$head" = "$integration" ]; then
     old=$(git -C "$r" rev-parse HEAD)
     new=$(git -C "$r" rev-parse "origin/$integration")
@@ -246,11 +223,9 @@ tend() {
     fi
   fi
 
-  # a new thread's worktree
   [ "$session" = 1 ] && [ "$startup" = 1 ] && [ -n "$session_top" ] && [ "$session_top" != "$r" ] &&
     move_thread "$session_top" "$integration"
 
-  # local branches already on origin's integration branch
   held=$(git -C "$r" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
   while IFS= read -r b; do
     case $b in main | dev | next | *-keep | research/* | prototype/*) continue ;; esac
@@ -263,7 +238,6 @@ tend() {
 
   [ ${#did[@]} -gt 0 ] && echo "$r: $(printf '%s; ' "${did[@]}" | sed 's/; $//')"
 
-  # what origin holds that the integration branch does not, for the session's repository
   if [ "$session" = 1 ]; then
     while IFS= read -r b; do
       case $b in HEAD | main | dev | next | "") ;; *) ahead+=("$b") ;; esac

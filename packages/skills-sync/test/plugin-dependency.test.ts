@@ -1,8 +1,3 @@
-// pluginDependency, the resolver migrate-aliases uses (aliases.ts) to accept a plugin's copy of a skill in place of a
-// historical alias: the built copy must match the own skill file for file, the plugin must be installed from the
-// library's own catalog, enabled, at the built version, and the harness must show it loading the skill; the one approved
-// foreign alias target is bypassed, nothing else. The fake codex or claude on PATH stands in for the harness; the library
-// is a temp folder with its plugin form laid down by hand.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -78,24 +73,19 @@ test("the resolver behind migrate-aliases accepts a plugin's copy of a skill onl
   write(path.join(own, "references", "status.md"), "current report rules");
   write(path.join(built, "references", "status.md"), "current report rules");
   installedFromLibrary(m, lib);
-  // the fake codex on PATH and the machine's folders, as the resolver reads them from the process environment
   const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
   vi.stubEnv(pathKey, m.bin + path.delimiter + (process.env[pathKey] ?? ""));
   for (const k of ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "FAKE_HARNESS_LOG"]) vi.stubEnv(k, m.env[k]);
   const host = harnessTable(m.home, m.env).find((h) => h.id === "codex")!;
-  // the historical alias: a link in Codex's user skills folder to a folder outside any library
   const old = path.join(m.base, "legacy", "oneezy-status");
   write(path.join(old, "SKILL.md"), skillMd("oneezy-status"));
   makeLink(old, path.join(host.userSkills, "oneezy-status"));
   const required = ["references/status.md"];
   const resolve = (expected?: string, onFailure?: (d: NonNullable<Action["diagnostic"]>) => void) =>
     pluginDependency(lib, host, "oneezy-status", required, false, expected, onFailure);
-  // a loose link that is not the approved target blocks the plugin route; so does a wrong approved target
   assert.equal(resolve(), null);
   assert.equal(resolve(path.join(m.base, "wrong")), null);
-  // the approved one is bypassed: the plugin's copy is accepted, at the built folder codex shows loading
   assert.equal(resolve(old), built);
-  // codex cannot show the skill loading: null, with the CLI's own diagnostic
   vi.stubEnv("FAKE_HARNESS_FAIL_PROMPT", "codex");
   const failures: NonNullable<Action["diagnostic"]>[] = [];
   assert.equal(
@@ -106,12 +96,10 @@ test("the resolver behind migrate-aliases accepts a plugin's copy of a skill onl
   assert.deepEqual(failures[0]?.command.slice(-2), ["debug", "prompt-input"]);
   assert.match(failures[0]?.stderr ?? "", /fixture prompt inventory failed/);
   vi.stubEnv("FAKE_HARNESS_FAIL_PROMPT", "");
-  // one file of the copy differs from the own skill's: null
   write(path.join(built, "references", "status.md"), "wrong cache");
   assert.equal(resolve(old), null);
   write(path.join(built, "references", "status.md"), "current report rules");
   assert.equal(resolve(old), built);
-  // the plugin disabled: null
   codexPluginEnabled(m, "oneezy@oneezy-skills", false);
   assert.equal(resolve(old), null);
 });
@@ -125,7 +113,6 @@ test("on Claude Code the resolver accepts the plugin's copy only when claude det
   const built = path.join(pluginDir, "skills", "oneezy-status");
   write(path.join(own, "references", "status.md"), "current report rules");
   write(path.join(built, "references", "status.md"), "current report rules");
-  // a checkout: claude's cached copy of a directory marketplace's plugin counts at the checkout's HEAD only
   const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-C", lib.root];
   for (const args of [
     ["init", "-q"],
@@ -152,17 +139,13 @@ test("on Claude Code the resolver accepts the plugin's copy only when claude det
   for (const k of ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "FAKE_HARNESS_LOG"]) vi.stubEnv(k, m.env[k]);
   const host = harnessTable(m.home, m.env).find((h) => h.id === "claude-code")!;
   const resolve = () => pluginDependency(lib, host, "oneezy-status", ["references/status.md"], false);
-  // read in place from the library's built folder, enabled, claude details it with the skill: the built folder
   claude({ version: "unknown", enabled: true, dir: pluginDir });
   assert.equal(resolve(), built);
-  // claude details the plugin without the skill: null
   vi.stubEnv("FAKE_HARNESS_BROKEN", "claude");
   assert.equal(resolve(), null);
   vi.stubEnv("FAKE_HARNESS_BROKEN", "");
-  // disabled: null, though every file matches and claude details it all the same
   claude({ version: "unknown", enabled: false, dir: pluginDir });
   assert.equal(resolve(), null);
-  // a cached copy at the checkout's HEAD: accepted at the copy's own folder, only while every file of it matches
   const cache = path.join(m.claudeHome, "plugins", "cache", "oneezy-skills", "oneezy", head);
   fs.cpSync(pluginDir, cache, { recursive: true });
   vi.stubEnv("FAKE_HARNESS_CACHE", "1");

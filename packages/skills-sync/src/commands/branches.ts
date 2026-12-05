@@ -1,11 +1,3 @@
-// branches: the branch rules of ADR-0013, applied through GitHub REST to each repository named (default: the ones the
-// token owns). main, dev, the repository's default branch, any branch ending in -keep and any research/ or prototype/
-// branch are never deleted and never the target of a request. A branch whose pull request was merged into dev, or whose
-// commits are all in dev, is deleted. A branch whose pull request was closed without merging gets a tag archive/<name>
-// at its head, then is deleted. Every other branch is left alone and listed with why. Pull requests are never touched:
-// a branch that is the head or the base of an open one stays. --plan lists every tag and delete without making them;
-// --json carries the same lists. A repository the token cannot read or write is reported and skipped; the others still
-// run.
 import { github, GitHubError, type GitHub } from "../github.js";
 import { isRepoName } from "../release.js";
 
@@ -177,14 +169,12 @@ async function cleanRepo(gh: GitHub, repo: string, plan: boolean): Promise<RepoR
     return r;
   }
   if (!branches.some((b) => b.name === "dev")) {
-    // the rules compare with dev; a repository without one is not in this flow, and that is not a problem
     r.skipped = "no dev branch";
     r.lines.push({ mark: ".", text: "skipped: no dev branch" });
     return r;
   }
   const kept = (name: string) => isKeptName(name) || name === defaultBranch;
   const sorted = [...branches].sort((a, z) => a.name.localeCompare(z.name));
-  // the kept names are known from the listing alone: nothing is ever asked about them
   r.kept = sorted.filter((b) => kept(b.name)).map((b) => b.name);
   const keptLine = () => {
     if (r.kept.length) r.lines.push({ mark: "=", text: `kept: ${r.kept.join(", ")}` });
@@ -196,7 +186,7 @@ async function cleanRepo(gh: GitHub, repo: string, plan: boolean): Promise<RepoR
       await decide(job, b);
     } catch (e) {
       keptLine();
-      // the only writes are the ref routes; a 403 or 404 there is the token's reach, anywhere else it is GitHub's answer
+      // the only writes are the ref routes: a 403 or 404 there is the token's reach
       const write = e instanceof GitHubError && (e.status === 403 || e.status === 404) && e.url.includes("/git/refs");
       skip(`${write ? "cannot write" : "GitHub"}: ${detail(e)}`);
       return r;
@@ -233,22 +223,21 @@ async function decide({ gh, repo, owner, plan, r }: Job, b: Branch): Promise<voi
     `/repos/${repo}/pulls?state=all&head=${encodeURIComponent(`${owner}:${b.name}`)}&per_page=100`,
   );
   const pr = (p: Pull) => `pull request #${p.number}`;
-  // deleting a branch closes its open pull request, and pull requests are never touched
+  // deleting a branch closes its open pull request
   const open = pulls.find((p) => p.state === "open");
   if (open) return left(`open ${pr(open)}`);
-  // nor is a pull request whose base this branch is (a stacked pull request): GitHub would close or retarget it
+  // GitHub would close or retarget a pull request based on this branch
   const stacked = await gh.getList<Pull>(
     `/repos/${repo}/pulls?state=open&base=${encodeURIComponent(b.name)}&per_page=100`,
   );
   if (stacked.length) return left(`base of open ${pr(stacked.sort((a, z) => a.number - z.number)[0])}`);
   const mergedIntoDev = (p: Pull) => !!p.merged_at && p.base.ref === "dev";
-  // the pull request that merged this very head, else the latest merged into dev (GitHub lists newest first)
+  // GitHub lists pull requests newest first
   const intoDev = pulls.find((p) => mergedIntoDev(p) && p.head.sha === b.commit.sha) ?? pulls.find(mergedIntoDev);
   if (intoDev && intoDev.head.sha === b.commit.sha) return remove(`${pr(intoDev)} merged into dev`);
   const cmp = await gh.getJson<Compare>(`/repos/${repo}/compare/dev...${refPath(b.name)}`);
   if (cmp.ahead_by === 0) return remove("all commits are in dev");
   const elsewhere = pulls.find((p) => p.merged_at && p.base.ref !== "dev");
-  // merged, but commits came after the merge: nothing of them is in dev, so the branch stays
   if (intoDev)
     return left(
       `${pr(intoDev)} merged into dev, then ${count(cmp.ahead_by, "commit")} more` +

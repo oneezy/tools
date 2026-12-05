@@ -1,9 +1,4 @@
-// skills-sync.local.json beside a library checkout's committed config skills-sync.json, gitignored. The library commands
-// (update, refresh, add) keep one list in it: the selected skills an earlier run found gone upstream. The machine
-// commands never read or write it (ADR-0012): the file an older version left beside the old clone is reported as a
-// leftover and nothing more. Every field an older version wrote stays in the type and the shipped schema, so an old
-// checkout's file still validates. Before 0.3.0 the answers were kept in skills-sync.json itself; such a file is read as
-// the local file when there is no other.
+// every field an older version wrote stays in the type and the shipped schema, so an old checkout's file still validates
 import fs from "node:fs";
 import path from "node:path";
 import type { LinkMode } from "./fs.js";

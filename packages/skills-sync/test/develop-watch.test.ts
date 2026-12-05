@@ -99,7 +99,6 @@ test("an edit inside a skill's own dist, node_modules or __pycache__ is a build 
     fs.writeFileSync(path.join(skill, dir, "data.txt"), "one");
   }
   fs.writeFileSync(path.join(skill, "SKILL.md"), "---\nname: hi\ndescription: greeting\n---\nHi\n");
-  // the Library's own dist (the Development builds) stays out
   fs.mkdirSync(path.join(root, "dist"), { recursive: true });
   const inputs = new BuildInputs(root);
   let last = inputs.digest();

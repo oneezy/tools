@@ -1,20 +1,3 @@
-// The Claude Code adapter of a Development project: the project's selected Plugins come from the Library's Development
-// builds, through a local-scope directory marketplace over dist/development, and the matching released copies are off
-// in that project only. Everything it changes for the project lands in the project's .claude/settings.local.json (one
-// person, this repository), and in Claude Code's own install records through its CLI:
-//
-//   claude plugin marketplace add <library>/dist/development --scope local   (declares the marketplace in this project)
-//   claude plugin install <id>@<release>-development --scope local           (installs it for this project, read in place)
-//   enabledPlugins."<id>@<release>": false, enabledPlugins."<id>@synced": false   (the released copies, this project only)
-//
-// Claude Code tells same-name Plugins apart by the manifest name and loads one copy: an installed marketplace copy over
-// an Account plugin (<id>@synced); of two enabled marketplace copies, not the development one. So each released copy is
-// switched off here, never uninstalled, and stays on in every other project. Remove takes back exactly what setup did,
-// checking each key first: the local installs (claude plugin uninstall --scope local), the released copies' keys back
-// to what they were, the marketplace's local declaration. It never runs `claude plugin marketplace remove`: that drops
-// the marketplace for every project and uninstalls its Plugins there. A running chat keeps the copy it loaded until the
-// person types /reload-plugins in it or starts a new one; nothing here can reload a chat, so it says so.
-// The decision is ADR-0006; the evidence is in docs/research/2026-10-17-harness-plugin-loading.md.
 import fs from "node:fs";
 import path from "node:path";
 import { marketplaceName } from "./build.js";
@@ -271,7 +254,6 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
       if (!rows) conflict("claude plugin list --json failed, so the released copies cannot be found");
       if (report.conflicts().length || !rows) return { report, owned: prev };
 
-      // the development catalog lists every Plugin built for this Library, so every connected project can install its own
       const built = new Set(ctx.build?.plugins.filter((p) => p.state !== "failed").map((p) => p.id) ?? ctx.plugins);
       if (isDir(dirs.plugins))
         for (const id of fs.readdirSync(dirs.plugins))
@@ -293,9 +275,6 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
       if (before?.toString("utf8") === text) report.add({ kind: "skip", path: catalog });
       else report.add({ kind: "write", path: catalog, payload: text, expectedHash: before ? toHash(before) : null });
 
-      // Without a record, this marketplace's declaration and local installs of its Plugins are what an interrupted
-      // setup left (nothing else names a marketplace <release>-development reading this Library): they count as setup's
-      // own, and so does a released copy's false key beside them, so remove takes them back.
       const leftover =
         prev === null &&
         (declaredAs(declared, root) ||
@@ -319,7 +298,6 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
         plugins: {},
       };
       const local = enabledKeys(settings);
-      // what the commands will do, shown on plan; a run reports what they did instead
       const preview = (kind: "install" | "uninstall" | "note", note: string) => {
         if (ctx.plan) report.add({ kind, path: settingsFile, note: `claude-code: ${note}` });
       };
@@ -395,7 +373,8 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
             ran("uninstall", `uninstalled ${p.id} from this project`);
             undo.push(() => run(["plugin", "install", p.id, "--scope", "local", "--json"]));
           }
-        // the released copies' keys, written after the CLI rewrote the file
+        // Claude Code loads an installed marketplace copy over <id>@synced, and of two enabled marketplace copies not the
+        // development one: the released copies go off here, in the file the CLI just rewrote
         const s = readSettings(ctx.project);
         if (s.error) return failed(`${LOCAL_SETTINGS} is ${s.error} after the install`);
         const keys = obj(s.data.enabledPlugins);
@@ -411,7 +390,6 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
           if (s.bytes && !now.error && now.bytes && wrote.actions.length)
             writeSettings(now, s.bytes.toString("utf8"), "undo");
         });
-        // what a new chat in this project would load: the development copies on, the released ones off
         const after = listRows(run);
         const wrong: string[] = [];
         for (const p of Object.values(owned.plugins)) {
@@ -504,7 +482,6 @@ export function claudeCodeAdapter(options: ClaudeCodeOptions = {}): HarnessAdapt
             note: `claude-code: uninstalled ${p.id} from this project`,
           });
         }
-        // the keys setup wrote, each back to what it was while it still holds what setup left there
         const s = readSettings(ctx.project);
         if (!s.error) {
           const keys = obj(s.data.enabledPlugins);

@@ -1,9 +1,3 @@
-// GitHub behind a proxy without NODE_USE_ENV_PROXY: the machine commands honour HTTPS_PROXY / HTTP_PROXY and NO_PROXY
-// themselves (Node's fetch ignores them unless that variable is set, and a cloud setup line does not set it). A test
-// stands up the three parts in this process: the fake GitHub (plain HTTP), an HTTPS front for it with the test
-// certificate in fixtures/tls (made for these tests only, valid for 127.0.0.1, trusted through NODE_EXTRA_CA_CERTS), and
-// a CONNECT proxy that records what it tunnels. The CLI runs as a process; the tests assert the block it wrote, the
-// tunnels the proxy saw and the NO_PROXY rules.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -56,7 +50,7 @@ async function httpsGithub(): Promise<{ gh: FakeGithub; url: string }> {
         { host: back.hostname, port: back.port, path: req.url, method: req.method, headers: req.headers },
         (answer) => {
           const headers = { ...answer.headers };
-          // the fake's asset redirect names its own scheme: the front is the one GitHub here
+          // the fake redirects with its own http scheme; the HTTPS front is GitHub here
           if (typeof headers.location === "string") headers.location = headers.location.replace(/^http:/, "https:");
           res.writeHead(answer.statusCode ?? 502, headers);
           answer.pipe(res);
@@ -115,10 +109,8 @@ test("behind HTTPS_PROXY, without NODE_USE_ENV_PROXY, a cloud sync reads the rel
   const r = await cli(m, ["--quiet"], env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(fs.readFileSync(globalFile(m, "claude-code"), "utf8").includes(BLOCK_BODY), r.stdout);
-  // every request went through the tunnel, the redirected asset download too
   const host = new URL(url).host;
   assert.ok(proxy.tunnels.length >= 4 && proxy.tunnels.every((t) => t === host), proxy.tunnels.join(", "));
-  // NO_PROXY names the host: straight to it, the proxy sees nothing
   const before = proxy.tunnels.length;
   const direct = await cli(m, ["status", "--json"], { ...env, NO_PROXY: "localhost,127.0.0.0/8" });
   assert.equal(direct.status, 0, direct.stdout + direct.stderr);
@@ -138,7 +130,6 @@ test("NO_PROXY: names, leading dots, wildcards, ports, CIDR ranges and *", () =>
   assert.equal(noProxy("api.github.com", 443, list), false);
   assert.equal(noProxy("api.github.com", 443, "*"), true);
   assert.equal(noProxy("api.github.com", 443, ""), false);
-  // the variable each scheme reads, lower case first, and NO_PROXY over both
   const env = { https_proxy: "http://p:1", HTTP_PROXY: "http://q:2", no_proxy: "internal" };
   assert.equal(proxyFor(new URL("https://api.github.com/x"), env)?.href, "http://p:1/");
   assert.equal(proxyFor(new URL("http://api.github.com/x"), env)?.href, "http://q:2/");
@@ -169,7 +160,6 @@ test("a redirect to another origin drops Authorization and Cookie, through the p
   const proxy = await answeringProxy();
   const headers = { authorization: "Bearer secret", Cookie: "session=1", accept: "text/plain" };
   const viaProxy = proxyFetch({ HTTP_PROXY: proxy.url });
-  // same origin: the token goes along
   assert.equal(await (await viaProxy("http://a.test/same", { headers })).text(), "ok");
   assert.deepEqual(
     proxy.seen.map((s) => [s.url, s.headers.authorization, s.headers.cookie]),
@@ -178,7 +168,6 @@ test("a redirect to another origin drops Authorization and Cookie, through the p
       ["http://a.test/final", "Bearer secret", "session=1"],
     ],
   );
-  // another origin: neither the token nor the cookie reaches it; the other headers do
   proxy.seen.length = 0;
   assert.equal(await (await viaProxy("http://a.test/away", { headers })).text(), "ok");
   assert.deepEqual(
@@ -188,7 +177,6 @@ test("a redirect to another origin drops Authorization and Cookie, through the p
       ["http://b.test/landing", undefined, undefined, "text/plain"],
     ],
   );
-  // another origin NO_PROXY sends straight to: the global fetch gets the request without them too
   proxy.seen.length = 0;
   const direct: Array<[string, Record<string, string>]> = [];
   const pastProxy = proxyFetch({ HTTP_PROXY: proxy.url, NO_PROXY: "b.test" }, (async (
@@ -218,7 +206,6 @@ test("a proxy answering CONNECT with 407 fails the request with the status named
   );
   assert.deepEqual(refusing.auth, [`Basic ${Buffer.from("justin:p@ss").toString("base64")}`]);
   assert.deepEqual(refusing.tunnels, []);
-  // with no credentials in the URL there is no Proxy-Authorization at all
   const bare = await connectProxy(407);
   await assert.rejects(proxyFetch({ HTTPS_PROXY: bare.url, NO_PROXY: "" })("https://api.github.test/x"));
   assert.deepEqual(bare.auth, [undefined]);

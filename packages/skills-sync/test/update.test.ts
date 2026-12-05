@@ -1,7 +1,3 @@
-// update: move the named sources (all when none is named) to latest, to the version skills-sync.json holds them at, or
-// --to a version, previous or latest; every other source stays exactly where the lock has it. The tool never writes
-// skills-sync.json: a --to prints the config change the caller lands. versions lists what a source has released.
-// Upstreams are temp git repositories with release tags or a versioned manifest, and a CHANGELOG.md the update report reads.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -216,7 +212,6 @@ test("update <source> --to: a version takes its tag's commit, previous the next 
   assert.ok(working("a").includes("release 1.0.0"));
   assert.equal(text("skills-sync.json"), cfg);
 
-  // the caller lands the hold; previous goes below what the lock has
   config({ up: source(up, { version: "1.0.0" }) });
   const held = text("skills-sync.json");
   assert.equal(cli("update", "up", "--to", "1.2.0", "--quiet").status, 0);
@@ -465,7 +460,7 @@ test("a downgrade from 1.3.1 to 1.2.3 reports the same range, read at 1.3.1, as 
 });
 
 test("changelog null with the reason: no CHANGELOG.md upstream, a version without a heading in it, a side with no version; a source that did not move is not in the report", () => {
-  releases(up); // tags, no CHANGELOG.md
+  releases(up);
   const stillUp = new Upstream(path.join(base, "still"));
   const still = changelogReleases(stillUp);
   const noHeading = new Upstream(path.join(base, "noheading"));
@@ -476,7 +471,7 @@ test("changelog null with the reason: no CHANGELOG.md upstream, a version withou
   noHeading.skill("a", "two");
   noHeading.commit("1.3.0");
   noHeading.tag("v1.3.0");
-  const bare = new Upstream(path.join(base, "bare")); // no tag, no manifest: no version
+  const bare = new Upstream(path.join(base, "bare"));
   bare.skill("a", "one");
   bare.file("CHANGELOG.md", changelog(["1.0.0"]));
   bare.commit("one");
@@ -606,7 +601,7 @@ test("check reports a held version the lock is not at as one problem on skills-s
 
 test("an upstream that commits CHANGELOG.md and its manifest with CRLF line endings: the changelog sections between two versions still resolve (reported with LF), and so do the manifest's versions", () => {
   const crlf = (s: string) => s.replace(/\n/g, "\r\n");
-  const last: Record<string, string> = {}; // per version, the newest commit carrying it
+  const last: Record<string, string> = {};
   const all = ["1.2.0", "1.2.3", "1.3.0", "1.3.1"];
   for (const [i, v] of all.entries()) {
     up.skill("a", `release ${v}`);

@@ -1,8 +1,3 @@
-// Claude Code's form, the account plugins (ADR-0007, tools#149): sync takes away what hides or duplicates an account
-// plugin claude.ai delivered, and only after the fake claude lists that plugin; what the tool did not make, and what
-// the account does not deliver yet, stays and is named. The CLI runs as a process on the pretend machine
-// (test/machine.ts) against the fake GitHub and the fake claude; the tests assert what a user sees: the links and
-// folders, the fake claude's calls and state, printed lines, --json, exit codes, and status afterwards.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -113,19 +108,16 @@ test("one sync leaves only the account plugins for every skill they carry: the t
   const links = migrating(m);
   const r = await cli(m, []);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  // the account plugins stay as they are; nothing else of the library's is left on the harness
   for (const id of ["oneezy", "matt-pocock"])
     assert.ok(fs.existsSync(path.join(m.claudeHome, "plugins", "synced", "org-1111_bucket-2222", id, "plugin.json")));
   for (const link of Object.values(links)) assert.equal(lexists(link), false, link);
   assert.deepEqual(fakeState(m).plugins, {});
   assert.deepEqual(fakeState(m).marketplaces, {});
-  // through claude's own commands, the plugin before its marketplace
   const writes = r.calls.filter(pluginWrite);
   assert.deepEqual(writes, [
     ["claude", "plugin", "uninstall", "oneezy@oneezy-skills", "--scope", "user", "--json"],
     ["claude", "plugin", "marketplace", "remove", "oneezy-skills", "--json"],
   ]);
-  // what a user reads: per account plugin its removals, the uninstall before the links, the manual step last
   const out = lines(r);
   const at = (part: string) => {
     const i = out.findIndex((l) => l.includes(part));
@@ -177,9 +169,7 @@ test("one sync leaves only the account plugins for every skill they carry: the t
     out.some((l) => l.startsWith(". note") && l.includes(`play: ${NOT_DELIVERED}`)),
     r.stdout,
   );
-  // the block, the session hook (tools#151) and the six plugin and link actions
   assert.equal(out.at(-1), "8 changed, 0 already right, 0 left alone");
-  // status agrees: each skill name once, everything green
   const s = await cli(m, ["status", "--json"]);
   assert.equal(s.status, 0, s.stdout);
   const status = s.json as unknown as StatusJson;
@@ -195,7 +185,6 @@ test("a second sync changes nothing: no plugin command that writes, nothing on d
   const before = snapshot(m.home);
   const r = await cli(m, []);
   assert.equal(r.status, 0, r.stderr);
-  // the block and the session hook are current
   assert.equal(lines(r).at(-1), "0 changed, 2 already right, 0 left alone");
   assert.deepEqual(snapshot(m.home), before);
   assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
@@ -216,7 +205,6 @@ test("nothing is removed for a plugin the account does not deliver (absent, or s
   const keep = ["grilling", "tdd", "play-unslop"].map((n) => looseLink(m, "claude-code", n));
   const r = await cli(m, ["--json"]);
   assert.equal(r.status, 0, r.stderr);
-  // oneezy's copy goes; play's and matt-pocock's stay, with the marketplace that still serves play
   assert.deepEqual(Object.keys(fakeState(m).plugins), ["play@oneezy-skills"]);
   assert.deepEqual(Object.keys(fakeState(m).marketplaces), ["oneezy-skills"]);
   for (const link of keep) assert.ok(isLink(link), link);
@@ -289,7 +277,6 @@ test("a plugin of the same name from another marketplace, and an account plugin 
   assert.deepEqual(snapshot(path.join(m.claudeHome, "skills")), before);
   assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
   assert.ok(!actions(r).some((a) => /elsewhere|design/.test(a.path + (a.note ?? ""))), JSON.stringify(actions(r)));
-  // status still names the duplicates the user has to settle, as before
   const status = (await cli(m, ["status", "--json"])).json as unknown as StatusJson;
   assert.deepEqual(status.harnesses["claude-code"].duplicates, [
     {
@@ -315,7 +302,6 @@ for (const [name, options, extra] of [
     const before = snapshot(m.home);
     const r = await cli(m, [], extra);
     assert.equal(r.status, 1, r.stderr + r.stdout);
-    // the block and the session hook are written; the links, the plugin and the marketplace are as they were
     assert.deepEqual(added(before, snapshot(m.home)), [".claude/CLAUDE.md", ".claude/settings.json"]);
     assert.deepEqual(Object.keys(fakeState(m).plugins), ["oneezy@oneezy-skills"]);
     assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
@@ -352,7 +338,6 @@ test("a failed uninstall is reported with claude's own words and leaves that plu
   installedPlugin(m, "claude-code", "matt-pocock", { version: "c69993a67bba", skills: ["grilling", "tdd"] });
   const r = await cli(m, ["--json"], { FAKE_HARNESS_FAIL_UNINSTALL: "oneezy@oneezy-skills" });
   assert.equal(r.status, 1, r.stderr);
-  // matt-pocock: uninstalled, its links gone; oneezy: still installed, its links still there, its marketplace too
   assert.deepEqual(Object.keys(fakeState(m).plugins), ["oneezy@oneezy-skills"]);
   assert.deepEqual(Object.keys(fakeState(m).marketplaces), ["oneezy-skills"]);
   for (const name of ["grilling", "tdd"]) assert.equal(lexists(links[name]), false, name);
@@ -383,7 +368,6 @@ test("--plan lists every removal and changes nothing: no plugin command that wri
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(snapshot(m.home), before);
   assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
-  // a plan may still ask claude read-only questions; here whether the marketplace is registered
   assert.ok(
     r.calls.some((c) => JSON.stringify(c) === JSON.stringify(["claude", "plugin", "marketplace", "list", "--json"])),
     JSON.stringify(r.calls),
@@ -412,7 +396,6 @@ test("--plan lists every removal and changes nothing: no plugin command that wri
   const text = await cli(m, ["--plan"]);
   assert.equal(lines(text).at(-1), "plan: 8 would change, 0 already right, 0 left alone");
   assert.deepEqual(snapshot(m.home), before);
-  // the real run is the plan carried out
   const real = await cli(m, ["--json"]);
   assert.equal(real.status, 0, real.stderr);
   assert.deepEqual(
@@ -437,7 +420,6 @@ test("an account plugin behind the release still replaces the tool's copy; a lin
   assert.equal(lexists(grilling), false);
   assert.ok(isLink(tdd));
   assert.ok(!actions(r).some((a) => a.path === tdd), JSON.stringify(actions(r)));
-  // status is where the gap shows: the account plugins behind, tdd listed once
   const s = await cli(m, ["status"]);
   assert.equal(s.status, 1);
   assert.match(s.stdout, /! matt-pocock@synced 1\.3\.0 \(latest 1\.3\.1; skills differ: missing tdd\)/);

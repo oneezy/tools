@@ -1,7 +1,3 @@
-// What a source's upstream CHANGELOG.md says about a move between two versions: the whole sections whose version
-// heading (`## 1.3.0`, `## [1.3.0] - date`, `## v1.3.0`, matched as plain semver) lies above the lower version and at or
-// below the higher one, read at the higher side's commit from the nearest CHANGELOG.md at or above the source's root.
-// A downgrade gets the same range, as the one it undoes. Null with the reason when there is nothing honest to show.
 import { git } from "./stage.js";
 import { compareVersions, manifestDirs, plainVersion } from "./versions.js";
 

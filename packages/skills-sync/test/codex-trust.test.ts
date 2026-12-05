@@ -1,7 +1,3 @@
-// Codex's trust identity for the session hook, worked out as Codex works it out (openai/codex a9b0815): the hash over
-// the normalized entry (codex-rs/hooks/src/engine/discovery.rs, config/src/fingerprint.rs) and the key naming the
-// hooks.json path, group and handler (hooks/src/lib.rs), the path canonical only when CODEX_HOME names the folder
-// (utils/home-dir). The expected hashes are the ones Codex computes for these entries; nothing here runs codex.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -34,17 +30,15 @@ test("the entry sync wrote up to 0.17 hashes to the trust hash Codex records for
     codexHookHash(OWN, 0, "linux"),
     "sha256:7d33866e59a40e27532f04e1517bd94ba3797a8b0db24913420cb94602933b0e",
   );
-  // the same on Windows: no commandWindows, so command is what runs there too
+  // with no commandWindows, Codex runs command on Windows too
   assert.equal(codexHookHash(OWN, 0, "win32"), codexHookHash(OWN, 0, "linux"));
 });
 
 test("Codex's normalization: timeout 600 and async false when unset, matcher and statusMessage only when set, additionalContextLimit unless 2500, timeout at least 1", () => {
-  // what a user (or an older setup) wrote: timeout 30, no statusMessage
   assert.equal(
     hashOf({ command: LEGACY_HOOK_COMMAND, timeout: 30 }),
     "sha256:3d50e68a46728afb2a089d514e2318cc2a3b58b8fcf3d0c1d4dcc276a56712bb",
   );
-  // no matcher, no timeout: the defaults
   assert.equal(
     hashOf({ command: LEGACY_HOOK_COMMAND }, {}),
     "sha256:450e72558c42929f234a7940f9aacbe589301194bbe1e06cec211d1c8a286964",
@@ -58,7 +52,6 @@ test("Codex's normalization: timeout 600 and async false when unset, matcher and
     hashOf({ command: LEGACY_HOOK_COMMAND }, {}),
   );
   const own = { command: LEGACY_HOOK_COMMAND, timeout: HOOK_TIMEOUT, statusMessage: HOOK_STATUS_MESSAGE };
-  // the default limit is left out; another one and async are part of the identity
   assert.equal(hashOf({ ...own, additionalContextLimit: 2500 }), codexHookHash(OWN, 0, "linux"));
   assert.equal(
     hashOf({ ...own, additionalContextLimit: 4000, async: true }),
@@ -68,7 +61,6 @@ test("Codex's normalization: timeout 600 and async false when unset, matcher and
     hashOf({ command: LEGACY_HOOK_COMMAND, timeout: 0 }),
     hashOf({ command: LEGACY_HOOK_COMMAND, timeout: 1 }),
   );
-  // keys Codex does not read change nothing; a changed statusMessage, timeout or matcher changes the hash
   assert.equal(hashOf({ ...own, comment: "mine" }), codexHookHash(OWN, 0, "linux"));
   for (const changed of [
     hashOf({ ...own, statusMessage: "Sync" }),
@@ -119,7 +111,6 @@ test("the key names hooks.json under CODEX_HOME's canonical path when CODEX_HOME
     `${canonical}:session_start:2:0`,
   );
   assert.equal(codexHookKey(codexOf({}), 0, 1), `${path.join(linked, ".codex", "hooks.json")}:session_start:0:1`);
-  // an empty CODEX_HOME is no CODEX_HOME
   assert.equal(
     codexHookKey(codexOf({ CODEX_HOME: "" }), 0, 0),
     `${path.join(linked, ".codex", "hooks.json")}:session_start:0:0`,

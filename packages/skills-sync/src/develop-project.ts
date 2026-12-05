@@ -1,11 +1,3 @@
-// develop setup, status and remove: a Development project, connected to the one editable Library. Setup links the
-// project's Source alias (.agents/skills-library) to the Library root, keeps both out of git through a marked block in
-// the repository's info/exclude, and writes the project record (.agents/skills-sync-project.json): the Library, the
-// selected Plugins, and what setup made, so that remove takes away exactly that and nothing a person changed since.
-// Activating a Plugin in a Harness is a Harness adapter's job: setup builds the selection first when a verified adapter
-// will run, hands it the build, applies the actions it planned with its own, runs its Harness CLI commands, and only then
-// writes the record. The Claude Code and Codex adapters (develop-claude-code.ts, develop-codex.ts) are here but not
-// verified: until the Windows runtime proof exists, setup names them and never runs them.
 import fs from "node:fs";
 import path from "node:path";
 import { hasLinkedParent, isDir, isLink, lexists, linkTarget, real, samePath, toHash, under } from "./fs.js";
@@ -167,7 +159,6 @@ export function setupProject(project: string, lib: Library, plugins: string[], o
     if (hasLinkedParent(path.dirname(file))) conflict(file, "A parent folder is a link; left untouched");
   if (report.conflicts().length) return report;
 
-  // without a record, a .agents holding nothing but this Library's alias is what an interrupted setup left: its own
   const agents = path.join(project, ".agents");
   const inAgents = isDir(agents) && !isLink(agents) ? fs.readdirSync(agents) : [];
   const leftover =
@@ -215,7 +206,6 @@ export function setupProject(project: string, lib: Library, plugins: string[], o
           : `${adapter.harness}: ${UNVERIFIED_STATE}: ${unverifiedNote(adapter.harness)}; left as it is`,
     });
   const activating = adapters.filter((x) => x.verified);
-  // build and validate before the first activation: a failed build leaves the project's Harness configuration alone
   const build = activating.length ? buildDevelopment(lib, { plugins: next.plugins, plan: options.plan }) : null;
   if (build?.refused) conflict(build.output, `Development build refused: ${build.refused}; nothing activated`);
   for (const p of build?.plugins ?? []) {
@@ -254,8 +244,6 @@ export function setupProject(project: string, lib: Library, plugins: string[], o
       commands.map((c) => c.run),
     );
     if (failed >= 0) {
-      // nothing activated on a failure: the adapters whose commands finished are taken back, and a record is written
-      // only for what could not be (so develop remove can), or for state the previous setup owned already
       const stays = undoActivations(report, project, lib, next, previous, commands.slice(0, failed));
       if (!stays) return report;
     }
@@ -370,7 +358,6 @@ export function removeProject(project: string, options: ProjectOptions): Report 
   }
   if (isDir(lib.root) && !hasLinkedParent(path.dirname(projectsFile(lib)))) planProjects(report, lib, project, null);
   report.add({ kind: "delete", path: recordPath });
-  // the Harnesses first: when one refuses, nothing of the setup is taken away and the record stays for a retry
   const ran = new Report();
   if (!options.plan && runCommands(ran, commands) >= 0) {
     report.actions = report.actions.filter((a) => a.kind === "conflict" || a.kind === "note");
@@ -378,13 +365,12 @@ export function removeProject(project: string, options: ProjectOptions): Report 
     return report;
   }
   apply(report, options.plan);
-  // what the commands did, after: apply() must not run their actions again
+  // merged after apply(), which must not run the commands' actions again
   report.merge(ran);
   if (report.actions.some((a) => a.failed)) return report;
   const leaving = new Set(report.changes().map((a) => path.resolve(a.path)));
   for (const dir of [...record.created].sort((x, y) => y.length - x.length).map((d) => at(project, d))) {
     if (!isDir(dir) || isLink(dir)) continue;
-    // on plan the alias and the record are still there: count what would be left once they go
     const left = fs.readdirSync(dir).filter((n) => !(options.plan && leaving.has(path.join(dir, n))));
     if (left.length) continue;
     if (!options.plan) fs.rmdirSync(dir);
@@ -442,7 +428,6 @@ function undoActivations(
     const plan = planned instanceof Report ? planned : planned.report;
     const ran = new Report();
     let ok = !plan.conflicts().length;
-    // as in remove: the Harness's commands first, then the planned file actions
     if (ok && !(planned instanceof Report) && planned.commands) ran.merge(planned.commands());
     ok &&= !ran.actions.some((a) => a.failed);
     if (ok) apply(plan, false);

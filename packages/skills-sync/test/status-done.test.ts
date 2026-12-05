@@ -1,13 +1,3 @@
-// status as the definition of done (tools#155, spec stories 50 to 56): on a pretend machine that `sync` brought to its
-// form (account plugins laid down as claude.ai would, Codex's plugins from the fake GitHub, both hook entries, both
-// blocks, the Codex hook trusted) with a checkout of oneezy/skills and one of oneezy/tools on dev beside each other,
-// status prints all green and exits 0. Each thing that can be wrong is then one red line and exit 1: a plugin behind
-// the release, a skill name listed twice, a missing hook entry, the old sync-dev.sh entry, a stale or missing block, a
-// block left in a repository file, a dirty or off-dev checkout. What only a person can do is a manual step, printed
-// after the red lines and counted in the summary, and alone leaves the exit at 0: the Codex hook trust, an account
-// plugin not switched on at claude.ai, a Codex plugin from another marketplace, a folder or link to adopt or delete,
-// and in the cloud the environment's setup script line. --json carries the same facts. The CLI runs as a process on
-// the pretend machine against the fake GitHub; the tests assert what a user sees and that nothing was written.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -128,7 +118,7 @@ async function synced(m: PretendMachine): Promise<{ skills: string; tools: strin
   const tools = checkoutOf(m, "oneezy/tools");
   const r = await cli(m, [], {}, skills);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  // the entry sync appended is the only SessionStart group, so Codex's trust record names group 0
+  // Codex keys trust by group index: sync's entry is the only SessionStart group
   codexTrust(m, 0);
   return { skills, tools };
 }
@@ -163,7 +153,6 @@ test("a fully synced machine prints every line green and exits 0; --json carries
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.deepEqual(lines(r.stdout), expectGreen(m, skills, tools));
   assert.deepEqual(snapshot(m.home), before);
-  // the git calls read only: the checkouts' heads and trees are as they were
   assert.equal(git(m, skills, ["status", "--porcelain"]), "");
   const j = json(await cli(m, ["status", "--json"], {}, skills));
   assert.equal(j.ok, true);
@@ -190,7 +179,6 @@ test("a fully synced machine prints every line green and exits 0; --json carries
       current: true,
       status: "current",
       ids: ["skills"],
-      // the tool's pointer, stamped built-in
       stamp: { release: "built-in", sha256: BUILT_IN },
       latest: { release: "built-in", sha256: BUILT_IN },
     });
@@ -199,7 +187,6 @@ test("a fully synced machine prints every line green and exits 0; --json carries
     { path: skills, repo: "oneezy/skills", branch: "dev", dirty: 0, clean: true, ok: true },
     { path: tools, repo: "oneezy/tools", branch: "dev", dirty: 0, clean: true, ok: true },
   ]);
-  // --quiet on a done machine prints nothing at all
   const quiet = await cli(m, ["status", "--quiet"], {}, skills);
   assert.equal(quiet.status, 0);
   assert.equal(quiet.stdout, "");
@@ -267,7 +254,6 @@ test("a missing session hook entry is one red line naming the file and exit 1; t
     trusted: null,
     trust: null,
   });
-  // sync puts the entry back; the hand-made one beside it is the next red line until sync's next run removes it
   assert.equal((await cli(m, [], {}, skills)).status, 0);
   hookEntry(m, "claude-code", "bash ~/.claude/hooks/sync-dev.sh");
   const old = await cli(m, ["status"], {}, skills);
@@ -277,7 +263,6 @@ test("a missing session hook entry is one red line naming the file and exit 1; t
     [`! old sync-dev.sh hook still in ${file}; run sync`],
   );
   assert.equal(json(await cli(m, ["status", "--json"], {}, skills)).harnesses["claude-code"].hook?.current, false);
-  // the entry every version up to 0.17 wrote, in place of the current one: an older form, red until sync rewrites it
   write(file, "{}\n");
   hookEntry(m, "claude-code", LEGACY_HOOK_COMMAND);
   const older = await cli(m, ["status"], {}, skills);
@@ -345,7 +330,6 @@ test("a block an older version left in a repository file is a red cleanup line u
 test("a dirty checkout is one red line and exit 1; so is one on another branch; --json says which", async () => {
   const m = machine();
   const { skills, tools } = await synced(m);
-  // origin moves on: a status that fetched would move origin/dev in the checkouts
   const was = {
     skills: git(m, skills, ["rev-parse", "origin/dev"]),
     tools: git(m, tools, ["rev-parse", "origin/dev"]),
@@ -366,7 +350,6 @@ test("a dirty checkout is one red line and exit 1; so is one on another branch; 
     { path: tools, repo: "oneezy/tools", branch: "dev", dirty: 0, clean: true, ok: true },
   ]);
   assert.equal(j.red, 1);
-  // clean again, but tools on a branch: found beside skills, red
   git(m, skills, ["checkout", "--quiet", "--", "README.md"]);
   git(m, tools, ["checkout", "--quiet", "-b", "feat/x"]);
   const off = await cli(m, ["status"], {}, skills);
@@ -376,10 +359,8 @@ test("a dirty checkout is one red line and exit 1; so is one on another branch; 
     [`! ${tools} on feat/x, clean; switch it to dev`],
   );
   assert.equal(lines(off.stdout).at(-1), "status: 1 red line");
-  // status never fetched or moved anything: origin/dev in each is where the clone left it, though origin moved on
   assert.equal(git(m, skills, ["rev-parse", "origin/dev"]), was.skills);
   assert.equal(git(m, tools, ["rev-parse", "origin/dev"]), was.tools);
-  // dirty and off dev at once: both remedies
   fs.appendFileSync(path.join(tools, "README.md"), "local edit\n");
   assert.deepEqual(
     lines((await cli(m, ["status"], {}, skills)).stdout).filter((l) => l.startsWith("! ")),
@@ -390,17 +371,16 @@ test("a dirty checkout is one red line and exit 1; so is one on another branch; 
 test("from a task worktree under a checkout (<repo>/.claude/worktrees/<name>), status checks the main checkouts, not the worktrees", async () => {
   const m = machine();
   const { skills, tools } = await synced(m);
-  // the real repositories ignore .claude/worktrees/; so does this one
+  // as the real repositories ignore .claude/worktrees/
   fs.appendFileSync(path.join(skills, ".git", "info", "exclude"), ".claude/worktrees/\n");
   const task = path.join(skills, ".claude", "worktrees", "skills-issue-1-x");
   git(m, skills, ["worktree", "add", "--quiet", "-b", "feat/x", task]);
-  // a linked worktree beside the checkouts (its .git is a file) is no checkout of its own either
   git(m, tools, ["worktree", "add", "--quiet", "-b", "feat/y", path.join(path.dirname(tools), "tools-issue-2-y")]);
   const r = await cli(m, ["status"], {}, task);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.ok(!lines(r.stdout).some((l) => l.startsWith("! ")), r.stdout);
   assert.equal(lines(r.stdout).at(-1), "status: all green");
-  // git names the main worktree in its own spelling of the path (on Windows a short 8.3 temp folder may come back long)
+  // on Windows git may spell an 8.3 short temp path long
   assert.deepEqual(
     json(await cli(m, ["status", "--json"], {}, task)).checkouts.map((c) => [real(c.path), c.branch, c.ok]),
     [
@@ -415,7 +395,7 @@ test("status reads git without taking its index lock: a tracked file's new times
   const { skills } = await synced(m);
   const index = path.join(skills, ".git", "index");
   const before = fs.readFileSync(index);
-  // the same bytes with another timestamp: a plain git status would refresh the index's stat data and write it
+  // a plain git status would refresh the index's stat data and write it
   const later = new Date(Date.now() + 120_000);
   fs.utimesSync(path.join(skills, "README.md"), later, later);
   const r = await cli(m, ["status"], {}, skills);
@@ -490,7 +470,6 @@ test("an untrusted Codex hook is a manual step with the trust steps, not a red l
     j.manualSteps.map((s) => [s.id, s.steps.length]),
     [["codex-trust", 4]],
   );
-  // --quiet keeps the step: it is open work, not a green line
   const quiet = await cli(m, ["status", "--quiet"], {}, skills);
   assert.equal(quiet.status, 0);
   assert.equal(lines(quiet.stdout)[0], "Manual steps");
@@ -553,7 +532,6 @@ test("an account plugin claude.ai does not deliver, or one switched off there, i
     json(await cli(m, ["status", "--json"], {}, skills)).manualSteps.map((s) => s.id),
     ["claude-plugins"],
   );
-  // no account plugin at all: the sign-in is the step, not one toggle per plugin (and nothing installed is red)
   fs.rmSync(path.join(m.claudeHome, "plugins"), { recursive: true });
   const none = await cli(m, ["status", "--json"], {}, skills);
   assert.equal(none.status, 1);
@@ -631,7 +609,6 @@ test("what sync leaves in Codex's skills folders because it is not the library's
   const { skills } = await synced(m);
   const mine = skillFolder(m, "codex", "my-notes", codexLegacySkills(m));
   const elsewhere = looseLink(m, "codex", "their-skill", path.join(m.base, "elsewhere", "their-skill"));
-  // exactly the release's files: sync deletes it on its next run, so it is a duplicate line, not a step
   releaseCopy(m, "codex", "tdd", r17);
   const r = await cli(m, ["status", "--json"], {}, skills);
   assert.equal(r.status, 1);
@@ -682,7 +659,6 @@ test("a harness the release's skills-sync.json does not serve owes no manual ste
 test("in the cloud status shows the block lines and the manual steps only, reads the release for the block alone, and the exit code follows the block", async () => {
   const m = machine({ harnesses: ["claude-code"], clis: ["claude"], git: false });
   const cloud = { CLAUDE_CODE_REMOTE: "true" };
-  // what a cloud thread has today: the account plugins, and what the old setup line made of the library
   for (const id of Object.keys(r17.plugins)) syncedPlugin(m, id, { files: r17.plugins[id].files });
   const old = oldLibraryLink(m);
   looseLink(m, "claude-code", "oneezy-status");
@@ -701,7 +677,6 @@ test("in the cloud status shows the block lines and the manual steps only, reads
     "   4. Start a new cloud thread and run npx --yes @oneezy/skills-sync@latest status there: no loose link, and this step gone.",
     "status: 1 red line, 1 manual step",
   ]);
-  // GitHub was only read, for the release the block's text comes from
   assert.ok(r.requests.length > 0 && r.requests.every((q) => q.method === "GET"), JSON.stringify(r.requests));
   const j = json(await cli(m, ["status", "--json"], cloud));
   assert.equal(j.cloud, true);
@@ -713,7 +688,6 @@ test("in the cloud status shows the block lines and the manual steps only, reads
     j.harnesses["claude-code"].lines.map((l) => l.text),
     [`global block in ${globalFile(m, "claude-code")} is missing; run sync`],
   );
-  // the facts are still there for /oneezy-status, lines or not
   assert.deepEqual(
     j.harnesses["claude-code"].duplicates.map((d) => d.skill),
     ["grilling", "oneezy-status"],
@@ -722,12 +696,10 @@ test("in the cloud status shows the block lines and the manual steps only, reads
     j.manualSteps.map((s) => s.id),
     ["cloud-setup"],
   );
-  // the block written (a cloud sync does that): exit 0 with the step still open
   currentBlock(m, "claude-code");
   const done = await cli(m, ["status"], cloud);
   assert.equal(done.status, 0, done.stdout);
   assert.equal(lines(done.stdout).at(-1), "status: 0 red lines, 1 manual step");
-  // a thread whose environment runs the new line: nothing of the old library, no step, all green
   fs.rmSync(old);
   fs.rmSync(path.join(m.claudeHome, "skills"), { recursive: true });
   const fresh = await cli(m, ["status"], cloud);

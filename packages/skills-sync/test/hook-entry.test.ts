@@ -1,10 +1,3 @@
-// The command of the session hook entry (hookCommand) per harness and platform: one POSIX sh script that runs the
-// oneezy-skills skill's installed start.sh (the harness's own copy first, Codex's highest version, the other harness's
-// copy as a fallback) and the quiet sync while none is installed; on Claude Code the script itself, on Codex through
-// Git Bash by its full path on Windows (cmd.exe runs it: no `"` or `%` inside) or through sh elsewhere (zsh would abort
-// on a glob with no match); the quiet sync's line when Windows has no Git Bash. The Git Bash search is the workspace's
-// (findBash). Every form the tool ever wrote is its own entry (isOwnCommand). The last tests run the commands with sh on
-// a temp home holding fake start.sh copies and a fake npx, so what runs is what a session start would run.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -50,7 +43,7 @@ test("Claude Code's entry is the script itself on every platform: Codex's copy f
   const want = script(`'/home/x/.codex'${CODEX_GLOB}`, `'/home/x/.claude'${CLAUDE_GLOB}`, "claude-code");
   for (const platform of ["linux", "darwin"] as const)
     assert.equal(hookCommand(row(t, "claude-code"), t, { platform }), want, platform);
-  // on Windows Git Bash reads forward slashes
+  // Git Bash reads forward slashes on Windows
   const w = table("C:\\Users\\Justin\\.claude", "C:\\Users\\Justin\\.codex");
   assert.equal(
     hookCommand(row(w, "claude-code"), w, win()),
@@ -102,7 +95,7 @@ test("Codex on Windows without Git Bash, or with a % or a quote in a folder, run
   assert.equal(hookCommand(row(percent, "codex"), percent, win()), LEGACY_HOOK_COMMAND);
   const quote = table('C:\\Users\\a"b\\.claude', "C:\\Users\\Justin\\.codex");
   assert.equal(hookCommand(row(quote, "codex"), quote, win()), LEGACY_HOOK_COMMAND);
-  // Claude Code runs the script with sh, never through cmd.exe: its entry stays the script
+  // Claude Code runs the script with sh, never through cmd.exe
   assert.ok(hookCommand(row(percent, "claude-code"), percent, win()).startsWith("IFS=; "));
 });
 
@@ -112,7 +105,6 @@ test("Git Bash is found beside git.exe on PATH, in Program Files or LOCALAPPDATA
     (p: string) =>
       paths.includes(p);
   assert.equal(findBash({ platform: "linux" }), "bash");
-  // git.exe in <Git>\cmd, in any spelling of PATH's name
   assert.equal(
     findBash({
       platform: "win32",
@@ -136,7 +128,7 @@ test("Git Bash is found beside git.exe on PATH, in Program Files or LOCALAPPDATA
     findBash({ platform: "win32", env: { LOCALAPPDATA: "C:\\Users\\J\\AppData\\Local" }, exists: files(local) }),
     local,
   );
-  // a git.exe under SystemRoot leads to no bash there: WSL's bash.exe lives in System32
+  // WSL's bash.exe lives in System32
   assert.equal(
     findBash({
       platform: "win32",
@@ -191,7 +183,6 @@ function installed() {
   const synced = start(path.join(claude, "plugins", "synced", "org_bucket", "oneezy"));
   const old = start(path.join(codex, "plugins", "cache", "oneezy-skills", "oneezy", "0.42.0"));
   const latest = start(path.join(codex, "plugins", "cache", "oneezy-skills", "oneezy", "0.43.0"));
-  // another plugin's start.sh is not the oneezy plugin's
   start(path.join(codex, "plugins", "cache", "oneezy-skills", "play", "9.0.0"));
   const bin = path.join(base, "bin");
   fs.mkdirSync(bin);
@@ -218,15 +209,12 @@ test.skipIf(process.platform === "win32")(
     const codexEntry = () => hookCommand(row(i.t, "codex"), i.t, { platform: "linux" });
     assert.equal(run(claudeEntry(), i.bin, i.base), `${i.synced} claude-code`);
     assert.equal(run(codexEntry(), i.bin, i.base), `${i.latest} codex`);
-    // Codex's cache gone: Codex runs Claude Code's copy
     fs.rmSync(path.join(i.codex, "plugins"), { recursive: true });
     assert.equal(run(codexEntry(), i.bin, i.base), `${i.synced} codex`);
-    // Claude Code's synced plugin gone, Codex's old version back: Claude Code runs Codex's copy
     fs.rmSync(path.join(i.claude, "plugins"), { recursive: true });
     fs.mkdirSync(path.dirname(i.old), { recursive: true });
     fs.writeFileSync(i.old, 'echo "$0 $*"\n');
     assert.equal(run(claudeEntry(), i.bin, i.base), `${i.old} claude-code`);
-    // nothing installed: the quiet sync, which installs the plugins
     fs.rmSync(path.join(i.codex, "plugins"), { recursive: true });
     for (const entry of [claudeEntry(), codexEntry()])
       assert.equal(run(entry, i.bin, i.base), "npx @oneezy/skills-sync@latest hook");

@@ -1,5 +1,3 @@
-// A small JSON Schema validator: the subset the shipped schemas use, so the tool needs no dependency for it.
-// Errors name the path and the rule broken. Not a general validator; extend it when a schema needs a keyword.
 import fs from "node:fs";
 import path from "node:path";
 

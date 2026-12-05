@@ -1,7 +1,3 @@
-// remove <source>: add in reverse. Takes a third-party source out of the config with the plugins that package it, and
-// plans away what add and update made of it in the library: its lock entry, its snapshot under upstream/ and its
-// working-set copies. The packages, their Hermes renderings and the catalogs follow from the build the caller runs on
-// the config as written. Offline: nothing is cloned. An authored group, and a plugin without a source, are never taken.
 import path from "node:path";
 import { CONFIG_NAME } from "./config.js";
 import { isDir, isLink, isSkillDir } from "./fs.js";
@@ -60,7 +56,6 @@ function findSource(
 }
 
 export function removeSource(lib: Library, spec: string): RemoveResult {
-  // the config as the file holds it, so remove changes the entries it names and nothing else
   const config = readConfigRaw(lib.configFile);
   const sources = (config.sources ?? {}) as Record<string, Source>;
   const plugins = (config.plugins ?? {}) as Record<string, Plugin>;
@@ -68,11 +63,9 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
   if ("error" in found) return { ok: false, code: 2, error: found.error };
   const id = found.id;
   const entry = sources[id];
-  // only a plugin that names this source goes: an authored group names none
   const mine = Object.keys(plugins)
     .filter((p) => plugins[p].source === id && !plugins[p].group)
     .sort(cmp);
-  // what still names one of them once they are gone: a machine's plugin list, a ChatGPT upload record
   const machines = (config.machines as Config["machines"])?.plugins ?? {};
   const releases = (config.releases ?? {}) as Record<string, unknown>;
   const refs = [
@@ -99,7 +92,7 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
     ]),
   ].sort(cmp);
 
-  // the config is written last, so a run that stops partway leaves the source declared and update puts it back
+  // the config goes last: a run that stops partway leaves the source declared, and update puts it back
   const report = new Report();
   if (lock && locked)
     report.add({
@@ -110,8 +103,6 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
     });
   const snapshot = path.join(lib.upstream, id);
   if (isDir(snapshot)) report.add({ kind: "delete", path: snapshot, note: `source ${id} removed` });
-  // a working-set copy of its skills, never an own skill's name or a link someone made there
-  // or a name another source holds in the lock (the first source to select a name keeps it)
   const own = new Set(lib.ownSkills());
   const held = new Set(
     Object.entries(lock?.sources ?? {})

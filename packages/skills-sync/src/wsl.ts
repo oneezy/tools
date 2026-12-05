@@ -1,8 +1,3 @@
-// Windows only: the machine sync runs itself inside every WSL distro (ADR-0010: a distro is a machine of its own, with
-// its own harness folders, block and hook), through the published package, so each distro installs what its own read
-// of the release says. The distros are a machine fact read on every run (`wsl.exe -l -q`), never remembered. A distro
-// without Node has no npx: that is one note in the report, not a failure. SKILLS_SYNC_WSL_EXE names the executable (a
-// test's fake; a Node script runs on this process's node), SKILLS_SYNC_WSL_BIN the command that runs inside the distro.
 import { spawnSync } from "node:child_process";
 import { VERSION } from "./version.js";
 
@@ -23,7 +18,6 @@ export function wslExe(env: NodeJS.ProcessEnv = process.env): string | null {
 }
 
 function spawnWsl(exe: string, args: string[], encoding: "utf8" | "utf16le") {
-  // a test's fake is a Node script: it runs on this process's node, so no shell and no PATH lookup is involved
   return /\.(mjs|cjs|js)$/i.test(exe)
     ? spawnSync(process.execPath, [exe, ...args], { encoding, windowsHide: true, timeout: 600_000 })
     : spawnSync(exe, args, { encoding, windowsHide: true, timeout: 600_000 });

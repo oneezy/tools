@@ -1,23 +1,3 @@
-// The Codex Harness adapter of develop setup (tools#214). Codex has no project install: a plugin lives once in the
-// user's Codex (~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/, a copy made by `codex plugin add`) and is
-// switched per project by a trusted project's .codex/config.toml, which Codex lays over the user's config.toml. So:
-//
-// - The Library's Development builds are a marketplace of their own, `<release marketplace>-dev`, whose catalog is
-//   <library>/dist/development/.agents/plugins/marketplace.json, registered once with `codex plugin marketplace add`.
-// - Each selected Plugin is added from it (`codex plugin add <id>@<dev>`), which copies the build into Codex's cache.
-//   An add also switches the copy on in the user config.toml, for every project (codex-cli 0.163.0, observed), so right
-//   after each add the adapter switches it off there again, checks that, and removes the copy when it cannot. Between
-//   the add and that write the development copy is on everywhere: an open decision for Justin (tools#214), kept short.
-// - The project's .codex/config.toml gets a marked block that switches the development copy on and every same-name copy
-//   from another configured marketplace (the released one) off, written last, once the copies are in place. It merges
-//   with `pnpm skills:dev`'s block (develop.ts) instead of repeating a key that block already holds.
-// - A rebuild reaches Codex only through another add, and a running Codex keeps what it loaded: the ChatGPT desktop
-//   app needs a restart, a CLI a new session. Setup and status say which is needed.
-//
-// Same-name copies Codex lists from the ChatGPT account or a workspace are not switched: OpenAI documents that a project
-// cannot override a workspace-managed plugin, so setup refuses activation while one is on. The adapter stays unverified
-// until Codex in the ChatGPT desktop app on Windows proves it (tools#217); a test switches it on. The decision and the
-// open question are docs/adr/0007.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -292,7 +272,6 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
       `Codex has a marketplace ${dev} from ${devMarket.root ?? "elsewhere"}, not ${dirs.output}; left untouched`,
     );
 
-  // the catalog the development marketplace reads: every Plugin with a Development build, plus this selection
   const configured = readConfig(lib.configFile).plugins;
   const builtIds = isDir(dirs.plugins)
     ? fs.readdirSync(dirs.plugins).filter((id) => isDir(path.join(dirs.plugins, id)))
@@ -327,7 +306,6 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
       expectedHash: catalogBefore ? toHash(catalogBefore) : null,
     });
 
-  // the same-name copies Codex has from elsewhere: switched off in this project, unless a project cannot switch them
   const configuredMarkets = new Set(markets.map((m) => m.name));
   const release: string[] = [];
   for (const p of installed) {
@@ -343,8 +321,7 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
     }
     release.push(id);
   }
-  // the release catalog's copy is off here before it is even installed: a later sync adds it from GitHub and switches it
-  // on for the user, and the block must already hold it off in this project (tools#215)
+  // a later sync's codex plugin add switches the release copy on for the user: the block holds it off here first
   const installedHere = [...release];
   const releaseMarket = marketplaceName(readConfig(lib.configFile), lib);
   for (const id of ctx.plugins) if (!release.includes(`${id}@${releaseMarket}`)) release.push(`${id}@${releaseMarket}`);
@@ -402,8 +379,6 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
   if (report.conflicts().length) return { report, owned: ctx.owned ?? null };
 
   const next = withBlock(text, PLUGINS_START, PLUGINS_END, block);
-  // without a record, a file holding nothing but this block is what an interrupted setup left: setup made it (and its
-  // .codex, when nothing else is in there)
   const leftover = !previous && ours !== null && !withoutBlock(text, PLUGINS_START, PLUGINS_END).trim();
   const fileCreated = previous?.created.file ?? (!before || leftover);
   const dirCreated =
@@ -428,8 +403,6 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
       note: `codex: Codex reads .codex/config.toml only in a trusted project: trust ${ctx.project} in Codex (it asks when it first opens the folder); until then it keeps the released copies here`,
     });
 
-  // what the commands will do, in order: register the marketplace, add each Plugin whose cached copy is not the build
-  // (switching it off again for every project right after), write the block, drop Plugins no project uses any more
   const builds = new Map((ctx.build?.plugins ?? []).map((p) => [p.id, p]));
   const toAdd = ctx.plugins.filter((id) => {
     const row = installed.find((p) => p.name === id && p.marketplace === dev);
@@ -492,10 +465,10 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
         const start = Date.now();
         if (!installPlugin(h, run, key)) return fail(ctx.project, `codex plugin add ${key} refused; nothing activated`);
         if (!was) fresh.push(key);
+        // codex plugin add switches the copy on in the user config.toml, for every project (codex-cli 0.163.0)
         const off = switchOff(o.userConfig, key);
         const window = Date.now() - start;
         if (off !== null) {
-          // on for every project and not switchable off: out of Codex again, so no other project loads it
           const removed = uninstallPlugin(h, run, key);
           if (removed && fresh.includes(key)) fresh.splice(fresh.indexOf(key), 1);
           return fail(
@@ -509,7 +482,6 @@ function setup(o: Resolved, ctx: AdapterContext): AdapterResult & { owned: unkno
           note: `codex plugin add ${key}; on for every project for ${window} ms, until switched off again in ${o.userConfig}`,
         });
       } else {
-        // already the build: only make sure it is off for every other project (a run that died after its add)
         const off = switchOff(o.userConfig, key);
         if (off !== null)
           return fail(o.userConfig, `${key} is on for every project and could not be switched off (${off})`);
@@ -553,7 +525,6 @@ function remove(o: Resolved, ctx: AdapterContext): AdapterResult {
   const before = isLink(config) ? null : read(config);
   const text = before?.toString("utf8") ?? "";
   let block: string | null = null;
-  // a kept block still switches the development copies on here, so they and their marketplace stay in Codex
   let keptBlock = false;
   const staying = "the development copies and marketplace it switches on stay installed in Codex";
   try {
@@ -562,7 +533,7 @@ function remove(o: Resolved, ctx: AdapterContext): AdapterResult {
     keptBlock = true;
     report.add({ kind: "note", path: config, loud: true, note: `codex: ${String(e)}; kept, and ${staying}` });
   }
-  let next: string | null | undefined; // undefined: leave the file as it is
+  let next: string | null | undefined;
   if (block !== null && lf(block) !== owned.block) {
     keptBlock = true;
     report.add({

@@ -1,6 +1,3 @@
-// Third-party sources: skills-sync.json declares them, refresh snapshots them under upstream/, rebuilds the working set
-// and writes skills-sync.lock.json, the one record of what is installed. Upstream is a temp git repository. Latest is the
-// default: every unpinned skill moves to the tip of its source's ref; a pin is the exception.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -233,7 +230,6 @@ test("latest by default: a new upstream commit moves unpinned skills on refresh,
   );
   assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
 
-  // the pin is edited to the new commit: the held skill moves, and nothing else changes
   config({ up: source(up), held: source(up, { skills: { a: "held-a", b: "held-b" }, pins: { a: second } }) });
   const edited = cli("refresh", "--json");
   assert.equal(edited.status, 0, edited.stderr);
@@ -255,7 +251,6 @@ test("refresh --frozen never moves a source upstream: after an upstream commit i
   const lockText = fs.readFileSync(lib.lockFile, "utf8");
   up.skill("a", "a, newer than the lock");
   up.commit("later");
-  // what a fresh clone of the library has: the config and the lock, no generated folders, no local file
   fs.rmSync(lib.upstream, { recursive: true });
   fs.rmSync(lib.agents, { recursive: true });
   fs.rmSync(lib.localFile, { force: true });
@@ -265,7 +260,6 @@ test("refresh --frozen never moves a source upstream: after an upstream commit i
   assert.ok(!body("a").includes("newer"), "restored at the commit in the lock, not the tip");
   assert.equal(fs.readFileSync(lib.lockFile, "utf8"), lockText, "the lock was not rewritten");
   assert.ok(fs.existsSync(path.join(lib.upstream, "up", "skills", "a", "SKILL.md")));
-  // the own skills stay where they are, under skills/: no command links them into .agents/skills any more
   assert.equal(lexists(path.join(lib.agents, "own-one")), false);
   assert.deepEqual(
     changes(cli("refresh", "--frozen", "--quiet", "--json")),
@@ -298,14 +292,13 @@ test("a rename (tdd -> pstack-tdd) yields .agents/skills/pstack-tdd with name: p
   );
   assert.ok(!("tdd" in lock.sources.up.skills));
   assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
-  // frozen restores the renamed copy from the lock's path under the new name
   fs.rmSync(lib.agents, { recursive: true });
   assert.equal(cli("refresh", "--frozen", "--quiet").status, 0);
   assert.equal(body("pstack-tdd"), "---\nname: pstack-tdd\ndescription: tdd skill\n---\nred, green\n");
 });
 
 test("the hash equals what npx skills 1.7.0 wrote for the same files (a literal taken from its lock): localeCompare order, path then bytes", () => {
-  // fixture and value from a run of skills@1.7.0 `add ./fixture`; Zebra.md and alpha.md sort right only under localeCompare
+  // fixture and value from a run of skills@1.7.0 `add ./fixture`
   const d = path.join(up.dir, "skills", "probe");
   fs.mkdirSync(path.join(d, "agents"), { recursive: true });
   fs.mkdirSync(path.join(d, "references"), { recursive: true });
@@ -342,7 +335,6 @@ test("the config and the local file validate against the shipped schemas; the sk
     "both switches default to true",
   );
   assert.equal(cli("refresh", "--quiet").status, 0);
-  // the local file an older version left in a checkout, every key it could write: still a valid one, so update reads it
   fs.writeFileSync(
     lib.localFile,
     JSON.stringify({
@@ -591,7 +583,6 @@ test("remove <source> takes out what add put in and what build made of it: the c
   const after = cli("check");
   assert.equal(after.status, 0, `check clean after: ${after.stdout}`);
 
-  // a source that selects a name another source holds in the lock leaves that copy alone
   fs.writeFileSync(
     lib.configFile,
     JSON.stringify(
@@ -605,7 +596,6 @@ test("remove <source> takes out what add put in and what build made of it: the c
   assert.ok(fs.existsSync(path.join(lib.agents, "c", "SKILL.md")), "the copy other holds stays");
   assert.deepEqual(Object.keys(json(lib.configFile).sources), ["other"]);
 
-  // a GitHub source by owner/repo or its URL, whatever the case
   fs.writeFileSync(
     lib.configFile,
     JSON.stringify(

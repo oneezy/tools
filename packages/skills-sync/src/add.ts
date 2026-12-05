@@ -1,6 +1,3 @@
-// add <source>: stage the repo in a temp clone, list its skills, write the config entry and the plugin entry that
-// packages the source. The refresh that follows reuses the clone. Nothing is installed anywhere: the config is the only
-// thing add writes.
 import fs from "node:fs";
 import path from "node:path";
 import { isDir } from "./fs.js";
@@ -54,7 +51,6 @@ export function defaultId(repo: string): string {
 
 export function addSource(lib: Library, spec: string, opts: AddOptions): AddResult {
   const { repo, ref: askedRef } = parseSpec(spec);
-  // the config as the file holds it, so add changes one entry and nothing else
   const config = lib.hasConfig() ? readConfigRaw(lib.configFile) : { version: 1, sources: {}, plugins: {} };
   const sources = (config.sources ?? {}) as Record<string, Source>;
   const id = opts.id ?? defaultId(repo);
@@ -94,7 +90,6 @@ export function addSource(lib: Library, spec: string, opts: AddOptions): AddResu
   const notSelected = Object.keys(opts.as).filter((n) => !names.includes(n));
   if (notSelected.length) return fail(`--as names skills that are not selected: ${notSelected.join(", ")}`);
   const renames = Object.keys(opts.as).length > 0;
-  // --skills "*" follows upstream: every folder under root now and later, renames beside it; otherwise what is found now
   const skills: Source["skills"] =
     opts.skills === "*" ? "*" : renames ? Object.fromEntries(names.map((n) => [n, opts.as[n] ?? n])) : names;
   const attribution = findAttribution(r.staged.dir, root);

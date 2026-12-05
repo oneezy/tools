@@ -1,12 +1,3 @@
-// The manual steps status lists at the end: what only a person can do, written step by step so Justin can follow them
-// on a phone (spec story 54, 57). A step is never a red line (the machine is right; the person is not done yet), and a
-// red line is never hidden by a step: status prints the red lines first, the steps after. Each open step is one block
-// with a stable id /oneezy-status can read: the account plugins claude.ai does not deliver to Claude Code yet (a toggle
-// at claude.ai), a Claude Code that lists no account plugin at all (a sign-in), the Codex hook trust (its TUI, once per
-// machine), the duplicate Codex plugins from other marketplaces (ChatGPT's), what is left in Codex's skills folders to
-// adopt or delete, and, in the cloud, the old setup line that still cloned the old library and linked every skill a
-// second time. The rules for "a library copy" and "the release's own files" are the forms' own (machine.ts's libraryCopy,
-// the Codex form's sameFiles), so status and sync agree on what sync removes and what it leaves for a person.
 import { CHATGPT_BOOTSTRAP, CHATGPT_LINE, chatgptState, isAccountMarketplace, needsBootstrap } from "../chatgpt.js";
 import { catalogOf, developmentMarketplaceOf, formOf, pluginsFor, sameCatalog, serves } from "../desired.js";
 import { sameFiles } from "../forms/codex.js";
@@ -36,16 +27,13 @@ const NAMED = 10;
 export function manualSteps(machine: Machine, release: Release | null): ManualStep[] {
   const out: ManualStep[] = [];
   if (machine.cloud) {
-    // a cloud session has no hooks to trust and installs no plugin: the account delivers them, the setup script links
     const claude = machine.harnesses.find((s) => s.harness.id === "claude-code");
     const step = cloudSetup(machine, claude);
     return step ? [step] : [];
   }
   for (const state of machine.harnesses) {
-    // a harness the release does not serve is one note in status and nothing is owed for it (ADR-0012)
     if (!formOf(state.harness.id) || !serves(release, state.harness.id)) continue;
     if (state.harness.id === "claude-code") push(out, claudePlugins(state, release));
-    // the other-marketplace plugins and the folder rules below are Codex's (Hermes's form has its own and prints them)
     if (state.harness.id === "codex") {
       push(out, codexTrust(state));
       push(out, otherPlugins(state, release));
@@ -118,7 +106,6 @@ function claudePlugins(state: HarnessState, release: Release | null): ManualStep
  */
 function codexTrust(state: HarnessState): ManualStep | null {
   const hook = state.hook;
-  // an older form is a red line first: trusting it now would be undone by the sync that rewrites it
   if (!hook?.present || !hook.current || (hook.trust !== "new" && hook.trust !== "changed")) return null;
   const changed = hook.trust === "changed";
   return {
@@ -171,7 +158,6 @@ function chatgptUpdate(machine: Machine, release: Release | null): ManualStep | 
 function otherPlugins(state: HarnessState, release: Release | null): ManualStep | null {
   if (!release) return null;
   const others = state.installed
-    // a plugin switched off loads nothing, so it doubles nothing
     .filter(
       (p) =>
         p.enabled &&

@@ -1,21 +1,14 @@
 #!/usr/bin/env bash
-# The session start: what the one session-start hook entry Skills Sync writes per harness runs (ADR-0010), through
-# Git Bash on Windows. Three jobs side by side, so a slow or stuck one never holds up the others:
-#   skills  the quiet machine sync (sync.sh hook): every harness on this machine gets the latest release;
-#   session the session's repository current and on its integration branch (branches.sh --only), then its dependencies
-#           (install.sh), since a move can change the lockfile;
-#   others  the git repositories beside it (branches.sh --others), then a skill-edits send that failed at a push
-#           (push-skills.sh --retry).
-# The run ends inside the entry's 120 s: what a job printed by then is shown, and a job still running is one warning
-# line; the next session start runs it again. In a cloud session only the skills job runs: the environment's setup
-# script owns the branches and the install there. Prints only changes and problems; always exits 0.
+# The session start each harness's hook entry runs, three jobs side by side: the skills sync (sync.sh hook); this
+# repository (branches.sh --only, then install.sh); the repositories beside it (branches.sh --others, push-skills.sh
+# --retry). Ends inside the hook entry's 120 s, naming any job still running. In a cloud session only the skills job runs:
+# the environment's setup script owns branches and installs there. Prints only changes and problems; always exits 0.
 #   bash start.sh <harness>    (stdin: the harness's SessionStart JSON; its "source" startup or resume)
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
 
-# Codex keeps every version it installed (plugins/cache/<marketplace>/oneezy/<version>), and the hook entry takes the
-# last in glob order, where 0.54.9 follows 0.54.10: run the newest.
+# Codex keeps every version it installed and the hook entry takes the last in glob order (0.54.9 after 0.54.10).
 case $scripts in
   */plugins/cache/*/oneezy/*/skills/oneezy-skills/scripts)
     versions=${scripts%/*/skills/oneezy-skills/scripts}

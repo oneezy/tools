@@ -1,7 +1,3 @@
-// The Codex adapter of develop setup, status and remove, against the fake codex in its config.toml mode (the switches
-// codex-cli 0.163.0 keeps in <CODEX_HOME>/config.toml and a trusted project's .codex/config.toml). A test asserts what
-// Codex would load in each project (`codex -C <project> debug prompt-input`), the user and project config files on
-// disk, and the codex commands run. Nothing here proves Codex in the ChatGPT desktop app: that is #217's runbook.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -55,7 +51,6 @@ function codexMachine(options: { trust?: ("a" | "b")[]; libraryInA?: boolean } =
   const a = project("a");
   const b = project("b");
   const plain = project("plain");
-  // libraryInA: the tools monorepo's case, a workspace holding the Library, where pnpm skills:dev runs too
   const lib = options.libraryInA ? path.join(a, "packages", "skills") : path.join(m.base, "library");
   write(
     path.join(lib, "skills-sync.json"),
@@ -72,7 +67,7 @@ function codexMachine(options: { trust?: ("a" | "b")[]; libraryInA?: boolean } =
   write(path.join(lib, "skills-sync.lock.json"), JSON.stringify({ version: 2, sources: {} }) + "\n");
   write(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), skill("hello"));
   write(path.join(lib, "skills", "play", "play-hi", "SKILL.md"), skill("play-hi", "development greeting"));
-  // the released copies, from a marketplace of their own, as `codex plugin marketplace add oneezy/skills` gives them
+  // as `codex plugin marketplace add oneezy/skills` lays the released copies down
   const market = (name: string, plugins: string[]) => {
     const root = path.join(m.base, name);
     write(
@@ -98,7 +93,7 @@ function codexMachine(options: { trust?: ("a" | "b")[]; libraryInA?: boolean } =
     codexAdapter({ codex: codexFile, env: { ...env, ...extra }, verified: true });
   /** what Codex loads in `project`: <plugin>:<skill> from <marketplace>, sorted */
   const loaded = (project: string): string[] => {
-    // the inventory is JSON, so read its text before splitting paths: escaped Windows backslashes come doubled
+    // read the JSON before splitting paths: escaped Windows backslashes come doubled
     const out = (JSON.parse(codex("-C", project, "debug", "prompt-input")) as { content: { text: string }[] }[])
       .flatMap((x) => x.content.map((c) => c.text))
       .join("\n");
@@ -207,7 +202,6 @@ test("a source edit reaches Codex only when setup adds the rebuilt Plugin again;
   assert.ok(fs.existsSync(path.join(cached, "notes.md")));
   assert.match(fs.readFileSync(userConfig, "utf8"), /\[plugins\."play@oneezy-skills-dev"\]\nenabled = false\n/);
 
-  // a build made after the add (the watcher's): Codex still has the copy it was given
   write(path.join(lib, "skills", "play", "play-hi", "SKILL.md"), skill("play-hi", "third greeting"));
   buildDevelopment(library, { plugins: ["play"] });
   const s = projectStatus(a, null, [adapter()]).harnesses.find((h) => h.harness === "codex")!;
@@ -311,7 +305,6 @@ test("a same-name copy from a ChatGPT workspace, which a project cannot switch o
 test("when the development copy cannot be switched off again after its add, setup takes it out of Codex and activates nothing", () => {
   const { m, a, plain, adapter, loaded, userConfig, library } = codexMachine();
   const released = loaded(plain);
-  // another skills-sync run holds the user config.toml: the switch-off write cannot happen
   write(`${userConfig}.skills-sync.lock`, "4242\n");
   fs.rmSync(m.log, { force: true });
 
@@ -357,7 +350,6 @@ test("in a workspace where pnpm skills:dev already switches the released copies 
   )![0];
   assert.doesNotMatch(block, /oneezy-skills"/, "the released copy's switch stays pnpm skills:dev's");
 
-  // pnpm skills:dev again, now with the development copy in Codex's cache: it keeps setup's block and leaves that copy alone
   assert.deepEqual(skillsDev().conflicts(), []);
   const text = fs.readFileSync(config, "utf8");
   assert.ok(text.includes(block));
@@ -402,7 +394,6 @@ test("status reads what Codex loads: an untrusted project keeps the released cop
 
   setupProject(b, library, ["play"], { plan: false, adapters: [adapter()] });
   assert.equal(codexStatus(b).state, "active");
-  // a run that died between its add and the switch-off: the development copy is on for every project
   fs.writeFileSync(
     userConfig,
     fs
@@ -500,7 +491,6 @@ test("a setup over the block an interrupted run left without a record counts it 
   const { a, plain, adapter, loaded, library } = codexMachine();
   const released = loaded(plain);
   setupProject(a, library, ["play"], { plan: false, adapters: [adapter()] });
-  // a run that stopped after Codex's commands and before the record
   fs.rmSync(path.join(a, ".agents", "skills-sync-project.json"));
 
   assert.deepEqual(setupProject(a, library, ["play"], { plan: false, adapters: [adapter()] }).conflicts(), []);

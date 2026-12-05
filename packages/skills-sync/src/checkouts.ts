@@ -1,8 +1,3 @@
-// The git repositories in reach of a folder, read-only, for `status` (story 53): the repository the folder is in (its
-// main checkout, from a linked worktree) and the git repositories beside it, or, outside any repository, the ones
-// directly inside the folder; found on every run, nothing remembered (ADR-0012). Of those, the checkouts of the library
-// and of the tool's own repository, known by their origin URL. Nothing here fetches, moves or writes: the session-start
-// script of the oneezy-skills skill does the branch work.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

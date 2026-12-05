@@ -1,15 +1,3 @@
-// The one managed block skills-sync writes into each harness's global instructions file (ADR-0011): ~/.claude/CLAUDE.md
-// and ~/.codex/AGENTS.md, never a repository's AGENTS.md, CLAUDE.md or settings. Its text is the tool's own pointer,
-// BLOCK_BODY: load /oneezy-agents at session start and follow what it loads (Justin's rules, `skills/oneezy/agents.md`
-// in the library, oneezy/tools#205), plus the invocation table. The text no longer comes from a release (0.12.0 to
-// 0.15.0 copied the library's SHARED.md), so a run writes the same block with or without GitHub. The start marker is
-// stamped `built-in` with the sha256 of the text (`<!-- skills-sync:skills:start built-in sha256:<hex> -->`), so status
-// can tell a current block from a stale one (an older tool's text, or a release's SHARED.md) and a hand-edited one (its
-// text no longer hashes to its stamp). Only the bytes between the markers change; everything around them stays as the
-// user wrote it, line endings included. A file whose content changes is copied beside itself first
-// (CLAUDE-backup-<UTC yyyymmdd-HHMMSS>.md), never over an earlier backup. Only the `skills` and `brain` ids are the
-// tool's: a marker with another id is the user's text. Blocks an older skills-sync left in repositories are found and
-// reported here, never edited.
 import fs from "node:fs";
 import path from "node:path";
 import { hasLinkedParent, lexists, samePath, toHash } from "./fs.js";
@@ -223,7 +211,6 @@ function inspect(file: string): Inspected {
     );
   const b = blocks.at(0);
   const stamp = b ? parseStamp(b.attrs) : null;
-  // the text as written, its line endings read as LF (a CRLF file carries the same text)
   const body = b ? text.slice(b.bodyStart, b.bodyEnd).replace(/\r\n/g, "\n") : "";
   const handEdited = !!stamp && toHash(Buffer.from(body)) !== stamp.sha256;
   return { state: { file, ids, present: !!b, stamp, handEdited }, bytes, text };
@@ -356,8 +343,7 @@ export function withoutBlock(text: string): string {
     else if (text.startsWith("\n", at)) at += 1;
   }
   const rest = text.slice(at);
-  // a block that ended the file was appended after one blank line (blockAction's gap): that line goes with it, so the
-  // file is as it was before the block came
+  // blockAction put one blank line before a block that ends the file: it goes with the block
   if (!rest) for (const nl of ["\r\n", "\n"]) if (out.endsWith(nl + nl)) return out.slice(0, -nl.length);
   return out + rest;
 }

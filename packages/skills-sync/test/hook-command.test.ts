@@ -1,10 +1,3 @@
-// hook, the quiet machine sync the session-start script runs as its skills job: the sync's report only when it changed
-// something, conflicts on stderr, exit 1 only for a conflict a person must fix, and no checkout touched (the branch work
-// is the skill's shell scripts' now). Then the discovery status still uses, checkouts.ts, on real local git
-// repositories under the pretend machine: the repository a folder is in and the ones beside it, or the ones inside a
-// folder outside any repository, and the checkouts of oneezy/skills and oneezy/tools among them by origin URL. The
-// built CLI runs on the pretend machine; the tests assert what a user sees: stdout, stderr, exit codes, the checkouts'
-// heads, and what the discovery returns.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -74,7 +67,6 @@ test("hook is the quiet sync: the first run prints the writes and the summary, t
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stderr, "");
   const out = lines(r.stdout);
-  // the sync's report, since it changed things: the four writes and the summary, and nothing about the checkout
   for (const file of ["CLAUDE.md", "settings.json", "AGENTS.md", "hooks.json"])
     assert.ok(
       out.some((l) => l.startsWith("+ write") && l.includes(file)),
@@ -86,7 +78,6 @@ test("hook is the quiet sync: the first run prints the writes and the summary, t
   assert.equal(git(m, skills, ["rev-parse", "origin/dev"]), tracking);
   assert.ok(!git(m, skills, ["for-each-ref", "refs/remotes/origin/"]).includes("feat/a"), "fetched");
   assert.ok(!r.requests.some((q) => q.path.includes("/pulls") || q.path.includes("/branches")));
-  // the next session start: the machine is current, so nothing at all
   const again = await cli(m, ["hook"], {}, skills);
   assert.equal(again.status, 0, again.stderr);
   assert.equal(again.stdout, "");
@@ -189,10 +180,8 @@ test("the repositories in reach: from inside one, it first and then every git re
     { path: d.tools, repo: "Oneezy/Tools" },
   ];
   assert.deepEqual(findRepositories(d.alpha, env), [{ path: d.alpha, repo: "someone/alpha" }, ...beside]);
-  // from a folder inside it, the same
   fs.mkdirSync(path.join(d.alpha, "sub"));
   assert.deepEqual(findRepositories(path.join(d.alpha, "sub"), env), findRepositories(d.alpha, env));
-  // the checkouts among them, by origin URL whatever its letter case, named as the tool names them
   assert.deepEqual(findCheckouts(d.alpha, env), [
     { path: d.skills, repo: "oneezy/skills" },
     { path: d.tools, repo: "oneezy/tools" },
@@ -203,7 +192,7 @@ test("a session in a linked worktree stands for its repository's main checkout a
   const m = machine();
   const alpha = checkoutOf(m, "someone/alpha");
   const skills = checkoutOf(m, "oneezy/skills");
-  // the task's worktree lives inside the main checkout, which ignores it as a real repository does
+  // as the real repositories ignore .claude/
   fs.appendFileSync(path.join(alpha, ".git", "info", "exclude"), ".claude/\n");
   const task = path.join(alpha, ".claude", "worktrees", "task");
   git(m, alpha, ["worktree", "add", "--quiet", "-b", "feat/task", task]);
