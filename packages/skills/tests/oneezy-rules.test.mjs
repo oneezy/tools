@@ -23,6 +23,14 @@ test("the autopilot branch is named by oneezy-naming alone (oneezy/tools#219)", 
   assert.match(read("skills/oneezy/oneezy-naming/SKILL.md"), /feat\/<spec>-<slug>/);
 });
 
+test("Justin's rules land work on the integration branch, next where origin has one, autopilot runs included", () => {
+  const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
+  assert.match(rules, /\*\*Integration branch\*\*: `next` when the repo's origin has one, else `dev`/);
+  assert.match(rules, /autopilot branch\*\* cut from the integration branch/);
+  assert.match(rules, /reaches the integration branch only through Justin's own `\/oneezy-merge into <integration branch>`/);
+  assert.doesNotMatch(rules, /cut from `dev`|merge to `dev`|lands in `dev`/);
+});
+
 test("skills only Justin starts stay user-only in every harness", () => {
   for (const name of ["ask-oneezy", "oneezy-apps", "oneezy-estimate", "oneezy-merge", "oneezy-remote", "oneezy-task-manager"]) {
     assert.match(read(`skills/oneezy/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
@@ -84,6 +92,9 @@ test("the report shapes have one owner: oneezy-status holds the manual steps, an
   assert.match(sync, /No manual steps open\./);
   assert.match(read("skills/oneezy/oneezy-skills/SKILL.md"), /end with `\/oneezy-status` in Skills Sync mode/);
   assert.match(read("skills/oneezy/oneezy-merge/SKILL.md"), /run `\/oneezy-status` exactly once/);
+  assert.match(read("skills/oneezy/oneezy-merge/SKILL.md"), /the skill name check's counts and `\/oneezy-migrate`'s report/);
+  assert.match(read("skills/oneezy/oneezy-status/STATUS.md"), /\*\*Release skill names\*\*: .*\*\*Skill names\*\* line .*shaped by `references\/skills-sync\.md`/);
+  assert.match(sync, /^## Skill names$/m);
   assert.match(read("skills/oneezy/oneezy-brain/SKILL.md"), /report it with `\/oneezy-status` in Brain mode/);
 });
 

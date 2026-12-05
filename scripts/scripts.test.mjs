@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -112,4 +112,12 @@ await test("no-windows-scripts.sh fails listing a tracked .ps1, .cmd or .bat and
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+await test("vp check reaches the TypeScript in every skill's scripts by pattern, naming no skill", () => {
+  const config = readFileSync(path.join(here, "..", "vite.config.ts"), "utf8");
+  const reopened = [...config.matchAll(/"!(packages\/skills\/skills[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(reopened.includes("packages/skills/skills/*/*/scripts/**/*.ts"), reopened.join("\n"));
+  for (const pattern of reopened)
+    assert.match(pattern, /^packages\/skills\/skills(\/\*{1,2}|\/scripts|\/\*\.ts)*\/?$/, `names a folder: ${pattern}`);
 });

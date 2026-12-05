@@ -34,8 +34,8 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 
 ## Autopilot
 
-- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** cut from `dev` and named with `/oneezy-naming`. Ticket branches are cut from it and land back in it. It reaches `dev` only through Justin's own `/oneezy-merge into dev`.
-- An **autopilot grant** in the run's starting prompt, naming its autopilot branch, counts as Justin's ask for every agent in the run. Each may run `/implement` and `/oneezy-merge into <autopilot branch>` from the loaded plugin, commit, push, open pull requests, close the landed ticket and delete its ticket branch. Changes outside the repo wait until the autopilot branch lands in `dev`.
+- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** cut from the integration branch and named with `/oneezy-naming`. Ticket branches are cut from it and land back in it. It reaches the integration branch only through Justin's own `/oneezy-merge into <integration branch>`.
+- An **autopilot grant** in the run's starting prompt, naming its autopilot branch, counts as Justin's ask for every agent in the run. Each may run `/implement` and `/oneezy-merge into <autopilot branch>` from the loaded plugin, commit, push, open pull requests, close the landed ticket and delete its ticket branch. Changes outside the repo wait until the autopilot branch lands in the integration branch.
 
 ## Names
 
@@ -54,7 +54,7 @@ Why: speed test 2026-11-21, `docs/research/2026-11-21-where-work-runs.md` in one
 
 ## Work
 
-- **Decisions** go on the issue tracker. Research, glossaries and docs go in the repo and merge to `dev`. A wayfinder map is the index; a ticket records the decision.
+- **Decisions** go on the issue tracker. Research, glossaries and docs go in the repo and merge to the integration branch. A wayfinder map is the index; a ticket records the decision.
 - **Shared knowledge** lives in the repo, where every agent reads it.
 - **Script first**: when a script can get the answer (a static check, a search, a diff), get it from the script, then let agents decide and act on its result. A list a script needs (plugins, skills, repos) comes from the data that owns it, never written out by hand.
 - **Monorepo root**: in a monorepo, work from the repo root and reach an app or package with the package manager's filter (`pnpm --filter <name>`). Never `cd` into one: the root is where `AGENTS.md`, `GLOSSARY-MAP.md`, the glossaries, the ADRs and `CODING_STANDARDS.md` are read from.
