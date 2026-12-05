@@ -1,6 +1,6 @@
 # How Justin works
 
-Every repo, every session, every harness. Justin's Oneezy skills own the detail: when the work reaches one, load it. A repo's own AGENTS.md adds to these rules and wins where they disagree. `/oneezy-agents` loads this file from the installed oneezy plugin. Justin edits it in place, `packages/skills/skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md` in oneezy/tools; a change reaches sessions with the next plugin release.
+Every repo, every session, every harness. Justin's Oneezy skills own the detail: when the work reaches one, load it. A repo's own AGENTS.md adds to these rules and wins where they disagree. To change a rule here, follow `/oneezy-agents`.
 
 ## Skills
 
@@ -17,6 +17,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 - **Missing skill**: say so and show the table above. Run `/oneezy-skills` (if that is missing too, `npx --yes @oneezy/skills-sync@latest status`), report its manual steps, and tell Justin the skill appears in a new session.
 - **Skill changes**: `/oneezy-skills` is the one route when Justin asks, in any harness, to sync, update, add, remove or change skills or plugins ("update my skills", "add owner/repo skills"); it changes the library, and every harness follows its release.
 - **Matt Pocock's skills**: when it is unclear which one fits, suggest Justin run `/ask-matt`.
+- **Refused route**: an access denial, a declined approval or a step only Justin can run stops that destination. Report it and carry on with every destination that does not depend on it. Switching to another writer, or installing something to get around it, needs Justin's ask.
 
 ## Git
 
@@ -29,7 +30,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 
 ## Autopilot
 
-- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** `feature/<spec>-<desc>` cut from `dev`. Ticket branches are cut from it and land back in it. It reaches `dev` only through Justin's own `/oneezy-merge into dev`.
+- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** cut from `dev` and named with `/oneezy-naming`. Ticket branches are cut from it and land back in it. It reaches `dev` only through Justin's own `/oneezy-merge into dev`.
 - An **autopilot grant** in the run's starting prompt, naming its autopilot branch, counts as Justin's ask for every agent in the run. Each may run `/implement` and `/oneezy-merge into <autopilot branch>` from the loaded plugin, commit, push, open pull requests, close the landed ticket and delete its ticket branch. Changes outside the repo wait until the autopilot branch lands in `dev`.
 
 ## Names
@@ -49,6 +50,7 @@ Why: speed test 2026-11-21, `docs/research/2026-11-21-where-work-runs.md` in one
 
 - **Decisions** go on the issue tracker. Research, glossaries and docs go in the repo and merge to `dev`. A wayfinder map is the index; a ticket records the decision.
 - **Shared knowledge** lives in the repo, where every agent reads it.
+- **Monorepo root**: in a monorepo, work from the repo root and reach an app or package with the package manager's filter (`pnpm --filter <name>`). Never `cd` into one: the root is where `AGENTS.md`, `GLOSSARY-MAP.md`, the glossaries, the ADRs and `CODING_STANDARDS.md` are read from.
 - **Grilling** is human-in-the-loop: one ticket per fresh session, and Justin answers every question.
 - **Background research agents** work alone, without starting agents of their own.
 - **Tests**: approved work ships with tests the agent wrote and ran.

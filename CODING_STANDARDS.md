@@ -1,0 +1,39 @@
+# Coding standards
+
+Read this before building a change and when reviewing one (`/code-review` reads this file). It holds the judgement calls a check cannot make. What a check can catch is a check in `pnpm check`, not a line here. `AGENTS.md` points here.
+
+## Work from the repo root
+
+Justin's rule, 2026-12-04: run every command from the root of this workspace and reach an app or package with `pnpm --filter <name>` or `vp run <name>#<task>`. Never `cd` into one. The root is where `AGENTS.md`, `GLOSSARY-MAP.md`, the shared `GLOSSARY.md`, the ADRs and this file are read from, and a session that moves into a package loses them.
+
+## Design each module with `/codebase-design`
+
+Every module, such as a command, a skill's script or a component, is designed with Matt Pocock's `/codebase-design` before it is built or changed. It is a **deep module**: a lot of behaviour behind a small interface. The **deletion test** decides whether a piece earns its keep: if deleting it makes its code reappear in each place that used it, it stays; if nothing reappears, it was a pass-through and goes.
+
+## One owner per meaning
+
+A rule, a template or a script lives in one place, and whatever else needs it calls the owner.
+
+- In the skills library, a skill invokes the skill that owns the meaning (`packages/skills/docs/adr/0022-a-skill-holds-one-description-and-no-copies.md`). `scripts/check-skills.mjs` stops a duplicated file; a review catches a rule restated in other words.
+- In code, import from the package that owns the behaviour. Two packages that enforce the same rule are a bug waiting for the day one of them changes.
+- A doc that restates a `package.json` script, a `--help` or a file layout is a copy that goes stale. Say what to run and what only a person would know.
+
+## Scripts
+
+Justin's rule, 2026-12-04:
+
+- A script is a shell script, run by Git Bash on Windows. TypeScript is for what shell cannot do. PowerShell and CMD are never the answer.
+- A script that a skill uses ships inside that skill's `scripts/` folder and is called by its relative path, so the skill works on any machine without this checkout.
+- On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
+
+## Generated output is never edited by hand
+
+The oneezy/skills mirror, `plugins/`, `dist/`, the marketplace catalogs and the `.agents/skills` and `.claude/skills` links are all written by a tool. Whatever is edited there is overwritten. Fix the source under `packages/`, or the generator, and run it again.
+
+## Changing something others use
+
+Before changing an export, a CLI flag or output, or a skill's name or report shape that another package, skill or repo relies on, find its blast radius with pstack's `/blast-radius`: every caller, and what could change for each. Nothing changes for a caller unless Justin asked for it.
+
+## Load only what is used
+
+In an app, nothing is loaded for a screen that does not use it. A big dependency is loaded with a dynamic `import()` only when the piece that needs it is drawn, on the dev server as well as in the built app.

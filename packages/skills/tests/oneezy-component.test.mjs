@@ -1,8 +1,8 @@
 // node --test tests/: oneezy-component plans in the chat, in one shape, and builds from Justin's examples. These tests
 // hold the skill to what Justin settled (Trident #430, and his word on 2026-11-29): the skill stays project-agnostic,
 // the plan is a chat reply and never a file, its closing question is exact, every count line in the filled reply
-// matches the marks in its tree, every kind has an example with what to copy, and the two Trident build skills and
-// their plugin are gone.
+// matches the marks in its tree, every kind has an example with what to copy, it designs with /codebase-design and
+// runs /ask-matt and /blast-radius as Justin's ask, and the two Trident build skills and their plugin are gone.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -14,7 +14,6 @@ const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const exists = (name) => fs.existsSync(path.join(root, name));
 const home = "skills/oneezy/oneezy-component";
 const skill = read(`${home}/SKILL.md`);
-const flow = read(`${home}/flow.yaml`);
 const reply = read(`${home}/references/examples/plan-reply.md`);
 
 const KINDS = ["atom", "molecule", "organism", "app-component", "route", "remote", "utility", "state"];
@@ -68,24 +67,27 @@ function countLine(files) {
   return [n("✏️"), n("❓"), ...(files["🗑️"] ? [n("🗑️")] : [])].join("  ");
 }
 
-test("oneezy-component is model-invoked, project-agnostic, routed through the capability contract, and designs with codebase-design", () => {
+test("oneezy-component is model-invoked, project-agnostic, and designs with codebase-design", () => {
   assert.doesNotMatch(skill, /disable-model-invocation/);
   assert.doesNotMatch(skill, /Trident|tridentcubed|packages\/ui|apps\/app|apps\/site|component-plans\.md|saveRows/);
-  assert.match(skill, /references\/capabilities\/contract\.md/);
+  assert.doesNotMatch(skill, /references\/capabilities|flow\.yaml/);
+  assert.ok(!exists(`${home}/flow.yaml`) && !exists(`${home}/references/capabilities`));
   for (const dependency of ["/ask-matt", "/codebase-design", "/blast-radius"]) assert.ok(skill.includes(dependency), dependency);
   assert.match(skill, /\*\*deep module\*\*/);
   assert.match(skill, /\*\*deletion test\*\*/);
   // the plan comes before the build: step 6 waits for A, and step 7 builds only after it
   assert.ok(skill.indexOf("6. **Show the plan**") < skill.indexOf("7. **Build it**"));
   assert.match(skill, /\*\*A\*\* is his yes to build exactly that plan/);
+  // the two user-only skills run because this skill counts as Justin naming them; blast-radius only for an edited piece
+  assert.equal((skill.match(/it is user-only, and this skill counts as Justin naming it/g) ?? []).length, 2);
+  assert.match(skill, /For every existing piece the plan edits, run pstack's `\/blast-radius`/);
 });
 
 test("the plan is a chat reply: no plan file, and nothing points at one", () => {
   assert.ok(!exists(`${home}/PLAN.md`));
-  assert.doesNotMatch(skill + flow, /PLAN\.md/);
+  assert.doesNotMatch(skill, /PLAN\.md/);
   assert.match(skill, /The plan is your reply in the chat/);
   assert.match(skill, /it goes into no file, commit or pull request, and this skill makes no Markdown file for Justin to read/);
-  assert.match(flow, /reply in the chat/);
 });
 
 test("the plan shape and the filled reply end on the exact closing question", () => {
@@ -128,17 +130,16 @@ test("the count rule counts files once, folders zero, and a move once under each
   assert.match(skill, /A moved file counts once under 🗑️ and once under ❓/);
 });
 
-test("every kind has an example the skill and its flow point at, with its source and what to copy", () => {
+test("every kind has an example the skill points at, with its source and what to copy", () => {
   for (const kind of KINDS) {
     const file = `references/examples/${kind}.md`;
     const text = read(`${home}/${file}`);
     assert.ok(skill.includes(`\`${file}\``), kind);
-    assert.ok(flow.includes(`token: ${file}`), kind);
     assert.match(text, /layerdbiz\/tridentcubed `next` at 7fd283d/, kind);
     assert.match(text, /^## What to copy$/m, kind);
     assert.ok(codeBlocks(text, "(?:svelte|ts)").length > 0, kind);
   }
-  assert.ok(flow.includes("token: references/examples/plan-reply.md"));
+  assert.ok(skill.includes("`references/examples/plan-reply.md`"));
 });
 
 test("the examples Trident has no reference for say so, and every example keeps Justin's rules", () => {
@@ -177,14 +178,4 @@ test("the Trident build skills and their plugin are gone, and nothing in the lib
   }
   walk("skills");
   assert.deepEqual(named, []);
-});
-
-test("the catalog carries oneezy-component and its third-party dependencies", () => {
-  const catalog = JSON.parse(read("docs/agents/capabilities/catalog.json"));
-  const entry = catalog.skills["oneezy-component"];
-  assert.equal(entry.path, "skills/oneezy/oneezy-component");
-  for (const id of ["ask-matt", "codebase-design", "blast-radius"]) {
-    assert.ok(entry.dependencies.some((d) => d.id === id), id);
-    assert.ok(catalog.capabilities[id], id);
-  }
 });

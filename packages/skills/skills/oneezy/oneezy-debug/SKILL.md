@@ -1,50 +1,64 @@
 ---
 name: oneezy-debug
-description: "Show what the agent did in a chat: harness, model, session, the instructions, context and skills it loaded, and a nested, timed table of every step. Use when Justin types /oneezy-debug, alone or with a target or request, or asks to debug or trace a chat."
+description: "Show what the agent did: the plugins and skills it used and a nested, timed table of every step, with a full header of harness, model, session and loaded instructions on request. Use when instructions ask for it in every reply, when Justin types /oneezy-debug alone or with a target or request, or asks to debug or trace a chat."
 argument-hint: "empty for this chat; 'this <target>'; or a skill or request to run under it"
 ---
 
-`/oneezy-debug` is a wrapper: the words after it pick a **target**, and every target answers with the same **report**. Each value in the report carries its **evidence**, so Justin can tell what was read from what was assumed.
+Oneezy Debug shows Justin what the agent did, in one of two forms. The **short** form closes a reply. The **full** form is a whole report.
 
-Before calling a dependency, read `references/capabilities/contract.md`, then the adapter for this host. Load its actual instructions and discover its tools; a name or mention does not execute it.
-
-## Targets
-
-| Words after `/oneezy-debug` | Target | Read |
+| Asked for | Form | Covers |
 |---|---|---|
-| nothing, or "this chat" | the whole chat so far | `references/chat.md` |
-| a skill or request, such as `/oneezy-skills update my skills` | this turn: run it, then report on it | `references/chat.md` |
-| "this <thing>" for anything else (code, a skill, a sync) | not built yet | say so in one line, then report on this chat |
+| in every reply, by standing instructions | short | this reply |
+| `/oneezy-debug` or "full debug" alone, or "this chat" | full | the whole chat so far |
+| either one with a skill or request, such as `/oneezy-debug /oneezy-skills update my skills` | full | this turn: run it, then report on it |
+| `/oneezy-debug this <thing>` for anything else (code, a skill, a sync) | full | not built yet: say so in one line, then report on this chat |
 
-A new target is a `references/<target>.md` file and a row in this table.
+Add the debug output even when another skill says its output is the whole message. It shows observable actions and one-line decision summaries. Hidden reasoning, secrets, tokens, email addresses and private payloads stay out.
 
-## Evidence
+## Short form
 
-Tag each header value with one label:
+Finish the reply's work first. Then, as the reply's last action, run this from the skill's folder:
 
-- **[verified]**: read from the transcript, the harness or the environment during this run.
-- **[selected]**: configured or chosen (a setting, an environment variable, a UI pick). A configured value is not proof of what ran.
-- **[reported]**: the agent's own context says it (its system prompt names the model, the thread title it was given).
-- **unknown**: the host does not expose it. Unknown stays unknown: a guessed model, id, link, time or location never appears.
+```
+node scripts/trace.mjs --tz <zone>
+```
 
-The report carries observable actions and one-line decision summaries. Hidden reasoning, secrets, tokens, email addresses and private payloads stay out.
+`<zone>` is Justin's IANA timezone (such as `America/Chicago`) when your context names it; otherwise leave `--tz` out. Keep the table and its legend exactly as printed, and drop the header and the `<<ANSWER>>` line. With no shell, or when it prints `Transcript not available`, build the rows by hand (see **Rows by hand**).
 
-## Report
+End the reply with one skills line, the table and the legend:
 
-Three parts, in this order, even when another skill says its output is the whole message:
+```
+Skills: oneezy:oneezy-debug, oneezy:oneezy-skills
 
-1. **Header**, before the answer: harness and version, surface (terminal, desktop, Projects thread, web), execution location (local computer, cloud container, remote workspace, never Justin's physical location), model ([verified] and [selected], provider), reasoning effort ([selected] and [verified]), session link and id, working folder, where the system prompt comes from, the instruction files loaded, memory and context sections, skills with plugin and version, the decision trail, and the timezone of every Start.
-2. **Answer**: what the target produced.
-3. **Table**, then outcomes.
+| Status | Title | Start | Duration |
+|---|---|---|---|
+| ⚠️ | Handle prompt: sync my skills | 3:30:00 p.m. | ongoing |
+|  ✅ |  Load skill oneezy:oneezy-skills | 3:30:01 p.m. | 250 ms |
+|  ❌ |  Sync the skills | 3:30:02 p.m. | 3.5 sec |
 
-The table has exactly four columns, `Status | Title | Start | Duration`:
+✅ success · ❌ failure · ⚠️ warning · ℹ️ information
+```
+
+The skills line names every skill loaded or followed for this reply as `plugin:skill`, this one included; a skill with no plugin is named alone. Add **Outcomes** only when the reply created or changed something.
+
+Done when the reply ends with the skills line, the table and the legend, and every row has one of the four statuses.
+
+## Table
+
+Exactly four columns, `Status | Title | Start | Duration`, then one legend line:
 
 - **Status** is one of four, legend in this order: ✅ success (the exact claimed outcome was verified), ❌ failure (an observed error), ⚠️ warning (a limitation, risk, blocker or missing result), ℹ️ information (ordinary state: ongoing, planned, skipped). Attempted is not completed, and unknown is not failure.
 - **Title** is a few plain words starting with a verb, with no emoji.
-- **Nesting**: a child row sits under its evidenced parent (the prompt it answered, the subagent that ran it), indented by one U+2003 blank per level in both Status and Title. Rows with no evidenced parent stay at the top level.
-- **Start** is the time only (`3:30:05 p.m.`), its timezone named in the header; `—` when unknown.
-- **Duration** is a step's elapsed time; a parent's is its whole span, never the sum of its children. `ongoing`, `no result` and `—` say why a time is missing.
+- **Nesting**: a child row sits under its evidenced parent (the prompt it answered, the subagent that ran it), indented by one U+2003 blank per level in both Status and Title. A row with no evidenced parent stays at the top level.
+- **Start** is the time only (`3:30:05 p.m.`), or `—` when unknown.
+- **Duration** is a step's elapsed time. A parent's is its whole span, never the sum of its children. `ongoing`, `no result` and `—` say why a time is missing.
 
-Under the table, one legend line, then **Outcomes**: every thread, chat, issue, PR, commit, push, merge, release or file the target created or changed, with its title or link and what verified it. Each is its own outcome: a merge does not prove an install, a release does not prove cloud availability, and an upload does not prove a fresh session loaded it.
+**Rows by hand**: keep a step list while you work, one row per action (a tool call, a skill load, a search), in order, nested under the step that started it. A clock read run just before a step gives its Start, and the next read ends it; the read itself is not a row. Read the clock with `date -u +%H:%M:%S` in bash, `Get-Date -AsUTC -Format HH:mm:ss` in PowerShell 7, or `datetime.now(timezone.utc).strftime('%H:%M:%S')` in Python. With no clock, Start and Duration are `—`. Status comes from the command's exit code or the tool's error; a step with neither is ℹ️, with its state in the Title.
 
-Done when the header has a value or `unknown` on every line, each tagged; every row has one of the four statuses; and every outcome names its evidence.
+## Outcomes
+
+Under the legend, one line for every thread, chat, issue, PR, commit, push, merge, release or file the work created or changed: its title or link, then what verified it (a URL fetched, a CI run, a command's output). An action whose result you did not check is listed as attempted, with ⚠️. Each outcome stands alone: a merge does not prove an install, a release does not prove cloud availability, and an upload does not prove a fresh session loaded it.
+
+## Full form
+
+For the full form, read `references/full.md`.
