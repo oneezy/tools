@@ -98,6 +98,13 @@ test("the report shapes have one owner: oneezy-status holds the manual steps, an
   assert.match(read("skills/oneezy/oneezy-brain/SKILL.md"), /report it with `\/oneezy-status` in Brain mode/);
 });
 
+test("release all lists every repo the account reaches and promotes one Justin does not own only when he names it", () => {
+  const release = read("skills/oneezy/oneezy-merge/references/release.md");
+  assert.match(release, /affiliation=owner,organization_member,collaborator/);
+  assert.match(release, /A repo he collaborates on without owning it, or a repo whose `AGENTS\.md` keeps `main` for Justin's own word \(layerdbiz\/tridentcubed\), is promoted only when his message names that repo/);
+  assert.match(release, /Wait for Justin's yes in this session before touching any repo; anything but a yes is a no\./);
+});
+
 test("merge reads a release before Trident's next move, and a commit subject carries its ticket number", () => {
   const merge = read("skills/oneezy/oneezy-merge/SKILL.md");
   const row = (mode) => merge.indexOf(`| ${mode} |`);
