@@ -27,7 +27,7 @@ ChatGPT (the website and the desktop app) holds plugins on Justin's account, not
 
 ## Amendment, 2026-12-05: one copy of each plugin
 
-Justin's first run against release 41 (oneezy 0.55.1) stopped twice: on oneezy, whose account copy still held the 94 files the lean rewrite dropped, so "fewer than half the paths shared" read a real removal as a misread; and on PStack, which had two personal copies (the library's 0.15.17 and an upstream 0.17.0+1a3f69a69279). Justin, 2026-12-05: exactly one copy of each library plugin everywhere, the release's, and every other copy removed, in one run with no stop per plugin.
+Justin's first run against release 41 (oneezy 0.55.1) stopped twice: on oneezy, whose account copy still held the 94 files the lean rewrite dropped, so "fewer than half the paths shared" read a real removal as a misread; and on PStack, which had two personal copies (0.15.17 and 0.17.0+1a3f69a69279; the release is on 0.15.48). Justin, 2026-12-05: exactly one copy of each library plugin everywhere, the release's, and every other copy removed, in one run with no stop per plugin.
 
 - **The account holds one copy of each library plugin.** The run keeps the copy holding the library's `NOTICE.md`, brings it to the release, and removes every other personal copy with the same name once that copy reads back; ChatGPT's tool deletes it, or the report lists it for Justin to delete. Decision 2 still holds for that one copy: it is ChatGPT's, not a duplicate.
 - **A removal is checked against earlier releases**, not counted: a path an earlier release shipped in that plugin is deleted, and only a path none shipped (or a manifest) stops the plugin.
