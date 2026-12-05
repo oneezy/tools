@@ -14,12 +14,6 @@ Justin's skills live in one library, `packages/skills` in oneezy/tools. Each rel
 bash <skill-folder>/scripts/sync.sh [args]
 ```
 
-Everywhere else:
-
-```
-bash <skill-folder>/scripts/sync.sh [args]
-```
-
 `--help` lists every command and flag. The machine commands (`sync`, `status`, `branches`, `unlink`) need no checkout. The library commands (`update`, `add`, `remove`, `versions`, `refresh`, `build`, `check`) run in a clone and take `--repo`. Leave `hook` to the session hook that runs it. To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CLI` to its built `dist/src/cli.js`.
 
 ## Requests
