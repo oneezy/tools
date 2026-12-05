@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// Build the /oneezy-debug report for this chat from the harness's own transcript. Claude Code writes
-// ~/.claude/projects/<cwd>/<session>.jsonl (subagents under <session>/subagents/agent-<id>.jsonl) and Codex writes
-// ~/.codex/sessions/**/rollout-*-<thread>.jsonl; both stamp every prompt, tool call and result, and record the
-// instruction files they loaded. Any other harness gets `available: false`, and the skill fills the report by hand.
+// The /oneezy-debug report for this chat, from the harness's own transcript (Claude Code or Codex).
 //
 //   node trace.mjs                        header, the <<ANSWER>> marker, then the table (this turn)
 //   node trace.mjs --scope chat           every turn of the chat, one parent row per prompt
@@ -29,7 +26,6 @@ const jsonl = file => readFileSync(file, 'utf8').split('\n').filter(Boolean).fla
 const text = value => (typeof value === 'string' ? value : JSON.stringify(value ?? ''));
 const short = path => String(path ?? '').split(/[/\\]/).filter(Boolean).slice(-2).join('/');
 
-// Titles are plain words: no emoji, no table-breaking pipes, one line.
 export function title(raw, max = 60) {
   const flat = String(raw ?? '').replace(/<[^>]*>/g, ' ').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}]/gu, '')
     .replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
@@ -55,7 +51,6 @@ function claudeTitle(name, input = {}) {
 
 const node = (rowTitle, start) => ({title: title(rowTitle), start, end: null, ok: null, children: []});
 
-// A skill's plugin and version come from the plugin.json above the folder the harness loaded it from.
 export function provenance(skill, base) {
   let dir = base;
   for (let i = 0; dir && i < 4; i++, dir = dirname(dir)) {
@@ -75,7 +70,6 @@ function isPrompt(entry) {
   return !(Array.isArray(content) && content.some(part => part.type === 'tool_result'));
 }
 
-// Claude Code: one parent row per typed prompt, a child row per tool call, a subagent's calls under its row.
 export function parseClaude(entries, {file = null, depth = 0} = {}) {
   const calls = [];
   const byId = new Map();
@@ -113,8 +107,7 @@ export function parseClaude(entries, {file = null, depth = 0} = {}) {
       }
     }
   }
-  // A turn is every entry sharing a promptId (harness notes and relayed messages are isMeta but still open a turn);
-  // without promptIds, a typed prompt opens one.
+  // Harness notes and relayed messages are isMeta but still open a turn by their promptId.
   const groups = new Map();
   entries.forEach((entry, i) => {
     const key = entry.promptId ?? (isPrompt(entry) ? `prompt-${i}` : null);
@@ -141,7 +134,6 @@ export function parseClaude(entries, {file = null, depth = 0} = {}) {
     row.meta = !group.entries.some(entry => !entry.isMeta);
     return row;
   }).filter((row, n, rows) => !row.meta || row.children.length || n === rows.length - 1);
-  // The harness records what it loaded as attachments: instruction files, context sections, recalled memories.
   const attached = type => entries.filter(entry => entry.attachment?.type === type).map(entry => entry.attachment);
   const instructions = attached('instructions').flatMap(a => a.files ?? []).map(f => `${f.path} (${String(f.type).toLowerCase()})`);
   const sections = attached('context_sections').flatMap(a => a.sections ?? []);
@@ -190,7 +182,6 @@ function codexOk(output) {
   return code ? Number(code[1]) === 0 : true;
 }
 
-// Codex: each rollout line is {timestamp, type, payload}; a prompt is an event_msg of type user_message.
 export function parseCodex(entries) {
   const calls = [];
   const byId = new Map();
@@ -330,7 +321,6 @@ export function span(ms) {
   return `${Math.floor(ms / 3600000)} h ${Math.round((ms % 3600000) / 60000)} min`;
 }
 
-// A parent's duration is its full span, never the sum of its children; a row with no result is ongoing or unresolved.
 function status(row, last) {
   if (row.title.startsWith('Handle prompt')) {
     const flat = descendants(row);

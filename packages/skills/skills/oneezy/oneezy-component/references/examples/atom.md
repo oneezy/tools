@@ -1,6 +1,6 @@
 # Atom: the Chip
 
-An atom is one element. It hands its props to the base component, which draws that element. This is the Chip, copied as it is from layerdbiz/tridentcubed `next` at 7fd283d, where the repo's "Pieces to copy" table names it the atom to copy.
+An atom is one element. It hands its props to the base component, which draws that element. This is the Chip from layerdbiz/tridentcubed `next` at 7fd283d, where the repo's "Pieces to copy" table names it the atom to copy, with its comments cut to the doc comments and the one why.
 
 ## What to copy
 
@@ -8,7 +8,6 @@ An atom is one element. It hands its props to the base component, which draws th
 - **The props type** is `<Name>Props extends ComponentProps` and adds only what the piece itself knows (`label`).
 - **The element** is set by `tag` (`span`). The piece's own class (`chip`) comes first and the caller's `class` last.
 - **Size scales it**: a ladder of `:global(.chip:where(.sm))` rules inside `@layer components`, so any class a caller gives beats them.
-- **The comments say why.** The JSDoc block holds the story tags (`@tags`); the comment under it says what the piece is for, and who decided its look and when.
 - **The test sits beside it** (`chip.test.ts`, imported from `vite-plus/test`). It checks only through props: the words, a look given from outside, a tap when it is a button.
 
 An atom writes its own markup only when one element cannot do the job: a link, a button, a checkbox with its label. The Button (`atoms/button/button.svelte`) is that case. It takes the root override (`{#snippet component({ props })}`) and spreads `props` on the element that shows, as the molecule in `molecule.md` does.
@@ -20,14 +19,6 @@ An atom writes its own markup only when one element cannot do the job: a link, a
 	/**
 	 * @tags ui, chip, label
 	 */
-	// The chip (#381): a word or two in a pill, a record's label, a project's status, a choice to switch on or off.
-	// The app's hand-built chips and pills are this one. Given `tag="button"` and an `onclick` it is a button, and
-	// `aria-pressed` says whether it is on.
-	//
-	// Its look is set from outside (Justin, 2026-11-26): it is the base component, so `color`, `appearance`, their
-	// shorthands, `size` and `class` land on the pill. With no colour it is bare and wears its place's words' colour.
-	// Its box (a pill in the line, its words and any icon centred in a row), padding and type sit on the base size
-	// ladder, in the components layer, so any class a place gives beats them. It repeats in every dashboard row, so it takes the base component's light path: one element, its words.
 	import { Component, type ComponentProps } from '@layerd/ui';
 
 	export interface ChipProps extends ComponentProps {
@@ -35,7 +26,7 @@ An atom writes its own markup only when one element cannot do the job: a link, a
 		label?: string;
 	}
 
-	// Its props go to the base component as they came, with no copy in between: a list draws many chips (#381).
+	// Passed through uncopied: a list draws many chips.
 	let props: ChipProps = $props();
 </script>
 
@@ -48,7 +39,7 @@ An atom writes its own markup only when one element cannot do the job: a link, a
 <style lang="postcss">
 	@reference "#ui.css";
 
-	/* Its box, padding and type on the base size ladder, in the components layer, where a place's own class beats them. */
+	/* In the components layer, so a place's own class beats these. */
 	@layer components {
 		:global(.chip) {
 			display: inline-flex;
@@ -83,9 +74,6 @@ An atom writes its own markup only when one element cannot do the job: a link, a
 ## `packages/ui/src/lib/components/atoms/chip/chip.test.ts`
 
 ```ts
-// The chip (#381): a short word or two in a pill, a record's label, a project's status, a choice to switch on or off.
-// It replaces the app's hand-built chips and pills, so these tests pin what they did: the words, a tap when it is a
-// button, and a look that comes from outside.
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vite-plus/test';

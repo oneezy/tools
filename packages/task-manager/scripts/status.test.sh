@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# DRY_RUN scenarios for status.sh. A fake `gh` on PATH answers the reads status.sh makes (the
-# project, one issue, one pull request, the board's items, the pull requests into a branch, a
-# compare of two commits) from fixture files and refuses every write, so nothing reaches GitHub
-# and a scenario that tries to write fails loudly.
-#   bash packages/task-manager/scripts/status.test.sh          (pnpm test runs it)
-# Each check names the rule, the expected line of output, then the event as environment variables.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -66,34 +60,34 @@ esac
 EOF
 chmod +x "$work/bin/gh"
 
-# issue <n> <status> [state] [labels] [assignees]: one board item; status "-" means not on the board.
 issue() {
-  local item="PVTI_$1"; [ "$2" != "-" ] || item="-"
-  printf '%s\t%s\t%s\tI_%s\t%s\t%s\n' "$item" "$2" "${3:-OPEN}" "$1" "${4:--}" "${5:-0}" > "$FX/issue-$1"
+  local n=$1 status=$2 state=${3:-OPEN} labels=${4:--} assignees=${5:-0} item="PVTI_$1"
+  [ "$status" != "-" ] || item="-"
+  printf '%s\t%s\t%s\tI_%s\t%s\t%s\n' "$item" "$status" "$state" "$n" "$labels" "$assignees" > "$FX/issue-$n"
 }
-# pr <n> <head branch> [closing issue numbers...]: what linked_issues reads.
 pr() {
   local n=$1 head=$2; shift 2
   { for c in "$@"; do printf '%s\n' "$c"; done; printf '%s\n' "$head"; } > "$FX/pr-$n"
 }
-# body <n> <text>: the pull request's body, the line linked_issues reads after the head branch.
-body() { printf 'body:%s\n' "$2" >> "$FX/pr-$1"; }
-# staged <base> <page> <n> <merge commit> [merged_at]: one closed pull request into <base>; no merged_at means unmerged.
-staged() { printf '%s\t%s\t%s\n' "$3" "$4" "${5:--}" >> "$FX/pulls-$1-$2"; }
-# commits <page> <total> <sha>...: one page of the compare PUSH_BEFORE...PUSH_AFTER (total_commits, then the SHAs).
-commits() { local page=$1; shift; printf '%s\n' "$@" > "$FX/compare-$page"; }
-# pull <n> <head> <base> <open|closed> <draft> <merged_at or -> <merge sha or -> [body]: one pull request of the
-# repository, as backfill lists them; in_dev <sha> marks a merge commit dev holds; branch <name> is a pushed branch.
-pull() { printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tbody:%s\n' "$1" "$2" "$3" "$4" "$5" "$6" "$7" "${8:-}" >> "$FX/pulls-all-1"; }
+body() { local n=$1 text=$2; printf 'body:%s\n' "$text" >> "$FX/pr-$n"; }
+staged() {
+  local base=$1 page=$2 n=$3 merge_sha=$4 merged_at=${5:--}
+  printf '%s\t%s\t%s\n' "$n" "$merge_sha" "$merged_at" >> "$FX/pulls-$base-$page"
+}
+commits() { local page=$1 total=$2; shift 2; printf '%s\n' "$total" "$@" > "$FX/compare-$page"; }
+pull() {
+  local n=$1 head=$2 base=$3 state=$4 draft=$5 merged_at=$6 merge_sha=$7 body=${8:-}
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\tbody:%s\n' "$n" "$head" "$base" "$state" "$draft" "$merged_at" "$merge_sha" "$body" >> "$FX/pulls-all-1"
+}
 in_dev() { touch "$FX/in-dev-$1"; }
 branch() { printf '%s\n' "$1" >> "$FX/branches-1"; }
-# item <item id> <status> <n> <state> <assignees>: one line of the whole-board listing.
-item() { printf '%s\t%s\t%s\t%s\t%s\n' "$@" >> "$FX/items"; }
+item() {
+  local item_id=$1 status=$2 n=$3 state=$4 assignees=$5
+  printf '%s\t%s\t%s\t%s\t%s\n' "$item_id" "$status" "$n" "$state" "$assignees" >> "$FX/items"
+}
 reset() { rm -f "$FX"/*; }
 
 pass=0; fail=0
-# check <rule> <expected line> VAR=value...: runs status.sh in DRY_RUN with the event and looks for the line in
-# its output, which ends with "(exit <code>)" so a rule can expect the exit code too.
 check() {
   local rule=$1 want=$2; shift 2
   local out rc=0
@@ -105,8 +99,6 @@ check() {
     fail=$((fail + 1)); printf 'FAIL %s\n  wanted: %s\n  got:\n%s\n' "$rule" "$want" "$(printf '%s\n' "$out" | sed 's/^/    /')"
   fi
 }
-# refute <rule> <unwanted text> VAR=value...: the same run, passing when the text is nowhere in the output and the
-# run exits 0.
 refute() {
   local rule=$1 unwanted=$2; shift 2
   local out rc=0
@@ -117,8 +109,6 @@ refute() {
     fail=$((fail + 1)); printf 'FAIL %s\n  unwanted: %s\n  got (exit %s):\n%s\n' "$rule" "$unwanted" "$rc" "$(printf '%s\n' "$out" | sed 's/^/    /')"
   fi
 }
-
-# ---------------------------------------------------------------- draft pull requests (#77 rule 4)
 
 reset; pr 9 feature/4-widget 3; issue 3 Todo; issue 4 "Next Up"
 check "draft PR opened moves a closing reference from Todo to In Progress" \
@@ -140,9 +130,6 @@ check "ready for review still moves the linked issue to Review" \
 check "a PR opened ready (not draft) moves the linked issue to Review" \
   "would move #3: In Progress -> Review" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=false
 
-# ---------------------------------------------------------------- a branch named after a number that is not an issue here (#170)
-# The fake gh fails any read of an issue with no fixture, as GitHub does, so "(exit 0)" proves nothing was tried for it.
-
 reset; pr 9 feat/153-hermes-rendering
 check "a PR whose branch names a number that is not an issue here skips it" \
   "skipped #153: not an issue of acme/widgets (branch feat/153-hermes-rendering)" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
@@ -162,8 +149,6 @@ reset
 check "creating such a branch skips it" "skipped #153: not an issue of acme/widgets (branch feat/153-hermes-rendering)" EVENT=create REF_TYPE=branch REF=feat/153-hermes-rendering
 check "and exits 0" "(exit 0)" EVENT=create REF_TYPE=branch REF=feat/153-hermes-rendering
 
-# ---------------------------------------------------------------- the start event (#77 rule 4)
-
 reset; issue 3 Todo; issue 4 "Next Up"; issue 5 -; issue 6 Review; issue 7 Done; issue 8 Done CLOSED
 check "start moves an issue from Todo to In Progress" "would move #3: Todo -> In Progress" EVENT=start ISSUE=3
 check "start moves an issue from Next Up to In Progress" "would move #4: Next Up -> In Progress" EVENT=start ISSUE=4
@@ -176,8 +161,6 @@ check "workflow_dispatch with neither backfill nor start moves nothing" "kept: d
 
 reset; issue 10 Todo OPEN phase
 check "start never moves a phase" "kept  #10: maps and phases are never moved" EVENT=start ISSUE=10
-
-# ---------------------------------------------------------------- the rules that must not change (#7 section 3)
 
 reset; issue 3 Todo; issue 4 "Next Up"
 check "assigned moves Todo to Next Up" "would move #3: Todo -> Next Up" EVENT=issues ACTION=assigned ISSUE=3
@@ -221,9 +204,6 @@ check "backfill moves a closed item to Done" "would move #4: Review -> Done" EVE
 check "backfill gives an unassigned item with no Status Todo" "would move #5: - -> Todo" EVENT=workflow_dispatch BACKFILL=true
 check "backfill adds open issues missing from the board" "would move #6: - -> Todo" EVENT=workflow_dispatch BACKFILL=true
 
-# ---------------------------------------------------------------- a staging branch that reaches dev by a push (#251)
-# Pull requests merge into next; next reaches dev as a fast-forward push. B is dev before the push, A after it.
-
 land=(EVENT=push PUSH_REF=refs/heads/dev STAGING_BRANCH=next PUSH_BEFORE=bbbb PUSH_AFTER=aaaa)
 merged=2026-11-27T12:00:00Z
 
@@ -258,9 +238,6 @@ check "with exit 1" "(exit 1)" "${land[@]}"
 reset; pr 36 feat/26-widget; issue 26 Review
 check "merging a PR into next says where its issues close" "kept: #36 merged into next; its issues close when next reaches dev" EVENT=pull_request ACTION=closed PR=36 PR_MERGED=true PR_BASE=next STAGING_BRANCH=next
 
-# ---------------------------------------------------------------- closing keywords in a PR body (#251)
-# GitHub fills closing references only for PRs into the default branch, so "Closes #n" on a PR into next links nothing.
-
 reset; pr 37 chore/tidy; body 37 "Tidy the widget. Fixes: #27 and closes #99"; issue 27 "In Progress"
 check "a body-only Closes #n on a PR into next links the issue" "would move #27: In Progress -> Review" EVENT=pull_request ACTION=opened PR=37 PR_DRAFT=false
 check "a body number that is not an issue here is skipped" "skipped #99: not an issue of acme/widgets (body of #37)" EVENT=pull_request ACTION=opened PR=37 PR_DRAFT=false
@@ -275,14 +252,10 @@ refute "a # joined to a word is not a closing keyword" "#29" EVENT=pull_request 
 reset; pr 39 chore/tidy 31; body 39 "Closes #32"; issue 31 Todo; issue 32 Todo
 refute "the body is not read when GitHub gave closing references" "#32" EVENT=pull_request ACTION=opened PR=39 PR_DRAFT=false
 
-# ---------------------------------------------------------------- a token gh refuses (#251)
-
 reset; touch "$FX/project-401"
 check "a refused token stops the run" "status.sh: gh could not read the GitHub project linked to acme/widgets" EVENT=issues ACTION=assigned ISSUE=3
 check "with exit 1" "(exit 1)" EVENT=issues ACTION=assigned ISSUE=3
 check "after printing gh's error" "gh: Bad credentials (HTTP 401)" EVENT=issues ACTION=assigned ISSUE=3
-
-# ---------------------------------------------------------------- backfill from pull requests and branches (#253)
 
 bf=(EVENT=workflow_dispatch BACKFILL=true)
 m=2026-11-27T12:00:00Z

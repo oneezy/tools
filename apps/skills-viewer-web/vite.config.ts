@@ -23,7 +23,6 @@ export default defineConfig(({ command }) => ({
   plugins: [
     localSkills(),
     sveltekit({
-      // Node runtime: the repo tarball is extracted to a temp dir and parsed with node:fs.
       adapter: adapter({ runtime: "nodejs22.x" }),
     }),
   ],
@@ -33,8 +32,6 @@ export default defineConfig(({ command }) => ({
   test: {
     include: ["src/**/*.test.ts", "dev/**/*.test.ts"],
   },
-  // `vp run test` / `vp run check` (and `pnpm test` / `pnpm check` at the root) build the
-  // skills-viewer engine first: both import its dist.
   run: {
     tasks: {
       bundle: {

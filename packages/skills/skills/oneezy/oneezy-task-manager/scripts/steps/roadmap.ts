@@ -53,7 +53,6 @@ export async function readRoadmap(source: string, run: Command = command, reques
       /^https:\/\/github\.com\/([^/]+\/[^/]+)\/blob\//,
       "https://raw.githubusercontent.com/$1/",
     );
-    // No GitHub credential is sent to user-provided URLs.
     const response = await request(url, { signal: AbortSignal.timeout(60_000) });
     if (!response.ok) throw new Error(`Roadmap source returned HTTP ${response.status}`);
     return { text: await response.text(), where: source };
@@ -138,7 +137,6 @@ export async function syncRoadmap(ctx: Context, project: Project | undefined, so
         patch.labels = [...issue.labels.map((l) => l.name), "phase"];
         changes.push("phase label");
       }
-      // Existing milestone assignments (including a human's alternative) survive.
       if (!issue.milestone) {
         changes.push("issue milestone");
         if (milestone) patch.milestone = milestone.number;

@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// publish-mirror: copies this package (oneezy/tools packages/skills) into a checkout of oneezy/skills, the release
-// mirror (ADR-0021), builds it there with the published @oneezy/skills-sync, commits, and with --push pushes
-// land/mirror-<tools sha>. oneezy/skills' own land.yml then squashes that branch into its dev, promotes main and cuts
-// release-<n>, exactly as before the library moved here.
+// Copies this package into a checkout of oneezy/skills (the release mirror), builds it there and commits.
 //
 //   node packages/skills/scripts/publish-mirror.mjs [--skills <checkout>] [--push] [--no-build] [--source <dir>]
 //
@@ -10,11 +7,6 @@
 // --push     push the commit as land/mirror-<sha>. Without it the commit stays local and the folder is printed.
 // --no-build skip refresh, build and check (tests only: the land run refuses an unbuilt tree).
 // --source   the package folder to copy (default: this script's package). Tracked files only, from a clean tree.
-//
-// What moves: every file git tracks in the package, except the tools-only files below. Files under mirror/ are the
-// mirror's own root files (README.md, AGENTS.md, CLAUDE.md) and land at the mirror's root. A tracked file in the
-// mirror that the package no longer has is deleted, with any folder it leaves empty, unless the mirror owns it (its
-// .github/, .legacy/, .gitignore) or the build writes it (plugins/, dist/, the two marketplace catalogs).
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

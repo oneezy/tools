@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# App Sync launcher. Git Bash on Windows (by full path, never WSL's bash), bash on Ubuntu.
-#   apps.sh [--pause] [engine flags; see apps.sh --help]
-#   apps.sh setup     creates the keyboard-interface environment, only when asked
 set -u
 
 windows=

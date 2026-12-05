@@ -32,7 +32,6 @@ def slug(text):
 
 
 def task_name(project, task, issue=None, pr=None):
-    # Keep the repository and ticket number at the beginning, even when truncating.
     prefix = slug(project)
     kind = f'issue-{issue}' if issue else f'pr-{pr}' if pr else ''
     title = slug(task) if task else ''

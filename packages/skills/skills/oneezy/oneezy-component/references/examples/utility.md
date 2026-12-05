@@ -1,6 +1,6 @@
 # Utility: a report's link
 
-A utility is plain functions with no state, the constants they read, and a test beside them. This is Trident's report link (`apps/app/src/lib/report/`), copied as it is from layerdbiz/tridentcubed `next` at 7fd283d. The constants file is cut to the part the utility imports.
+A utility is plain functions with no state, the constants they read, and a test beside them. This is Trident's report link (`apps/app/src/lib/report/`) from layerdbiz/tridentcubed `next` at 7fd283d, with its comments cut to the doc comments and the whys. The constants file is cut to the part the utility imports.
 
 ## What to copy
 
@@ -8,20 +8,15 @@ A utility is plain functions with no state, the constants they read, and a test 
 - **Bad input has one answer.** `toPageNumber` turns anything that is not a page into `0`, and `toPageLayout` turns anything not offered into the default, so no caller checks again.
 - **Constants live once** in `<folder>.constants.ts`, in SCREAMING_SNAKE (`LAYOUTS`, `DEFAULT_LAYOUT`), with a type made from them (`PageLayoutType`, ending in `Type`). Every place that needs the list reads it from there.
 - **A private constant stays unexported** (`REPORT_PATH`).
-- **Named `function` declarations** for every export, each with a one-line comment on what it returns.
+- **Named `function` declarations** for every export, each with a one-line doc comment on what it returns.
 - **The test sits beside it** as `<folder>.utils.test.ts`, imported from `vite-plus/test`. It reads as the rules the functions keep, in plain words (`'opens the Preview from its first page when no page, or no real page, is asked for'`), and runs each rule over many inputs in one `for...of` loop.
-- **The header comment** says what the module is for, which ticket made it, and why its shape is what it is (short, so the printed code stays easy to scan).
 
 ## `apps/app/src/lib/report/report.utils.ts`
 
 ```ts
-// A report's link (#216): the short address the QR code on a report page holds, `<app>/report/<project>/<page>`,
-// and where in the app it opens. Short, so the code stays easy to scan at the size it prints; an address of its
-// own, so codes already printed keep working when the app's own address for a screen changes. The route
-// (routes/report) sends it on to the project's Preview, which stays behind sign-in like every app address. And how
-// many share a report page, as a row keeps it (`toPageLayout`).
 import { DEFAULT_LAYOUT, LAYOUTS, type PageLayoutType } from './report.constants';
 
+// An address of its own, so printed codes keep working when the app's screen addresses change.
 const REPORT_PATH = '/report';
 
 /** How many share a report page, as a row keeps it: one of `LAYOUTS`, else the default. */
@@ -51,10 +46,6 @@ export function toReportAddress(project: string, page?: string) {
 ## `apps/app/src/lib/report/report.constants.ts` (the part `report.utils.ts` imports)
 
 ```ts
-// How many share one report page (run 9 note 17): a photo group's photos, or the pages of a PDF attached to the Items
-// panel (#295), 1, 2, 4, 6 or 8, four unless someone picks another. The row registry checks it, the database
-// defaults to it, the mapper reads it and the Edit tab's buttons offer it, all from here.
-
 /** The layouts a report page takes: how many photos, or PDF pages, share it. */
 export const LAYOUTS = [1, 2, 4, 6, 8] as const;
 
@@ -67,7 +58,6 @@ export const DEFAULT_LAYOUT: PageLayoutType = 4;
 ## `apps/app/src/lib/report/report.utils.test.ts`
 
 ```ts
-// A report's link (#216): what a report page's QR code holds, and where in the app it opens.
 import { describe, expect, it } from 'vite-plus/test';
 import { toPageLayout, toPageNumber, toReportAddress, toReportLink } from './report.utils';
 

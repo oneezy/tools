@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// Runs a shell script with Git Bash on Windows and with bash elsewhere, and exits with the script's code.
-//   node scripts/git-bash.mjs <script.sh> [args...]
-// A bare `bash` on Windows can resolve to C:\Windows\System32\bash.exe, which starts WSL: different files,
-// line endings and permissions. So Windows gets Git for Windows' bin\bash.exe by full path, or nothing.
+// A bare `bash` on Windows can be System32\bash.exe, which starts WSL, so Git Bash is found by full path.
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";

@@ -135,7 +135,6 @@ export function buildWorkflow(
       unique.add(ref.target);
       reference(ref, id, next, i);
     });
-    // A referenced directory can be expanded as an inventory, never as an execution sequence.
     if (doc.kind === "directory" && showFiles)
       for (const [i, child] of doc.children.entries()) {
         const target = docs.get(child);

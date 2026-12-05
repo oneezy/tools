@@ -94,13 +94,15 @@ test("links connect parts: command -> skill, command -> agent, skill -> files, h
   assert.equal(link("mcp:toolkit/tracker", "script:toolkit/scripts/tracker.mjs")?.type, "runs");
   assert.ok(!link("hook:toolkit/SessionStart", "script:toolkit/scripts/format.sh"));
   for (const l of graph.links) assert.ok(l.evidence.length > 0 && l.evidence[0].line > 0);
-  // skill -> skill stays in edges
   assert.deepEqual(
     graph.edges.map((e) => [e.source, e.target, e.type]),
     [["deploy", "review", "calls"]],
   );
-  // a command that runs a manual-only skill is its entry point, so the skill is not one
-  assert.equal(graph.nodes.find((n) => n.id === "deploy")?.entry, false);
+  assert.equal(
+    graph.nodes.find((n) => n.id === "deploy")?.entry,
+    false,
+    "a command that runs a manual-only skill is its entry point, so the skill is not one",
+  );
 });
 
 test("a skill shipped twice (skills/ and a built plugin copy) is one node", () => {
@@ -169,7 +171,11 @@ test("browser-safe modules import nothing from node:", () => {
   }
 });
 
-/* ---------- GitHub sources, with a fake fetch ---------- */
+test("mermaid.ts has no runtime imports, so graph.html can inline its compiled module", () => {
+  const src = fs.readFileSync(path.join(PKG, "src", "mermaid.ts"), "utf8");
+  for (const line of src.split("\n").filter((l) => /^import\b/.test(l)))
+    assert.match(line, /^import type /, `runtime import in mermaid.ts: ${line}`);
+});
 
 function tarEntry(name: string, body: string | Uint8Array, type = "0"): Buffer {
   const data = typeof body === "string" ? Buffer.from(body) : Buffer.from(body);

@@ -17,7 +17,7 @@ export const GET: RequestHandler = async ({ url }) => {
   try {
     const result = await analyzeRepo(repo, GITHUB_TOKEN);
     return json(result, {
-      // the CDN keeps each repo+ref for an hour, so repeat visits cost no GitHub requests
+      // CDN-cached so repeat visits spend no GitHub rate limit
       headers: { "cache-control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400" },
     });
   } catch (err: unknown) {

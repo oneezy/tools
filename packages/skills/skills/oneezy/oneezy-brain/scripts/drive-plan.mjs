@@ -1,5 +1,3 @@
-// Plan native Sheets requests. The caller reads live cells, serializes writers,
-// rereads the exact targets, applies one batch, then verifies by immutable ID.
 export function value(cell) {
   const entered = cell?.userEnteredValue;
   const v = entered?.formulaValue !== undefined ? cell?.effectiveValue : entered ?? cell?.effectiveValue;
@@ -84,7 +82,6 @@ function check(state, data) {
   for (const id of String(data.dependencies_before ?? '').split(',').map(x => x.trim()).filter(Boolean)) {
     if (id === String(data.ID) || !ids.has(id)) throw new Error(`Invalid prerequisite ${id}`);
   }
-  // No edge is inferred from a parent, related topic, or document order.
 }
 export function plan(state, operation) {
   const {kind, id, data = {}} = operation;
@@ -148,8 +145,7 @@ export function plan(state, operation) {
     if (hit.tab !== 'Backlog' || receipt.tab !== 'Inbox' || String(receipt.data.ID) !== String(id)) throw new Error('Recovery receipt does not match');
     const currentRow = state.tables.Backlog.rows.find(row => row.rowIndex === hit.rowIndex);
     const entered = c => c?.userEnteredValue?.formulaValue ?? c?.userEnteredValue?.stringValue ?? c?.userEnteredValue?.numberValue ?? c?.userEnteredValue?.boolValue ?? '';
-    // Header array outputs are recalculated by Sheets and have no entered value.
-    // Compare every entered cell, including a later human formula or checkbox.
+    // Sheets recalculates header array outputs, so they have no entered value to compare.
     if (!receipt.promoted || state.tables.Backlog.headers.some((key, index) => entered(currentRow.cells[index]) !== receipt.promoted[key])) throw new Error('Backlog changed after promotion; reconcile without overwrite');
     const target = state.tables.Inbox.rows.find(row => row.rowIndex === receipt.rowIndex);
     const idColumn = state.tables.Inbox.headers.indexOf('ID');
@@ -179,7 +175,7 @@ export function plan(state, operation) {
   throw new Error(`Unknown operation ${kind}`);
 }
 export function publishable(state, projectId) {
-  // Public output is values from an explicit allowlist. Never grant IMPORTRANGE.
+  // Publish values only; never grant IMPORTRANGE.
   return records(state.tables.Backlog).filter(row => row.data.project_id === projectId &&
     row.data.client_visible === true && !row.data.archived).map(({data}) => ({
       ID: data.ID, title: data.client_title || '', project: data.project,

@@ -73,6 +73,18 @@ describe("auth and transport", () => {
     );
     await expect(errorApi.graphql("query { viewer { login } }")).rejects.toThrow("denied");
   });
+  it("a failed mutation is sent once and its error never carries the token", async () => {
+    let requests = 0;
+    const api = new GitHub("secret-token", false, async () => {
+      requests++;
+      return Response.json({ message: "Server Error" }, { status: 502 });
+    });
+    const error = await api.rest("POST", "repos/acme/widgets/issues", {}).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GitHubError);
+    expect((error as GitHubError).status).toBe(502);
+    expect((error as GitHubError).message).not.toContain("secret-token");
+    expect(requests).toBe(1);
+  });
   it("only treats 404 as optional; permission/network errors are not absence", async () => {
     await expect(
       optional(async () => {

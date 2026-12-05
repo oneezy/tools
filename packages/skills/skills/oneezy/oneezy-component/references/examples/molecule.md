@@ -1,6 +1,6 @@
 # Molecule: the Accordion
 
-A molecule is built from atoms, and every atom inside is a library piece the caller can set from outside. This is the Accordion, copied as it is from layerdbiz/tridentcubed `next` at 7fd283d, where the repo's "Pieces to copy" table names it the molecule to copy.
+A molecule is built from atoms, and every atom inside is a library piece the caller can set from outside. This is the Accordion from layerdbiz/tridentcubed `next` at 7fd283d, where the repo's "Pieces to copy" table names it the molecule to copy, with its comments cut to the doc comments and the whys.
 
 ## What to copy
 
@@ -10,7 +10,7 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 - **Only what shows is drawn.** The body is drawn only while it is open (`{#if open}`), and slides with `transition:slide`.
 - **The look comes from outside.** It names no colour of its own beyond the theme's (`text-danger`); spacing is in em, and a size ladder (`:global(.accordion:where(.sm))`) scales the whole section.
 - **Module state for what instances share.** The open sections of each group live in one module-level `Map` in `<script module>`.
-- **Named functions** for its own work (`toggle`, `shut`, `press`), each with a one-line comment when its name does not say enough.
+- **Named functions** for its own work (`toggle`, `shut`, `press`, `isControl`), each name saying what the function does.
 
 ## `packages/ui/src/lib/components/molecules/accordion/accordion.svelte`
 
@@ -19,7 +19,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 	module
 	lang="ts"
 >
-	// The sections open in each group, by its name: opening one shuts the others (`group`).
 	const GROUPS = new Map<string, Set<() => void>>();
 </script>
 
@@ -28,26 +27,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 	 * @tags accordion, section, fold, group
 	 * @layout vertical
 	 */
-	// A folding section (#389): a header that opens and shuts it, and what it holds, drawn only while open and slid
-	// open and shut by script, so it animates on iPhone Safari too (no `interpolate-size`). `open` opens and shuts it
-	// from outside; a press on the header opens or shuts it and tells `ontoggle`, as the Switch tells `onchange` (bind
-	// `open` or keep it in step from `ontoggle`). The header is not a button: a disabled fieldset round the section (a
-	// Sent or Complete project) would switch a button off, and the section could not be opened to read. `controls`
-	// sit on its right (a switch); a press on them never folds the section or starts a drag. `grip` names the header
-	// for a drag-to-reorder script (`data-grip`). At its foot, the owner's `actions` and, with `ondelete`, a Delete on
-	// the far right. Sections given the same `group` open one at a time, as `<details name>` do: opening one, by a press
-	// or from outside, shuts the others, each telling its `ontoggle`. With `snap`, a section a press opens glides to the
-	// top of the area it scrolls in while it slides open and its group's open one slides shut, all one move (Justin,
-	// 2026-11-27; the library's `glide`), so what it holds is in view from its header; it stops under the area's
-	// `scroll-padding-top` and its own `scroll-mt-*`, which its owner sets. Opened from outside, or by its group, it
-	// stays where it is.
-	//
-	// Its look is set from outside (Justin, 2026-11-26), like the Button's: it is the base component, so `color`,
-	// `appearance`, `size` and their shorthands (`lite`, `neutral`, `sm`) and `class` all land on its box; with none it
-	// is a bare section in the text colour around it. Its spacing is in em, so `size` scales it. The chevron is the
-	// library Icon (`icon`, in any form the Icon takes, such as `icon-[mdi--chevron-down] text-base-400`), and the
-	// Delete is the library Button, which takes any Button prop through `deleteButton`, as the Toggle's trigger takes
-	// `button`. Layout snippets (`left`, `center`, `a1c3`...) lay out what it holds.
 	import { untrack, type Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import {
@@ -107,7 +86,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 		...props
 	}: AccordionProps = $props();
 
-	// The section's own box, which glides when it snaps.
 	let section = $state<HTMLElement>();
 
 	function toggle(): void {
@@ -116,7 +94,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 		if (open && snap && section) glide(section);
 	}
 
-	// Shut by another section of its group opening.
 	function shut(): void {
 		if (!open) return;
 		open = false;
@@ -135,7 +112,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 		};
 	});
 
-	// Opening shuts the rest of its group.
 	$effect(() => {
 		if (!open || !group) return;
 		const name = group;
@@ -144,7 +120,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 		});
 	});
 
-	// A press on the header's controls is theirs alone.
 	function isControl(event: Event): boolean {
 		return event.target instanceof Element && Boolean(event.target.closest('.accordion-controls'));
 	}
@@ -169,6 +144,7 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 			{...root}
 			bind:this={section}
 		>
+			<!-- Not a <button>: a disabled fieldset round a Sent project would switch it off, and it could not be opened to read. -->
 			<div
 				role="button"
 				tabindex="0"
@@ -192,6 +168,7 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 				/>
 			</div>
 			{#if open}
+				<!-- Slid by script, not `interpolate-size`, so it animates on iPhone Safari too. -->
 				<div
 					class="accordion-body space-y-[0.75em] px-[1em] pb-[0.75em]"
 					transition:slide={{ duration: 180 }}
@@ -221,7 +198,7 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 <style lang="postcss">
 	@reference "#ui.css";
 
-	/* Size scales the whole section, its spacing being in em (the Button's ladder). */
+	/* Its spacing is in em, so the font size scales the whole section. */
 	:global(.accordion:where(.xxs)) {
 		@apply text-[10px];
 	}

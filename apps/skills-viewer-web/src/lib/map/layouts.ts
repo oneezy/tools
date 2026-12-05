@@ -96,7 +96,6 @@ async function layoutLibraries(
           .map((n) => ({ id: n.id, width: CARD_W, height: CARD_H })),
       });
     }
-    // edges inside this group, with family members standing in as their family box
     const local = (id: string) => {
       const n = byId.get(id);
       if (!n || n.group !== g.key) return null;
@@ -206,7 +205,6 @@ async function layoutFlow(elk: Elk, data: MapData, a: number, skill: MakeSkill):
 
 async function layoutForce(data: MapData, a: number, skill: MakeSkill): Promise<MapFlowNode[]> {
   const d3 = await import("d3-force");
-  // one anchor per group, spread on an ellipse shaped like the viewport
   const R = 700;
   const anchors = new Map(
     data.groups.map((g, i) => {

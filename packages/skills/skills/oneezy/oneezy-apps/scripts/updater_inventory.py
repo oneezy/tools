@@ -99,7 +99,6 @@ class Snapshot:
 
     def windows_metadata(self):
         def scan():
-            # One OS metadata query for tracked binaries and exact AppX identities.
             paths = [str(expand(r["path"])) for t in self.catalog["tools"]
                      if (r := t["hosts"].get("windows", {})).get("path")]
             names = [r["appx"] for t in self.catalog["tools"]
@@ -123,7 +122,7 @@ class Snapshot:
             }
             @{files=$files;apps=@($apps)} | ConvertTo-Json -Depth 5 -Compress
             """
-            # Windows PowerShell has the inbox Appx module; no profile or application execution.
+            # Windows PowerShell, not pwsh: it has the inbox Appx module.
             ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
             result = subprocess.run([str(ps), "-NoProfile", "-NonInteractive", "-Command", script],
                                     input=payload, capture_output=True, text=True, encoding="utf-8",
@@ -167,7 +166,7 @@ class Snapshot:
                 node = self.config().get("defaultNodeVersion")
                 runtime = self.vp / "js_runtime/node" / str(node)
                 prefix = runtime
-                # Read only prefix/global-dir keys; never retain or report authentication fields.
+                # .npmrc may hold auth tokens: read only the prefix and global-dir keys.
                 npmrc = self.home / ".npmrc"
                 if npmrc.exists():
                     for line in npmrc.read_text().splitlines():
@@ -181,7 +180,6 @@ class Snapshot:
                               else self.home / ".local/share/pnpm/global"]
                 if os.environ.get("PNPM_HOME"):
                     pnpm_roots.append(expand(os.environ["PNPM_HOME"]) / "global")
-                # A configured global-dir is evidence, not permission to run pnpm.
                 if npmrc.exists():
                     for line in npmrc.read_text().splitlines():
                         if re.match(r"^\s*global-dir\s*=", line, re.I):
@@ -268,7 +266,6 @@ class Snapshot:
             return dict(state="missing")
         p = expand(r["path"])
         if not p.exists():
-            # Broken links are failed evidence, not an explicit missing install.
             if p.is_symlink():
                 raise ValueError("Installation symlink is broken")
             return dict(state="missing", path=str(p))
@@ -306,7 +303,6 @@ class Snapshot:
             if not result["installed"]:
                 result["state"] = "unknown"
         elif r.get("versionFromPath"):
-            # Only the resolved active path, never max(cached release directories).
             components = [re.sub(r"-(?:x86_64|aarch64|i686|arm64).*", "", p) for p in resolved.parts]
             versions = [p for p in components if re.fullmatch(r"\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?", p)]
             if len(versions) != 1:
@@ -318,7 +314,6 @@ class Snapshot:
             if tool["id"] == "claude":
                 result["installed"] = result["installed"].removesuffix(".0")
         else:
-            # Intentionally fail closed rather than execute an unaudited binary --version.
             result.update(state="unknown", detail="Installed file found; no passive version evidence. No executable was invoked.")
         return result
 

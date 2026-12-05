@@ -1,6 +1,6 @@
 # State: Install App
 
-A state module is a class with rune fields, in a `.svelte.ts` file because it uses runes. This is Trident's `apps/app/src/lib/install/install.state.svelte.ts`, copied as it is from layerdbiz/tridentcubed `next` at 7fd283d, with the first part of its test.
+A state module is a class with rune fields, in a `.svelte.ts` file because it uses runes. This is Trident's `apps/app/src/lib/install/install.state.svelte.ts` from layerdbiz/tridentcubed `next` at 7fd283d, with its comments cut to the doc comments and the whys, and the first part of its test.
 
 ## What to copy
 
@@ -8,19 +8,12 @@ A state module is a class with rune fields, in a `.svelte.ts` file because it us
 - **A small interface**: one value to read (`isShown`) and two methods (`listen`, `tap`). Everything the browser says stays inside.
 - **The outside world comes in through a seam.** `listen(browser: InstallBrowserType)` takes what it needs of `window` as a type of its own, so the test hands it a fake browser (`createBrowser`) and checks what Install App does, never which device it is on.
 - **One shared instance, made once** (`export const install = new InstallState()`), and only the app's start-up makes it listen.
-- **Types end in `Type`** (`InstallOfferType`, `InstallTapType`), each with a one-line comment.
-- **Comments say why**: which ticket, what the browser can tell it, and what a line guards against (a browser lets an offer be used once).
+- **Types end in `Type`** (`InstallOfferType`, `InstallTapType`), each with a one-line doc comment.
 - **The test is named for the file** (`install.state.svelte.test.ts`), since it tests runes, and imports from `vite-plus/test`.
 
 ## `apps/app/src/lib/install/install.state.svelte.ts`
 
 ```ts
-// Install App (#203): the line in the profile picture's menu and the link on the login page. It knows three
-// things, each asked of the browser and none guessed from the device: whether the app runs installed (the display
-// mode), whether the browser offered a one-tap install (`beforeinstallprompt`), and whether an install just
-// happened (`appinstalled`). It shows only while the app is not installed; a tap uses the browser's offer when
-// there is one and otherwise asks for the how-to.
-
 /** The browser's one-tap install offer (Chrome's `beforeinstallprompt` event), kept for a later tap. */
 export type InstallOfferType = {
 	prompt: () => Promise<unknown>;
@@ -42,9 +35,7 @@ export type InstallTapType = 'installed' | 'dismissed' | 'how-to';
 const STANDALONE = '(display-mode: standalone)';
 
 export class InstallState {
-	// The page is in the installed app's own window.
 	#isInstalled = $state(false);
-	// An install happened while this page was open.
 	#hasInstalled = $state(false);
 	#offer = $state.raw<InstallOfferType>();
 
@@ -58,8 +49,7 @@ export class InstallState {
 	listen(browser: InstallBrowserType) {
 		const display = browser.matchMedia(STANDALONE);
 		this.#isInstalled = display.matches;
-		// Chrome on a computer moves the tab into the app's window as it installs. Only ever to installed: an
-		// installed window made full screen stops being "standalone" to the browser, and is still the installed app.
+		// Only ever to installed: a full-screen installed window stops matching standalone and is still the app.
 		display.addEventListener('change', (event) => {
 			if (event.matches) this.#isInstalled = true;
 		});
@@ -97,9 +87,6 @@ export const install = new InstallState();
 ## `apps/app/src/lib/install/install.state.svelte.test.ts` (its fake browser and first block)
 
 ```ts
-// Install App with a browser that is three plain things (#203): whether the display is standalone, the one-tap
-// offer it may send, and the word that an install happened. What is checked is whether Install App shows and what
-// a tap does, never which device this is.
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { InstallState, type InstallOfferType } from './install.state.svelte';
 

@@ -25,7 +25,6 @@
   const src = $derived(result?.graph.meta.source.kind === "github" ? result.graph.meta.source : null);
   const mapTitle = $derived(mode === "local" ? "Local skills" : src ? `${src.owner}/${src.repo}${src.subpath ? `/${src.subpath}` : ""}` : "");
 
-  // the URL is the source of truth, so a pasted ?repo= link or Back loads that repo
   $effect(() => {
     if (!mounted) return;
     const source = mode;

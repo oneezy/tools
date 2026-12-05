@@ -1,6 +1,6 @@
 # Route: Waiting for access
 
-A route is a thin page file, the component it renders, and its support modules beside them, all named for the route's folder. This is Trident's Waiting for access page (layerdbiz/tridentcubed `next` at 7fd283d, `apps/app/src/routes/waiting/`). `+page.svelte` and `waiting.remote.ts` are copied as they are. `waiting.svelte` is adapted for this skill: Trident's draws the login page's dark top in palette colours (`slate-950`, `white`), and this one keeps only the content, in theme colours. It type-checks there.
+A route is a thin page file, the component it renders, and its support modules beside them, all named for the route's folder. This is Trident's Waiting for access page (layerdbiz/tridentcubed `next` at 7fd283d, `apps/app/src/routes/waiting/`). `+page.svelte` and `waiting.remote.ts` are copied with their comments cut to the one why. `waiting.svelte` is adapted for this skill: Trident's draws the login page's dark top in palette colours (`slate-950`, `white`), and this one keeps only the content, in theme colours. It type-checks there.
 
 ## What to copy
 
@@ -28,9 +28,6 @@ A route is a thin page file, the component it renders, and its support modules b
 
 ```svelte
 <script lang="ts">
-	// Waiting for access (#182): where a Guest (signed in, in no organization) is kept. Plain on purpose: their
-	// email, what happens next, and Log Out. The server hook sends a Guest here from every other page, and a member
-	// away from it.
 	import { Button } from '@layerd/ui';
 	import { signOut } from '#lib/auth/auth.remote.js';
 	import { fetchWaiting } from './waiting.remote';
@@ -72,10 +69,9 @@ A route is a thin page file, the component it renders, and its support modules b
 ## `apps/app/src/routes/waiting/waiting.remote.ts`
 
 ```ts
-// Waiting for access (#182): the signed-in User's email, for the page a Guest is kept on. It shows only what the
-// User already knows; signed out, there is nothing to show.
 import { getRequestEvent, query } from '$app/server';
 
+// No guard: it shows only the asker's own email, and nothing when signed out.
 export const fetchWaiting = query(async () => {
 	const { user } = getRequestEvent().locals;
 	return { email: user?.email ?? '' };

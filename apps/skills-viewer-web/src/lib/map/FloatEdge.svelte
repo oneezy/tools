@@ -1,4 +1,3 @@
-<!-- Border-to-border curved edge with its own arrowhead, so colours come from CSS vars in both themes. -->
 <script lang="ts">
   import { BaseEdge, useInternalNode, type EdgeProps, type InternalNode } from "@xyflow/svelte";
 

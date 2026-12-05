@@ -40,10 +40,10 @@ export async function importIssues(ctx: Context, project: Project): Promise<void
       added++;
     }
   }
-  // Match bootstrap's delay so GitHub's built-in Item added -> Todo lands first.
+  // GitHub's built-in "Item added -> Todo" must land first.
   if (added) await (ctx.sleep ?? setTimeout)(6000);
 }
-// Same JSONL shape used by the estimate skill, with repository identity included.
+// Same JSONL shape as the estimate skill's backlog.sh.
 export async function readBacklog(ctx: Context, project: Project): Promise<unknown[]> {
   const fields = Object.fromEntries(
     project.fields.nodes
@@ -90,7 +90,6 @@ export interface EstimateInput {
 }
 export class EstimateRefusal extends Error {}
 const types = ["bug", "feature", "tech-debt", "question", "learning", "reference"];
-// Decisions remain an agent's work. This guard is portable and never invokes another skill.
 export async function setEstimate(ctx: Context, project: Project, input: EstimateInput): Promise<void> {
   if (!Number.isSafeInteger(input.number) || input.number < 1) throw new Error("Issue number must be positive");
   if (!input.comment.trim()) throw new Error("A reasoning comment is required");
@@ -121,7 +120,7 @@ export async function setEstimate(ctx: Context, project: Project, input: Estimat
   const option = priorityField?.options?.find((o) => o.name === input.priority)?.id;
   if (input.estimate !== undefined && !estimateField) refuse("Missing Estimate field");
   if (input.priority && !option) refuse("Missing Priority option");
-  // All validation precedes any write. Remote writes are sequential, not transactional.
+  // GitHub's writes are not transactional, so every check above runs before the first write.
   const write = async (field: string, fieldValue: unknown) =>
     ctx.api.graphql(
       `mutation($p:ID!,$i:ID!,$f:ID!,$v:ProjectV2FieldValue!) { updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:$v}) { clientMutationId } }`,

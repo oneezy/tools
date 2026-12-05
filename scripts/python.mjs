@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Runs the host's Python 3 with the given arguments: `py -3` on Windows (the Store
-// `python3` is a stub there), `python3` elsewhere, `python` as the last resort.
-// Package scripts use it so `pnpm test` is not tied to one platform's launcher.
+// The Store `python3` on Windows is a stub, so Windows runs `py -3`.
 import { spawnSync } from "node:child_process";
 
 const candidates =

@@ -14,8 +14,7 @@ export type Command = (file: string, args: string[]) => Promise<string>;
 export const command: Command = async (file, args) =>
   (await exec(file, args, { windowsHide: true, maxBuffer: 16 * 1024 * 1024 })).stdout.trim();
 
-// No auth switch, shell, token on argv, or process-global environment changes.
-// Explicit CI tokens win; locally, verify gh did not fall back to the active account.
+// gh auth token --user can fall back to the active account, so a local token's login is checked.
 export async function authenticate(
   owner: string,
   env = process.env,
@@ -62,7 +61,6 @@ export class GitHub implements Api {
       signal: AbortSignal.timeout(60_000),
     });
     if (!response.ok) {
-      // Never include authorization headers or retry uncertain mutations.
       const error = (await response.json().catch(() => ({}))) as { message?: string };
       throw new GitHubError(
         `GitHub ${method} ${path}: ${response.status} ${error.message ?? response.statusText}`,

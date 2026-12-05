@@ -184,10 +184,6 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 
-# oneezy/tools#14: the two board clicks GitHub keeps browser-only, then the three tokens the status
-# and sizing workflows need. Tokens go to a file outside the repo (this repo has no .gitignore) and
-# to GitHub Actions secrets on oneezy/tools; never into code.
-
 TOTAL_STAGES=7
 ENV_FILE="$HOME/.oneezy/secrets.env"   # set outright: the library already defaulted ENV_FILE to .env
 mkdir -p "$(dirname "$ENV_FILE")"
@@ -203,7 +199,6 @@ autoadd_on() {
   [[ -n "$hit" ]]
 }
 
-# verify_pat TOKEN LOGIN: the token belongs to LOGIN and carries project + repo.
 verify_pat() {
   local login scopes
   login=$(GH_TOKEN="$1" gh api user --jq .login 2>/dev/null || true)
@@ -213,7 +208,6 @@ verify_pat() {
   say "verified: $login, scopes${scopes#*:}"
 }
 
-# pat_stage LOGIN VAR: mint and verify one classic PAT, keep it and its expiry in the env file.
 pat_stage() {
   local who="$1" var="$2" exp_var="$2_EXPIRES"
   say "Actions cannot move cards on a user-owned board with GITHUB_TOKEN, a fine-grained token"
@@ -234,7 +228,6 @@ pat_stage() {
 
 banner "Task-manager: board clicks and tokens (oneezy/tools#14)"
 
-# ── 1 ────────────────────────────────────────────────────────────────────
 stage "Auto-add to project on the tools board"
 say "GitHub's built-in that puts every new issue on the board as it is opened. Browser-only:"
 say "the API can read it and delete it, never turn it on."
@@ -253,7 +246,6 @@ else
   printf '\n'; say "Auto-add to project is on."
 fi
 
-# ── 2 ────────────────────────────────────────────────────────────────────
 stage "Roadmap view: date fields and markers"
 say "The roadmap draws phases as bars from Start to Due with milestones as markers."
 say "Which fields it uses has no API, so this is a one-time click; the exact labels may differ."
@@ -263,18 +255,15 @@ step "'Markers': Milestones. Zoom: Month."
 step "Save the view (the view menu next to its name > Save changes)."
 pause "Done? Press Enter."
 
-# ── 3 ────────────────────────────────────────────────────────────────────
 stage "Classic PAT for oneezy (repo secret PROJECT_PAT)"
 pat_stage oneezy PROJECT_PAT_ONEEZY
-set_secret PROJECT_PAT "$PROJECT_PAT_ONEEZY"     # the workflows on oneezy/tools read this one
+set_secret PROJECT_PAT "$PROJECT_PAT_ONEEZY"
 
-# ── 4 ────────────────────────────────────────────────────────────────────
 stage "Classic PAT for layerdbiz"
 pat_stage layerdbiz PROJECT_PAT_LAYERDBIZ
 note "Kept in $ENV_FILE only. The bootstrap writes it into each layerdbiz repo as PROJECT_PAT"
 note "when that repo gets the caller workflow."
 
-# ── 5 ────────────────────────────────────────────────────────────────────
 stage "Claude Code token for the sizing agent"
 say "The Claude Code GitHub action signs in with a long-lived subscription token."
 step "This runs 'claude setup-token'. Finish the login in the browser it opens,"
@@ -285,7 +274,6 @@ ask_secret CLAUDE_CODE_OAUTH_TOKEN "Paste the Claude token:"
 write_env CLAUDE_CODE_OAUTH_TOKEN "$CLAUDE_CODE_OAUTH_TOKEN"
 set_secret CLAUDE_CODE_OAUTH_TOKEN "$CLAUDE_CODE_OAUTH_TOKEN"
 
-# ── 6 ────────────────────────────────────────────────────────────────────
 stage "Rotation reminders"
 say "One calendar event per PAT, a week before it expires."
 for pair in "oneezy:${PROJECT_PAT_ONEEZY_EXPIRES:-}" "layerdbiz:${PROJECT_PAT_LAYERDBIZ_EXPIRES:-}"; do
@@ -297,7 +285,6 @@ for pair in "oneezy:${PROJECT_PAT_ONEEZY_EXPIRES:-}" "layerdbiz:${PROJECT_PAT_LA
 done
 pause "Saved both? Press Enter."
 
-# ── 7 ────────────────────────────────────────────────────────────────────
 stage "Verify"
 say "The tool's read of the tools board (should say ok) and the secrets on $REPO:"
 printf '\n'

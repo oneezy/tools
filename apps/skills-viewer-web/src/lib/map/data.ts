@@ -166,7 +166,6 @@ function findFamilies(nodes: MapNode[]): MapData["families"] {
     const counts = new Map<string, number>();
     for (const n of members) if (n.id.includes("-")) counts.set(prefixOf(n.id), (counts.get(prefixOf(n.id)) ?? 0) + 1);
     for (const [prefix, c] of counts) {
-      // a family that is the whole group adds a box and no information
       if (c >= 4 && c < members.length) out[`${group}:${prefix}`] = { group, prefix };
     }
   }

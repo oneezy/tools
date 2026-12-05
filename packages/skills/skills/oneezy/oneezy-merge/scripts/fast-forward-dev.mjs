@@ -1,15 +1,12 @@
 #!/usr/bin/env node
-// /oneezy-merge release, step 5: after a promotion, fast-forward origin/dev to the verified promotion merge commit.
-// Run from a checkout of the promoted repo:
+// /oneezy-merge release, step 5: fast-forward origin/dev to the verified promotion merge commit.
 //
 //   node fast-forward-dev.mjs --promoted <dev sha> --merge <merge sha> --checks green|red|pending [--json]
 //
-// --promoted is the dev commit the release PR promoted, --merge the merge commit it made on main, --checks the
-// verdict on main's new head (step 3's rule). dev moves only when every guard holds: origin/main contains the merge,
-// the merge carries the promoted commit with the same tree, the checks are green and origin/dev is still the promoted
-// commit. The push is a plain fast-forward push: no force, no reset, so newer work on dev is never overwritten.
-// Prints one line (or JSON) with outcome `fast-forwarded` or `skipped` and the reason; exit 0 either way, 2 on bad
-// use, 1 with one line when git itself fails (a fetch refused, no dev on origin).
+// dev moves only when every guard holds: origin/main contains the merge, the merge carries the promoted commit with
+// the same tree, the checks are green and origin/dev is still the promoted commit. The push is a plain fast-forward,
+// never a force. Prints one line (or JSON) with outcome `fast-forwarded` or `skipped` and the reason; exit 0 either
+// way, 2 on bad use, 1 when git itself fails.
 import {execFileSync, spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -46,8 +43,7 @@ export function fastForwardDev({cwd = process.cwd(), promoted, merge, checks}) {
   return {outcome: 'fast-forwarded', dev: after, local: syncLocalDev(cwd, want.merge)};
 }
 
-// The local dev ref follows when it can move forward without touching anyone's work: in the checkout that has dev,
-// a fast-forward-only merge; elsewhere a fetch into dev, which git refuses for a non-fast-forward or a checked-out dev.
+// git refuses `fetch dev:dev` for a non-fast-forward or a checked-out dev, so neither path overwrites anyone's work.
 function syncLocalDev(cwd, merge) {
   if (!commitOf(cwd, 'refs/heads/dev')) return 'none';
   let branch = '';
