@@ -9,7 +9,7 @@ Every change below is made in a fresh clone and ends with **Land**. Run the libr
 3. **Pull request.** Commit with a conventional subject and the harness's attribution lines, push, and open a ready pull request into `dev` (a draft for a review-only request, which stops here). Automerge lands it once checks are green; no session merges it.
 4. **Wait.** Poll over REST (`gh api`) until the pull request is merged into `dev`. The release follows Justin's next `/oneezy-merge release`; tell him the change waits for that, with the line in a code block. Done when the pull request is merged.
 5. **Take it here.** Once `repos/oneezy/skills/releases/latest` is the new release, run the script with no arguments, then delete the temporary folder.
-6. **Migrate.** Run `/oneezy-migrate` with the update report (the `--json` output of the change), or with "no update report" after a playground or authored change.
+6. **Migrate.** Run `/oneezy-migrate` with the update report (the `--json` output of the change), or with no input after an add, a playground or an authored change. Hand its report to **Finish** in `SKILL.md`.
 
 ## Change
 

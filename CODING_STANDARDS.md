@@ -25,7 +25,7 @@ Justin's rule, 2026-12-04:
 - A script is a shell script, run by Git Bash on Windows. TypeScript is for what shell cannot do. PowerShell and CMD are never the answer.
 - A script that a skill uses ships inside that skill's `scripts/` folder and is called by its relative path, so the skill works on any machine without this checkout.
 - On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
-- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones.
+- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones: new code that shell cannot do is TypeScript, which Node runs directly (`oneezy-task-manager/scripts/main.ts`, `oneezy-migrate/scripts/check.ts`).
 
 One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py` is new Python. It replaced `Run-Installer.ps1`, whose signer check and elevation prompt are Windows API calls that neither shell nor Node can make, and the engine that runs it is Python.
 
@@ -35,6 +35,12 @@ A script that runs on its own (a session-start hook, a git hook, a task inside `
 - A problem is one line starting `warning:`, saying what was left undone; the script still exits 0.
 - It leaves work alone: a folder on a feature branch or with changes stays as it is, and it never rebases, forces, stashes, resets or runs `git clean`. It deletes only what is provably elsewhere, and prints how to get it back.
 - It is tested in `pnpm test` against throwaway repositories, run through bash as the hook runs it.
+
+## A script answers first
+
+Justin's rule, 2026-12-05: when a question has a fixed answer (which skill names a release dropped, which repos still name them, which files a change touches), a script finds it and prints JSON, and agents act on that JSON: they decide, edit and open the pull requests. An agent searching by hand answers differently each run and spends a model call per file. `oneezy-migrate/scripts/check.ts` is the pattern: `/oneezy-migrate` reads its JSON and never searches for names itself.
+
+A script derives every list it works over from the data that owns it: plugins and skills from the release or the library config, repos from the GitHub account. A list written out by hand is wrong the day a plugin or a repo is added; a test fails on one (`packages/skills/tests/oneezy-migrate-check.test.mjs`).
 
 ## Comments
 

@@ -1,46 +1,48 @@
 ---
 name: oneezy-migrate
-description: "Apply the breaking and migration notes of third-party skill updates across Justin's repos, or say in one line that none applies. Use after every /oneezy-skills update, upgrade, downgrade or add, and when Justin says 'migrate my repos' (to a version, like 'to Matt 1.3.1') or 'catch up on what upstream changed'."
-argument-hint: "an update report (skills-sync update --json) | <source> [<from>] <to>, e.g. 'matt-pocock 1.3.1'"
+description: "Bring every repo Justin owns in line with the latest skills release: fix each skill name it dropped or renamed, in any plugin, and apply the migration notes of a third-party update, one pull request per repo. Use after every /oneezy-skills run that synced or changed skills, from /oneezy-merge release, and when Justin says 'migrate my repos' (to a version, like 'to Matt 1.3.1') or 'catch up on what upstream changed'."
+argument-hint: "empty for the latest release | a check JSON | an update report (skills-sync update --json) | a source and version, e.g. 'Matt 1.3.1'"
 ---
 
-Apply the consumer-facing notes of an upstream skill update to each of Justin's repos.
+Bring each repo in line with the latest skills release. Two kinds of change reach a repo:
+
+- **Stale names**: a skill name, in any plugin, that the release dropped or renamed. `scripts/check.ts` finds every one. It is a script: take its JSON as the answer and act on it.
+- **Upstream notes**: what a third-party source's changelog asks of its consumers between two versions, such as a renamed convention file. `MIGRATIONS.md` holds one recipe per note.
 
 ## Input
 
-- **An update report** is the Skills Sync `update --json` output that `/oneezy-skills` hands over. Each source in `updated` carries its upstream `changelog` between its `from` and `to` versions. A new source (`from` is null), a null `changelog`, or "no update report" carries no notes.
-- **A range Justin names**: "migrate my repos to Matt 1.3.1" means source `matt-pocock` up to `1.3.1`. Read the notes from the source's `CHANGELOG.md`: shallow-clone its repo (in `skills-sync.json`) at the tag and read the nearest `CHANGELOG.md` at or above its `root`. With no lower version, take every section up to the named one. A recipe only changes a repo where its old convention is still present, so a wide range is safe.
+- **Nothing, or a check JSON** that `/oneezy-skills` or `/oneezy-merge release` hands over: stale names only.
+- **An update report** is the Skills Sync `update --json` output. Each source in `updated` carries its upstream `changelog` between its `from` and `to` versions. A new source (`from` is null) or a null `changelog` carries no notes.
+- **A range Justin names** ("migrate my repos to Matt 1.3.1"): the source in `skills-sync.json` whose name or repository he named, up to that version. Shallow-clone the source's repository at the tag and read the nearest `CHANGELOG.md` at or above its `root`. With no lower version, take every section up to the named one: a recipe changes only a repo where its old convention is still present.
 - **A downgrade** applies its notes in reverse only when Justin asked for that version by number and that version's skills read the old convention. Otherwise report the notes and change nothing.
-
-## Repos
-
-| Repo | Base |
-|---|---|
-| `oneezy/brain` | `dev` |
-| `oneezy/tools` | `dev` |
-| `oneezy/ai-workflow` | `main` |
-| `layerdbiz/tridentcubed` | the base its AGENTS.md names |
-
-Each change lands as a ready pull request into the repo's base; brain, tools and ai-workflow automerge it once checks are green. In oneezy/tools, a change under `packages/skills` is a skill change: land it the way `/oneezy-skills` lands one.
 
 ## Steps
 
-1. **Extract the notes.** Keep only what asks something of a consumer: a breaking change, a migration, a rename, a removal, an "if you have an existing …", or a file or folder convention the skills read or write. Skip changes to a skill's own wording. With no note left, report `no migration notes for <source> <from> → <to>; nothing changed` and stop.
-2. **Match a recipe** in `MIGRATIONS.md`, keyed by source and version. For a note with no recipe, first add one there in the same shape; it lands in oneezy/tools as part of this run.
-3. **Check each repo** for the recipe's **Find**, in a fresh clone of its base branch in a temporary folder. A repo where nothing matches is `no change`.
-4. **Change and land.** In each matching repo, apply the recipe on one branch and run the fast checks its AGENTS.md names. Name the branch, commit and pull request with `/oneezy-naming`; the subject names the source and version. The pull request body names the upstream note it applies and links the source's changelog.
+1. **Run the check**, one shell call beside this file, unless a check JSON came with the request: `node scripts/check.ts --owned`. It reads the latest release and checks the base of every repo Justin's GitHub account owns (`--help` says which); each repo's entry carries the `base` its pull request targets. When `owned.error` says the account's list was refused, as in a cloud session bound to its repos, run it once more with the folders `bash ../oneezy-skills/scripts/branches.sh --list` prints as arguments; every repo outside them is `not reached`. Done when you hold the JSON.
+2. **Plan the name edits.** Per finding in `repos[].findings`:
+   - `leave` set (`history`, `fixture`): a dated record or another tool's fixture keeps the names it was written with. Count it only.
+   - `renamed` or `moved`: `match` becomes `replacement` on that line.
+   - `removed`: rewrite the instruction around the name from what the release ships now (`plugins` lists every name). With no successor, drop the instruction.
+   - `unknown`: a name invoked under a current plugin that no release shipped, often a typo. Report it; edit it only when the line makes the intended skill plain.
+
+   Done when every finding outside `leave` has an edit or a reason.
+3. **Match the upstream notes**, only with an update report or a named range. Keep what asks something of a consumer: a breaking change, a migration, a rename, a removal, an "if you have an existing …", or a file or folder convention the skills read or write. Match each to its recipe in `MIGRATIONS.md`, keyed by source and version; for a note with no recipe, add one there in the same shape, landing with this run. Check each repo's clone for the recipe's **Find**. Done when every note has a recipe and every repo a match or `no change`.
+4. **Land**, one branch and one ready pull request into its `base` per repo with edits. The check's clones hold Markdown only, so clone the base again in full in a temporary folder. Apply the edits, run the fast checks the repo's `AGENTS.md` names, and name the branch, commit and pull request with `/oneezy-naming`; the subject names the release tag, or the source and version. The body lists each name changed (file, line, old → new) and links the upstream note behind each recipe.
+   - A repo an organization owns (`account` is `organization`) is **held** unless Justin's request names it: no pull request. Its report line carries the edits, and his say opens it.
+   - In the repo that holds the library's source (`packages/skills/skills-sync.json`), an edit under `packages/skills` is a skill change: land it the way `/oneezy-skills` lands one.
    - A change under `.github/` waits for Justin's merge, because automerge skips it. Open the pull request and say so.
-   - A repo this session cannot reach (not cloned, not in scope, push refused) is `not reached`, with the change it needs, so another session can run it.
+   - A repo this session cannot clone or push to is `not reached`, with the edits it needs, so another session can land them.
+
+   Done when every repo with edits has its pull request, its held note, or `not reached`.
 
 ## Boundaries
 
-- Port a rename by hand. Re-running a third-party setup skill does not apply it: `/setup-matt-pocock-skills` renames nothing, and its GitHub template writes `gh issue` commands that undo the REST-only `docs/agents/issue-tracker.md` these repos keep.
-- Change what the repo reads today: its own files and live docs. Dated records (`docs/research/`, `.research/`, ADR history, changelogs) and other tools' test fixtures (the skills-viewer examples in oneezy/tools) stay as written.
+- Port an upstream rename by hand. Re-running a source's setup skill renames nothing, and its GitHub template writes `gh issue` commands that undo the REST-only `docs/agents/issue-tracker.md` these repos keep.
 - Third-party skills stay as they are: never edited, deselected or removed to fit a repo. The repo changes, or the note is reported.
-- An own skill that names another repo's file (`skills/oneezy/oneezy-component/references/examples/*` naming Trident's paths) changes in the same oneezy/tools landing as that repo's rename, never before it.
+- An own skill that names another repo's file changes in the same library landing as that repo's rename, never before it.
 
 ## Report
 
-One line per repo, in the table's order: `<repo>: <what changed>, <PR link>`, `no change`, or `not reached (<why>); needs <change>`. When every repo is `no change`, the report is the single line `<source> <from> → <to>: nothing to migrate`. Then one line per note left unapplied, with why.
+One line per repo with edits, in the JSON's order: `<repo>: <n> names changed[, <recipe>], <PR link>`, `<repo>: held; needs <edits>`, or `<repo>: not reached (<why>); needs <edits>`. Then one line counting the repos with no change and the `leave` findings, one line per `unknown` name (repo, file, line), the check's `release.warnings`, and one line per unapplied note with why. When no repo needs an edit, the report is the single line `<release tag>: nothing to migrate`.
 
-Done when every repo in the table is changed and verified, `no change`, or `not reached`, and every unapplied note has a reason.
+Done when every repo in the JSON is changed and verified, held, `no change` or `not reached`, and every unknown name and unapplied note is listed.

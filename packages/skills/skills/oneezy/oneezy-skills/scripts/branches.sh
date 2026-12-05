@@ -9,14 +9,16 @@
 #   --only     only <folder>'s repository (default: here); --others only the git repositories beside it, or inside it
 #              when it holds none; neither flag: both
 #   --budget   no fetch starts after this (default 60 s); each fetch gets $ONEEZY_FETCH_TIMEOUT (default 15 s)
+#   bash branches.sh --list [--only | --others] [<folder>]   those repositories' folders, one a line, and nothing else
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
 
-startup=0 scope=all budget=60 dir=.
+startup=0 scope=all budget=60 dir=. list=0
 while [ $# -gt 0 ]; do
   case $1 in
     --startup) startup=1 ;;
+    --list) list=1 ;;
     --only) scope=session ;;
     --others) scope=others ;;
     --budget) budget=$2; shift ;;
@@ -48,6 +50,10 @@ if [ "$scope" != session ]; then
   done
 fi
 [ ${#repos[@]} -gt 0 ] || exit 0
+if [ $list = 1 ]; then
+  printf '%s\n' "${repos[@]}"
+  exit 0
+fi
 
 count() { [ "$1" = 1 ] && echo "1 $2" || echo "$1 ${3:-$2s}"; }
 some() {

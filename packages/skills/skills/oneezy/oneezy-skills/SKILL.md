@@ -18,7 +18,7 @@ bash <skill-folder>/scripts/sync.sh [args]
 
 ## Session start and skills dev mode
 
-- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), and the install (`scripts/install.sh`), side by side. Run it from the session's folder when Justin asks to catch up now.
+- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and the stale skill names warning. `scripts/start.sh --last` shows the last background sync. Run `start.sh <harness>` from the session's folder when Justin asks to catch up now.
 - `scripts/dev.sh [<plugin id>...]` turns on skills dev mode from another project's `pnpm dev`, run from that project's root out of the tools checkout beside it.
 - `scripts/push-skills.sh`, run by that project's pre-push hook, sends the skill edits waiting in the tools checkout to tools `dev` as a pull request.
 
@@ -61,7 +61,7 @@ Inside ChatGPT no script runs. There, sync, update and missing-skill requests al
 
 ## Rules
 
-- A sync installs the latest release as it is. A source moves only through **Change**, when Justin asks.
+- **Always latest**: every machine and every cloud setup runs Skills Sync as `@latest` and installs the latest release as it is, with no approval step (ADR-0008). A source moves only through **Change**, when Justin asks.
 - On a machine the tool writes three things: the skills block in each harness's global instructions file, one session-start hook entry per harness, and the plugins through each harness's own command. Refresh them by running the script. Leave every other setting and hook as it is, and never hand edit the tool's own.
 - Keep pins, `disable-model-invocation` and dirty work exactly as they are.
 - A **review-only** request is one where Justin asks to see the work first or says not to publish. Do the source, build and tests, open a draft pull request, and stop there: nothing lands, installs or uploads.
@@ -69,6 +69,7 @@ Inside ChatGPT no script runs. There, sync, update and missing-skill requests al
 
 ## Finish
 
-Run the script with `status --json`, even after a failed run, and end with `/oneezy-status` in Skills Sync mode, handing it that output and the output of the commands this run made.
+1. **Migrate.** After a plain sync that installed something (a sync with nothing to install prints nothing), run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
+2. **Status.** Run the script with `status --json`, even after a failed run, and end with `/oneezy-status` in Skills Sync mode, handing it that output, the output of the commands this run made, and the migrate report.
 
-Done when every requested change has landed in `dev` or is held as review-only, every harness this run touched has a verified result or a named blocker, and `/oneezy-status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.
+Done when every requested change has landed in `dev` or is held as review-only, every harness this run touched has a verified result or a named blocker, `/oneezy-migrate` has reported, and `/oneezy-status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.

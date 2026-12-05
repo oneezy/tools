@@ -1,9 +1,10 @@
 # Skills Sync result
 
-This report has its own shape; the five-call budget and the length rule of `STATUS.md` do not apply. It takes two inputs:
+This report has its own shape; the five-call budget and the length rule of `STATUS.md` do not apply. It takes three inputs:
 
 - the canonical script's command, exit code and complete action report, for a run that just happened;
-- the machine's current `status --json`: run `npx --yes @oneezy/skills-sync@latest status --json`, or `scripts/sync.sh status --json` beside `/oneezy-skills`. `status` reads GitHub and the machine and writes nothing, so it is safe here.
+- the machine's current `status --json`: run `npx --yes @oneezy/skills-sync@latest status --json`, or `scripts/sync.sh status --json` beside `/oneezy-skills`. `status` reads GitHub and the machine and writes nothing, so it is safe here;
+- the skill name check: the JSON and the report `/oneezy-migrate` handed over, else, beside this skill, `node ../oneezy-migrate/scripts/check.ts` with the folders `bash ../oneezy-skills/scripts/branches.sh --list` prints, over the checkouts as they are.
 
 Fill missing evidence through the tool's own readbacks. Never rerun a mutation to make the report look successful.
 
@@ -21,10 +22,13 @@ Open the report with one line for the machine, then one green or red line per ha
 Skills Sync: not done (3 red lines, 1 manual step)   (latest oneezy/skills release-17, ae92a54)
 ✅ Codex  plugins from GitHub
 ❌ Claude Code  account plugins: 2 red
-   ! matt-pocock@synced 1.3.0 (latest 1.3.1)
+   ! play@synced 0.54.0 (latest 0.54.1)
    ! global block in /home/justin/.claude/CLAUDE.md is stale (brain); run sync
 ✅ Hermes  plugins from GitHub
 Checkouts: ✅ /home/justin/dev/skills on dev, clean   ❌ /home/justin/dev/tools on feat/x, dirty (2 files)
+Skill names (release-17): ❌ 2 to change in 1 repo
+   ! oneezy/tools: PR #301 (AGENTS.md:12 /oneezy-old → /oneezy-new)
+   14 left as written; unknown: /oneezy-reveiw in oneezy/tools
 Manual steps (1): ...
 ```
 
@@ -33,6 +37,12 @@ Manual steps (1): ...
 - A Codex `hook` with `trusted: false` is green with a manual step (`codex-trust`); it is not red.
 - The release line (top-level `lines`) and each `checkouts` entry with `ok: false` are red on the machine line, not under a harness.
 - Quote the tool's words for red lines; add no advice of your own. The next move for a red line is `sync`, which the line itself says.
+
+## Skill names
+
+One line after the checkouts: `Skill names (<release tag>): ✅ no repo names a dropped or renamed skill`, or ❌ with `counts.change` and the repos they are in. Under a ❌, one line per repo: migrate's pull request, held note or `not reached`, else its first finding (`file:line match → replacement`). Then, in one line, the `leave` count and each `unknown` name with its repo. An `owned.error` is a red line in the tool's words.
+
+On a machine, add the last background skills sync: `bash ../oneezy-skills/scripts/start.sh --last` beside this skill, quoted as it prints.
 
 ## Run evidence
 

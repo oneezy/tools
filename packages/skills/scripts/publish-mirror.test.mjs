@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { mirrorDeletions, mirrorPlan, publishMirror } from "./publish-mirror.mjs";
+import { CHANGES_FILE, mirrorDeletions, mirrorPlan, publishMirror, skillChanges } from "./publish-mirror.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -106,4 +106,45 @@ test("an uncommitted package is refused", () => {
   writeFileSync(join(source, "skills-sync.json"), '{"x":1}');
   const skills = repo({ "a.md": "a" });
   assert.throws(() => publishMirror({ source, skills, build: false, log: () => {} }), /uncommitted/);
+});
+
+test("the record lists every built skill the mirror dropped or renamed, its history first, then what this publish stages", () => {
+  const body = "a skill body long enough for git to follow it when it moves\n".repeat(4);
+  const skills = repo({
+    "skills-sync.json": JSON.stringify({ library: { version: "0.1.0" } }),
+    "plugins/alpha/skills/one/SKILL.md": `${body}one\n`,
+    "plugins/alpha/skills/two/SKILL.md": `${body}two\n`,
+    "plugins/beta/skills/three/SKILL.md": "three\n",
+  });
+  git(skills, "rm", "-q", "plugins/alpha/skills/one/SKILL.md");
+  writeFileSync(join(skills, "skills-sync.json"), JSON.stringify({ library: { version: "0.2.0" } }));
+  git(skills, "add", "-A");
+  git(skills, "commit", "--quiet", "-m", "drop one");
+  mkdirSync(join(skills, "plugins/gamma/skills/deux"), { recursive: true });
+  git(skills, "mv", "plugins/alpha/skills/two/SKILL.md", "plugins/gamma/skills/deux/SKILL.md");
+  const changes = skillChanges(skills, "0.3.0");
+  assert.deepEqual(
+    changes.map(({ library, removed, renamed }) => ({ library, removed, renamed })),
+    [
+      { library: "0.2.0", removed: [{ plugin: "alpha", skill: "one" }], renamed: [] },
+      { library: "0.3.0", removed: [], renamed: [{ plugin: "alpha", skill: "two", toPlugin: "gamma", to: "deux" }] },
+    ],
+  );
+  assert.match(changes[0].date, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("every publish writes the record at the mirror's root, and a mirror with nothing dropped records nothing", () => {
+  const source = repo({ "skills-sync.json": JSON.stringify({ library: { version: "1.2.5" } }), "skills/oneezy/a/SKILL.md": "a" });
+  const skills = repo({ "skills/oneezy/a/SKILL.md": "old", "plugins/oneezy/skills/a/SKILL.md": "built", "plugins/oneezy/skills/b/SKILL.md": "b" });
+  git(skills, "rm", "-q", "plugins/oneezy/skills/b/SKILL.md");
+  git(skills, "commit", "--quiet", "-m", "drop b");
+  publishMirror({ source, skills, build: false, log: () => {} });
+  const record = JSON.parse(readFileSync(join(skills, CHANGES_FILE), "utf8"));
+  assert.equal(record.schema, 1);
+  assert.deepEqual(record.changes.map((c) => c.removed), [[{ plugin: "oneezy", skill: "b" }]]);
+  assert.match(git(skills, "show", "--stat", "HEAD"), /skill-changes\.json/);
+
+  const empty = repo({ "plugins/oneezy/skills/a/SKILL.md": "built" });
+  publishMirror({ source, skills: empty, build: false, log: () => {} });
+  assert.deepEqual(JSON.parse(readFileSync(join(empty, CHANGES_FILE), "utf8")).changes, []);
 });
