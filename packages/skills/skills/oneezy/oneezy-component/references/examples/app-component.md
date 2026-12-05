@@ -8,15 +8,12 @@ An app component is the app's own piece. It starts by importing the library piec
 - **Props extend the library piece's**: `PanelGroupProps extends AccordionProps`, and `...props` passes every Accordion prop straight through, so the place that shows it sets its look. When an app prop would shadow a library prop (`icon` is the Accordion's chevron), the app prop takes a name of its own (`badge`).
 - **A home by place.** `src/lib/panel/` holds the panel's pieces together, and every file starts with its place: `panel-group.svelte`, `panel.utils.ts`. The app's barrel exports every name in `src/lib`, so exported functions start with the place too (`toPanelTally`): a bare `toTally` already belonged to the Activity.
 - **Theme colours only**: `text-base-950-50` (one shade in light mode, another in dark), `text-base-500`, `bg-primary/10 text-primary`. A palette colour (`slate-800`, `white`) skips the theme.
-- **Logic in a utility beside it**, named functions with one-line comments, the private helper unexported (`isDone`).
+- **Logic in a utility beside it**, named functions with one-line doc comments on the exports, the private helper unexported (`isDone`).
 
 ## `apps/app/src/lib/panel/panel-group.svelte`
 
 ```svelte
 <script lang="ts">
-	// One folding section of an Edit panel: a photo group, a time log day, a transport stop. The folding is the
-	// library's Accordion; this file adds only what the app knows: the badge, the section's name and how much of it
-	// is filled in. Every other Accordion prop passes straight through, so the place that shows it sets its look.
 	import { Accordion, Icon, type AccordionProps } from '@layerd/ui';
 	import { toPanelTally } from './panel.utils';
 
@@ -65,10 +62,6 @@ An app component is the app's own piece. It starts by importing the library piec
 ## `apps/app/src/lib/panel/panel.utils.ts`
 
 ```ts
-// How much of a panel's section is filled in, said the way a panel says it: "2 of 7 complete". Every input a person
-// fills in counts once, and it is done when it holds something: words, a pick, a list with something in it, or a
-// plain yes. The app's barrel exports every name in src/lib, so each one starts with its place (`panel`).
-
 /** How many of a section's values hold something, of all of them. */
 export type PanelTallyType = { done: number; total: number };
 

@@ -29,6 +29,16 @@ Justin's rule, 2026-12-04:
 
 One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py` is new Python. It replaced `Run-Installer.ps1`, whose signer check and elevation prompt are Windows API calls that neither shell nor Node can make, and the engine that runs it is Python.
 
+## Comments
+
+Justin's rule, 2026-12-05 (#279): the code tells the story. A name, a type, a named function or a test carries what a comment would say, and code holds three kinds of comment:
+
+- **Doc comments**: a `/** */` block on a declaration (JSDoc, TSDoc) and a Python docstring. Editors, story and props panels read them.
+- **Directives a tool reads**: a shebang, `@ts-expect-error`, an `oxlint-disable` line, `svelte-ignore`, `shellcheck`, a generated-file marker, a license header.
+- **A why the code cannot show**: a fact about the world outside our code, such as a Windows, Git Bash or harness quirk, an external API's behaviour, or a magic number's source. One line where it fits, beside the code it explains.
+
+A surprise in our own code is a reason to reshape the code. History (who decided, when, which ticket) lives in the commit and the issue. A comment inside a fixture, a snapshot or a string is data and stays as it is.
+
 ## Generated output is never edited by hand
 
 The oneezy/skills mirror, `plugins/`, `dist/`, the marketplace catalogs and the `.agents/skills` and `.claude/skills` links are all written by a tool. Whatever is edited there is overwritten. Fix the source under `packages/`, or the generator, and run it again.
