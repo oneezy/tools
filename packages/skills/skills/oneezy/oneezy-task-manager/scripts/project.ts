@@ -314,7 +314,6 @@ interface OwnerRepo {
   isFork: boolean;
   defaultBranchRef: { name: string } | null;
 }
-// Read-only. Archived repos and forks are left out unless `all`.
 export async function ownerStatus(api: Api, owner: string, all = false): Promise<RepoState[]> {
   const rows: RepoState[] = [];
   let after: string | null = null;

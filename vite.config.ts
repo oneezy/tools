@@ -1,11 +1,5 @@
 import { defineConfig } from "vite-plus";
 
-// Workspace root. `pnpm build|test|check` run every package's script of that name through
-// Vite Task (`vp run -r`), in dependency order; `pnpm check` runs `vp check` here first.
-// `pnpm dev` prepares the CLI/engine, then runs the skills watcher and viewer together.
-//
-// `vp check` = Oxfmt + Oxlint + type checks for the JS/TS in every package. Markdown, copied
-// fixtures, generated examples and the skills-viewer page templates are left as written.
 const untouched = [
   "**/dist/**",
   "**/.svelte-kit/**",
@@ -16,9 +10,8 @@ const untouched = [
   "packages/skills-viewer/examples/**",
   "packages/skills-viewer/templates/**",
   "packages/skills-sync/test/fixtures/**",
-  // Imported skill content keeps its formatting and its own Node behavior tests.
   "packages/skills/**",
-  // Task Manager's authored TypeScript runs directly from its portable skill.
+  // Task Manager's TypeScript stays checked: each parent folder is un-ignored so the negation reaches it.
   "!packages/skills/skills",
   "!packages/skills/skills/oneezy",
   "!packages/skills/skills/oneezy/oneezy-task-manager",

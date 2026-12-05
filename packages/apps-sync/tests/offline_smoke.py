@@ -19,7 +19,6 @@ def audit(event, args):
                        "System32/WindowsPowerShell/v1.0/powershell.exe")
         if executable is None and isinstance(argv, str) and argv.lower().startswith(expected.lower()):
             executable = expected
-        # Only the fixed inbox Windows metadata query. Linux must not spawn anything.
         if os.name != "nt" or not str(executable).lower().endswith("windowspowershell\\v1.0\\powershell.exe"):
             forbidden.append(str(executable))
             raise AssertionError("Unexpected inventory process: " + str(executable))

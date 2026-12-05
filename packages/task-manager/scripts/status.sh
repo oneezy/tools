@@ -1,62 +1,4 @@
 #!/usr/bin/env bash
-# Move issues' Status on the repo's GitHub Project from one git event.
-# Driven by .github/workflows/task-manager.yml (this repo hosts it; other repos call it). Every input is an environment variable, so it runs
-# by hand too:   REPO=oneezy/tools EVENT=issues ACTION=assigned ISSUE=17 DRY_RUN=1 packages/task-manager/scripts/status.sh
-#
-# Inputs (env):
-#   REPO                owner/name (default: the current clone)
-#   EVENT               issues | create | pull_request | pull_request_review | push | start | workflow_dispatch
-#   ACTION              the event's action: assigned unassigned reopened labeled opened ready_for_review
-#                       converted_to_draft closed submitted
-#   ISSUE               issue number                      (issues, start)
-#   LABEL               the label just added              (issues labeled)
-#   REF_TYPE, REF       "branch" and the branch name      (create)
-#   PR                  pull request number               (pull_request, pull_request_review)
-#   PR_BASE             the pull request's base branch    (pull_request)
-#   PR_DRAFT            true | false                      (pull_request)
-#   PR_MERGED           true | false                      (pull_request closed)
-#   REVIEW_STATE        approved | changes_requested | commented   (pull_request_review)
-#   PUSH_REF            refs/heads/<branch>               (push)
-#   PUSH_BEFORE, PUSH_AFTER  the branch's commit before and after the push   (push)
-#   START               issue number to move to In Progress               (workflow_dispatch)
-#   BACKFILL            true recomputes every board item from git facts   (workflow_dispatch)
-#   INTEGRATION_BRANCH  merging into it closes the linked issues; default dev
-#   RELEASE_BRANCH      pushing to it moves Done to Complete; default main
-#   STAGING_BRANCH      pull requests merge into it first and reach INTEGRATION_BRANCH by a push; empty by default
-#   DRY_RUN             1 prints every move and writes nothing
-#
-# The rules, decided on oneezy/tools#7 (section 3):
-#   issue assigned                       -> Next Up      from Todo or no Status
-#   issue unassigned, nobody left        -> Todo         from Next Up, In Progress, Review
-#   branch <type>/<n>-<slug> created     -> In Progress  from Todo, Next Up or no Status
-#   start (EVENT=start, or a dispatch with start=<n>)  -> In Progress  from Todo, Next Up or no Status;
-#                                           the line an agent runs when it begins a ticket with no numbered branch
-#   PR opened as a draft                 -> In Progress  for its linked issues, from Todo, Next Up or no Status
-#   PR opened (not draft) or ready       -> Review       for its linked issues, skipping wayfinder:research
-#   PR to draft, or changes requested    -> In Progress  from Review
-#   PR merged into INTEGRATION_BRANCH    -> the linked issues are closed (needs-changes removed), then Done
-#   push to INTEGRATION_BRANCH, with STAGING_BRANCH set
-#                                        -> the same close and Done for every PR merged into STAGING_BRANCH whose
-#                                           merge commit the push brings (in PUSH_BEFORE...PUSH_AFTER); a push with no
-#                                           earlier commit (new branch) or one GitHub cannot compare (rewritten) closes nothing
-#   push to RELEASE_BRANCH               -> Complete     for every Done item
-#   issue reopened or labeled needs-changes  -> In Progress
-#   backfill                             -> an open ticket follows its pull requests and branches first, strongest
-#                                           first: a merged PR whose merge commit is in INTEGRATION_BRANCH closes it,
-#                                           then Done; a PR merged into STAGING_BRANCH, not in INTEGRATION_BRANCH yet,
-#                                           Review; an open PR, Review (ready) or In Progress (draft); a pushed
-#                                           numbered branch, In Progress from Todo, Next Up or none. A needs-changes
-#                                           ticket skips its merged PRs. With none of these:
-#                                           closed: Done; open and assigned: Next Up from Todo or none;
-#                                           open and unassigned with no Status: Todo; everything else kept
-# A PR's linked issues are its closing references plus the issue its branch is named after, when that number is an
-# issue of this repository: a branch named after another repo's issue or after a pull request is skipped, not failed on.
-# GitHub fills closing references only for PRs into the default branch, so when a PR has none, "Closes #n" (also
-# close/closed, fix/fixes/fixed, resolve/resolves/resolved, any case, optional colon) in its body counts, checked the
-# same way as the branch's number.
-# Closed issues are never moved except to Done or Complete; wayfinder maps and phases are never moved.
-# Milestones are never touched: a task joins a phase by taking the phase's Milestone (oneezy/tools#77).
-# Needs: gh with a token that can write the project (PROJECT_PAT in CI). No jq: gh's --jq does the parsing.
 set -euo pipefail
 
 say() { printf '%s\n' "$*"; }
@@ -71,10 +13,7 @@ STAGING_BRANCH="${STAGING_BRANCH:-}"
 DRY_RUN="${DRY_RUN:-}"
 export NAME
 
-# ---------------------------------------------------------------- the project
-
-# The open project linked to the repo: the one titled after the repo when there is one, else the first.
-# The read is captured before it is split, so a refused token stops the run here instead of leaving an empty project.
+# Captured first: a gh failure inside read's here-string would not trip set -e.
 load_project() {
   local row
   row=$(gh api graphql -f owner="$OWNER" -f name="$NAME" -f query='
@@ -98,7 +37,6 @@ option_id() {
   printf '%s' "$id"
 }
 
-# issue_info <n>: item_id, status, state, node_id, labels (csv), assignee count. "-" where empty.
 issue_info() {
   gh api graphql -f owner="$OWNER" -f name="$NAME" -F number="$1" -f query='
     query($owner:String!,$name:String!,$number:Int!){ repository(owner:$owner,name:$name){
@@ -129,8 +67,6 @@ set_status() {
         value:{singleSelectOptionId:$option}}){ projectV2Item{ id } } }' --jq .data.updateProjectV2ItemFieldValue.projectV2Item.id >/dev/null
 }
 
-# move <n> <to> [<from>...]: set Status to <to> when the current Status is one of <from>; "-" means
-# no Status yet; no <from> means from anywhere. Adds the issue to the board when it is missing.
 move() {
   local n=$1 to=$2; shift 2
   local item status state node labels assignees info
@@ -153,7 +89,7 @@ move() {
   say "moved #$n: $status -> $to"
 }
 
-has_label() { # has_label <n> <label>
+has_label() {
   local labels
   labels=$(issue_info "$1") || die "could not read #$1"
   labels=$(printf '%s\n' "$labels" | cut -f5)
@@ -161,15 +97,11 @@ has_label() { # has_label <n> <label>
   return 1
 }
 
-# ---------------------------------------------------------------- pull requests and branches
-
-branch_issue() { # branch_issue <ref>: the n in <type>/<n>-<slug>, or nothing
+branch_issue() {
   printf '%s\n' "$1" | sed -nE 's#^[A-Za-z][A-Za-z0-9_-]*/([0-9]+)(-.*)?$#\1#p'
 }
 
-# is_issue <n>: true when #n is an issue of REPO, open or closed, that is, when issue_info can read it. A branch may
-# be named after an issue of another repository or after a pull request; GraphQL's issue(number:) answers "Could not
-# resolve to an Issue" for both, which would otherwise fail the run. Any other failure (token, network) still stops it.
+# A branch may name a pull request or another repo's issue; GraphQL answers "Could not resolve to an Issue" for both.
 is_issue() {
   local err
   err=$(issue_info "$1" 2>&1 >/dev/null) && return 0
@@ -177,21 +109,19 @@ is_issue() {
   die "$err"
 }
 
-skip_branch() { # skip_branch <n> <ref>: the line for a branch number that is not an issue here
+skip_branch() {
   say "skipped #$1: not an issue of $REPO (branch $2)"
 }
 
-body_issues() { # body_issues <text>: the n of every closing keyword followed by #n, as GitHub reads them
+body_issues() {
   printf '%s\n' "$1" \
     | grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+#[0-9]+' \
     | grep -oE '[0-9]+$' || true
 }
 
-linked_issues() { # linked_issues <pr>: closing references plus the branch's issue when it is one of REPO's, unique, ascending
-  # gh prints the closing references (digits), the head branch, then "body:" and the body on one line (a branch name
-  # can hold neither ":" nor spaces). GitHub validated the closing references; the branch's number and, when there are
-  # no closing references, the body's numbers go through is_issue, and a skipped one is reported on stderr because
-  # stdout is the list. Call it as `linked=$(linked_issues "$PR") || exit 1`: a failed read then stops the run.
+# GitHub fills closingIssuesReferences only for PRs into the default branch; without any, the body's closing keywords count.
+linked_issues() {
+  # "body:" cannot start a branch name (git refuses ":"), so it marks the body line.
   local line n closing=""
   {
     gh api graphql -f owner="$OWNER" -f name="$NAME" -F number="$1" -f query='
@@ -214,16 +144,16 @@ linked_issues() { # linked_issues <pr>: closing references plus the branch's iss
   } | sort -un
 }
 
-to_review() { # to_review <n>: Review, unless the ticket is research
+to_review() {
   if has_label "$1" wayfinder:research; then say "kept  #$1: wayfinder:research never goes to Review"; return 0; fi
   move "$1" Review "-" Todo "Next Up" "In Progress"
 }
 
-start_work() { # start_work <n>: In Progress, the same step a numbered branch takes
+start_work() {
   move "$1" "In Progress" "-" Todo "Next Up"
 }
 
-close_merged() { # close_merged <n> <pr>
+close_merged() {
   local state
   state=$(issue_info "$1") || die "could not read #$1"
   state=$(printf '%s\n' "$state" | cut -f3)
@@ -235,11 +165,6 @@ close_merged() { # close_merged <n> <pr>
   move "$1" Done
 }
 
-# ---------------------------------------------------------------- a push that lands the staging branch
-
-# new_commits: every commit PUSH_AFTER brings over PUSH_BEFORE, one SHA per line, from GitHub's compare (paged, so a
-# large push is read whole). Answers 3 when GitHub cannot compare the two (a rewritten branch); any other failure
-# stops the run.
 new_commits() {
   local page=1 total="" got=0 out err
   while :; do
@@ -260,8 +185,6 @@ new_commits() {
   done
 }
 
-# land_staged: a push to INTEGRATION_BRANCH closes what every pull request merged into STAGING_BRANCH links, once the
-# push brings that pull request's merge commit; a merge commit already in PUSH_BEFORE was handled by an earlier push.
 land_staged() {
   local commits page=1 rows pr sha merged landed=0 linked n rc=0
   case "${PUSH_BEFORE:-}" in ''|*[!0]*) ;; *)
@@ -291,9 +214,6 @@ land_staged() {
   say "landed $landed pull request(s) from $STAGING_BRANCH on push to $INTEGRATION_BRANCH"
 }
 
-# ---------------------------------------------------------------- whole-board passes
-
-# items: item_id, status, issue number, state, assignee count; one line per issue on the board
 items() {
   gh api graphql --paginate -f id="$PROJECT_ID" -f query='
     query($id:ID!,$endCursor:String){ node(id:$id){ ... on ProjectV2{
@@ -305,7 +225,7 @@ items() {
           | [.id, (.fieldValueByName.name // "-"), .content.number, .content.state, .content.assignees.totalCount] | @tsv'
 }
 
-promote() { # every Done item -> Complete
+promote() {
   local item status n state a moved=0 board
   board=$(items) || die "could not read the board"
   while IFS=$'\t' read -r item status n state a; do
@@ -316,10 +236,6 @@ promote() { # every Done item -> Complete
   say "promoted $moved item(s) to Complete on push to $RELEASE_BRANCH"
 }
 
-# git_facts: the pull requests and numbered branches backfill reads. Sets LINKS, one line per pull request and ticket
-# it works on ("<n> <pr> <merged|draft|ready> <base> <merge sha>", tab-separated; a closed unmerged PR is left out),
-# and BRANCHES, ",<n>,..." for every pushed <type>/<n>-<slug> branch. A PR works on its branch's number and on the
-# issues its body closes; "Refs #n" is not one of them.
 git_facts() {
   local page=1 rows pr head base state draft merged sha body kind n count
   LINKS=""
@@ -351,7 +267,7 @@ git_facts() {
   done
 }
 
-in_integration() { # in_integration <sha>: true when INTEGRATION_BRANCH holds the commit (compare is identical or behind)
+in_integration() {
   local out
   if ! out=$(gh api "repos/$REPO/compare/$INTEGRATION_BRANCH...$1" --jq .status 2>&1); then
     case "$out" in *"HTTP 404"*|*"Not Found"*|*"No common ancestor"*) return 1 ;; esac
@@ -361,8 +277,6 @@ in_integration() { # in_integration <sha>: true when INTEGRATION_BRANCH holds th
   return 1
 }
 
-# git_status <n> <labels> <status>: what git says about open ticket #n, strongest first. Prints "close <pr>", a
-# Status, "keep" (git found work, the ticket stays), or nothing (git knows nothing; today's rules apply).
 git_status() {
   local n=$1 labels=$2 status=$3 links pr kind base sha skip_merged="" to=""
   links=$(printf '%s' "$LINKS" | awk -F'\t' -v n="$n" '$1 == n')
@@ -388,8 +302,7 @@ git_status() {
   printf '%s\n' "$to"
 }
 
-# from_git <n> <labels> <status>: apply git_status. Sets DECIDED when git decided the ticket, empty to fall back to
-# today's rules. Call it as a plain command, never as a condition, so set -e still stops a failed write inside it.
+# Call it as a plain command, never as a condition: set -e is off inside a condition.
 from_git() {
   local got
   DECIDED=""
@@ -430,7 +343,6 @@ backfill() {
     [ -n "$to" ] || continue
     if [ -n "$DRY_RUN" ]; then say "would move #$n: $status -> $to"; else set_status "$item" "$(option_id "$to")"; say "moved #$n: $status -> $to"; fi
   done <<<"$board"
-  # Open issues not on the board yet (Auto-add off, or older than the project).
   while IFS=$'\t' read -r n a labels; do
     [ -n "$n" ] || continue
     case "$seen" in *,"$n",*) continue ;; esac
@@ -440,8 +352,6 @@ backfill() {
   done <<<"$open"
   say "backfill done"
 }
-
-# ---------------------------------------------------------------- dispatch
 
 load_project
 say "project #$PROJECT_NUMBER for $REPO; event $EVENT/${ACTION:-}"

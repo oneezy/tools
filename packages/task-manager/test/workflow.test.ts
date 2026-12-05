@@ -7,7 +7,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { FakeGitHub } from "./fixtures/github.js";
 import { run } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/main.ts";
 import type { Context } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/types.ts";
-import { parsePhases, syncRoadmap } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/steps/roadmap.ts";
+import {
+  parsePhases,
+  readRoadmap,
+  syncRoadmap,
+} from "../../skills/skills/oneezy/oneezy-task-manager/scripts/steps/roadmap.ts";
 import { setEstimate } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/steps/backlog.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -78,6 +82,23 @@ describe("roadmap", () => {
     expect(phases[0].text).toContain("### Child");
     expect(phases[0].first).toBe("Text.");
     expect(() => parsePhases("## Phase 1 - A\n## Phase 1 - B")).toThrow("Duplicate");
+  });
+  it("reads a GitHub blob URL from raw content without sending a credential", async () => {
+    const requests: { url: string; headers?: HeadersInit }[] = [];
+    const roadmap = await readRoadmap(
+      "https://github.com/acme/widgets/blob/main/roadmap.md",
+      async () => {
+        throw new Error("must not invoke gh");
+      },
+      async (url, options) => {
+        requests.push({ url: url as string, headers: options?.headers });
+        return new Response("## Phase 1 - Start");
+      },
+    );
+    expect(roadmap.text).toBe("## Phase 1 - Start");
+    expect(requests).toEqual([
+      { url: "https://raw.githubusercontent.com/acme/widgets/main/roadmap.md", headers: undefined },
+    ]);
   });
   it("creates once, keeps human dates/milestones and updates changed source bodies", async () => {
     const { api, ctx } = fixture();

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Syntax-checks each file by its extension and runs none of them:
-#   .sh with bash -n, .py compiled in memory through python.mjs (py_compile would write __pycache__ into a skill),
-#   .mjs and .js with node --check.
-# From a package: node ../../scripts/git-bash.mjs ../../scripts/syntax-check.sh <file>...
 set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -18,6 +14,7 @@ for file in "$@"; do
     failed=$((failed + 1))
     continue
   fi
+  # .py compiles in memory: py_compile would write __pycache__ into a skill.
   case "${file,,}" in
     *.sh) "$BASH" -n "$file" ;;
     *.py) node "$here/python.mjs" -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec")' "$file" ;;

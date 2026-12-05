@@ -41,8 +41,6 @@ export interface RunOptions {
   automation?: boolean;
 }
 
-// Dependency order is explicit: project -> backlog -> board -> roadmap -> import/
-// backfill -> caller/dispatch. Each await completes before the next module runs.
 export async function run(ctx: Context, options: RunOptions): Promise<unknown> {
   const source = options.source ? await readRoadmap(options.source) : undefined;
   if (source) parsePhases(source.text); // Validate before the first possible write.
