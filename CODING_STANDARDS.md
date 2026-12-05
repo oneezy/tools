@@ -31,7 +31,7 @@ One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py
 
 A script that runs on its own (a session-start hook, a git hook, a task inside `pnpm dev`) never stands in the way of what started it:
 
-- Every step that can hang has a time limit, and the whole run ends inside its hook's timeout.
+- Every step that can hang has a time limit, and the run its hook waits for ends inside the hook's timeout. Work that needs longer runs detached under a limit of its own and reports at the next run, as the session start's skills sync does.
 - A problem is one line starting `warning:`, saying what was left undone; the script still exits 0.
 - It leaves work alone: a folder on a feature branch or with changes stays as it is, and it never rebases, forces, stashes, resets or runs `git clean`. It deletes only what is provably elsewhere, and prints how to get it back.
 - It is tested in `pnpm test` against throwaway repositories, run through bash as the hook runs it.
@@ -46,7 +46,7 @@ A script derives every list it works over from the data that owns it: plugins an
 
 Justin's rule, 2026-12-04 (#279): the code tells the story. A name, a type, a named function or a test carries what a comment would say, and code holds three kinds of comment:
 
-- **Docs**: every `/** */` block (JSDoc, TSDoc), a Python docstring, and a script's usage header (its command line, flags and exit codes) when it has no `--help`. Editors, story and props panels, and people running the script read them.
+- **Docs**: every `/** */` block (JSDoc, TSDoc), a Python docstring, and a script's header: what it does and what it leaves alone, plus its command line, flags and exit codes when it has no `--help`. Editors, story and props panels, and people running the script read them.
 - **Directives a tool reads**: a shebang, `@ts-expect-error`, an `oxlint-disable` line, `svelte-ignore`, `shellcheck`, a generated-file marker, a license header.
 - **A why the code cannot show**: a fact about the world outside our code, such as a Windows, Git Bash, browser or library quirk, an external API's behaviour, a magic number's source, or why an empty `catch` may drop its error; and a security or privacy rule a reader must not break. One line where it fits, beside the code it explains.
 
