@@ -29,7 +29,7 @@ A **flow** is a path through several skills that one kind of work travels.
    3. **Land** it with `/oneezy-merge`: empty opens a pull request for review, `into dev` merges, `release` promotes `dev` to `main`. It acts, then reports through `/oneezy-status`, which only reads.
 
    Work runs in the cloud unless AGENTS-GLOBAL's **Where work runs** says otherwise.
-3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. When an update carries migration notes, `/oneezy-migrate` changes his repos to match. A library change reaches his harnesses after his `/oneezy-merge release`.
+3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After every sync or change, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-merge release`, which runs the same check across his repos first.
 4. **Run a repo's board.** `/oneezy-task-manager` sets up or repairs the backlog, board and roadmap; `/oneezy-estimate` sizes and ranks the tickets on it.
 5. **Brain.** `/oneezy-brain` is the Brain's only reader and writer. `/oneezy-status` renders its agenda, and `/oneezy-meeting` reads Brain through it.
 
@@ -47,7 +47,7 @@ A **flow** is a path through several skills that one kind of work travels.
 | `/oneezy-estimate` | Justin | backfill sizes and ranks on a repo's GitHub issues; the board's workflow runs it as issues open |
 | `/oneezy-meeting` | agent | a standup, refinement, planning, review, retro, quarterly or yearly report |
 | `/oneezy-merge` | Justin | open a pull request, merge one into a branch, or release `dev` to `main` |
-| `/oneezy-migrate` | agent | after a skills update, apply upstream's migration notes to his repos |
+| `/oneezy-migrate` | agent | fix skill names a release dropped or renamed, and apply upstream's migration notes, in every repo he owns |
 | `/oneezy-naming` | agent | any title or name: issue, branch, commit, pull request, release, chat, worktree |
 | `/oneezy-remote` | Justin | start, resume, stop or list background Claude threads on his PC |
 | `/oneezy-skills` | agent | sync, update, add or remove skills and plugins; the playground; a missing skill; ChatGPT plugins |

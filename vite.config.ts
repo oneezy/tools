@@ -11,13 +11,16 @@ const untouched = [
   "packages/skills-viewer/templates/**",
   "packages/skills-sync/test/fixtures/**",
   "packages/skills/**",
-  // Task Manager's TypeScript stays checked: each parent folder is un-ignored so the negation reaches it.
+  // The TypeScript inside skills stays checked: each parent folder is un-ignored so the negation reaches it.
   "!packages/skills/skills",
   "!packages/skills/skills/oneezy",
   "!packages/skills/skills/oneezy/oneezy-task-manager",
   "!packages/skills/skills/oneezy/oneezy-task-manager/scripts",
   "!packages/skills/skills/oneezy/oneezy-task-manager/scripts/steps",
   "!packages/skills/skills/oneezy/oneezy-task-manager/scripts/**/*.ts",
+  "!packages/skills/skills/oneezy/oneezy-migrate",
+  "!packages/skills/skills/oneezy/oneezy-migrate/scripts",
+  "!packages/skills/skills/oneezy/oneezy-migrate/scripts/*.ts",
   "pnpm-lock.yaml",
   // workflow files change only through a person's merge (automerge skips .github/)
   ".github/**",

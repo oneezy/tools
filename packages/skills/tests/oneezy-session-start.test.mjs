@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, delimiter, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -333,57 +333,140 @@ function dirnameOf(command) {
   return r.stdout.trim();
 }
 
-test('start.sh runs the three jobs, the session repository first, and installs after the branches moved', () => {
+/** Waits until the background skills sync start.sh detached has written skills.done and let its lock go. */
+function settled(m, timeout = 30_000) {
+  const state = m.env.ONEEZY_SESSION_START_STATE;
+  const done = join(state, 'skills.done');
+  for (const until = Date.now() + timeout; Date.now() < until; ) {
+    const at = existsSync(done) ? statSync(done).mtimeMs : 0;
+    if (at > (m.settled ?? 0) && !existsSync(join(state, 'skills.lock'))) return (m.settled = at);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  assert.fail('the background skills sync did not finish');
+}
+const echoCli = (m) => {
+  const cli = join(m.root, 'fake-cli.mjs');
+  writeFileSync(cli, "console.log('sync ' + process.argv.slice(2).join(' '))\n");
+  return cli;
+};
+
+test('start.sh runs the session and the repositories beside it, installs after the branches moved, and shows the sync next time', () => {
   const m = machine();
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
   const other = repo(m, 'other', {on: 'dev'});
   advance(m, app, 'next', 'package.json', '{}\n');
   stub(m, 'vp', 'mkdir -p node_modules && touch node_modules/.modules.yaml');
-  const cli = join(m.root, 'fake-cli.mjs');
-  writeFileSync(cli, "console.log('sync ' + process.argv.slice(2).join(' '))\n");
-  const out = bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {
-    cwd: app.work,
-    input: '{"session_id":"x","source":"startup","hook_event_name":"SessionStart"}',
-    env: {SKILLS_SYNC_CLI: cli},
-  });
+  const start = () =>
+    bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {
+      cwd: app.work,
+      input: '{"session_id":"x","source":"startup","hook_event_name":"SessionStart"}',
+      env: {SKILLS_SYNC_CLI: echoCli(m)},
+    });
+  const out = start();
   const lines = out.trim().split('\n');
   assert.equal(head(m, app.work), 'next');
   assert.equal(head(m, other.work), 'next');
   assert.match(lines[0], /\/app: .*switched from dev to next/);
   assert.match(out, /\/app: dependencies installed/);
   assert.match(out, /\/other: .*switched from dev to next/);
-  assert.equal(lines.at(-1), 'sync hook');
+  assert.doesNotMatch(out, /sync hook/);
+  settled(m);
+  assert.equal(start().trim().split('\n')[0], 'sync hook');
+  settled(m);
+  const heldByAnotherSync = join(m.env.ONEEZY_SESSION_START_STATE, 'skills.lock');
+  mkdirSync(heldByAnotherSync);
+  assert.match(start(), /^sync hook$/m);
+  assert.doesNotMatch(start(), /sync hook/);
+  rmSync(heldByAnotherSync, {recursive: true});
+});
+
+test('a slow or hung skills sync never delays or fails the session start', () => {
+  const m = machine();
+  const t = tools(m);
+  const marks = join(m.root, 'syncs');
+  const cli = join(m.root, 'hung-cli.mjs');
+  writeFileSync(cli, `import {appendFileSync} from 'node:fs';\nappendFileSync(${JSON.stringify(marks)}, 'x');\nsetTimeout(() => {}, 60_000);\n`);
+  const env = {SKILLS_SYNC_CLI: cli, ONEEZY_SKILLS_SYNC_LIMIT: '4'};
+  for (let i = 0; i < 2; i++) {
+    const started = Date.now();
+    const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env});
+    assert.ok(Date.now() - started < 5_000, `start ${i + 1} took ${Date.now() - started} ms`);
+    assert.equal(out, '');
+  }
+  settled(m);
+  assert.equal(readFileSync(marks, 'utf8'), 'x', 'a second start did not sync beside the first');
+  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env: {SKILLS_SYNC_CLI: echoCli(m)}});
+  assert.match(out, /^warning: skills sync did not finish in 4 s; the next session start runs it again$/m);
+  settled(m);
+});
+
+test('a failed sync is one warning at the next start, and --last shows the last run any time', () => {
+  const m = machine();
+  const t = tools(m);
+  const cli = join(m.root, 'failing-cli.mjs');
+  writeFileSync(cli, "console.log('red line'); process.exit(3)\n");
+  const start = (env) => bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env});
+  assert.match(bash(m, join(t.scripts, 'start.sh'), ['--last']), /no run recorded on this machine yet/);
+  assert.equal(start({SKILLS_SYNC_CLI: cli}), '');
+  settled(m);
+  const last = bash(m, join(t.scripts, 'start.sh'), ['--last']);
+  assert.match(last, /skills sync: last finished 0 min ago, exit 3/);
+  assert.match(last, /red line\nwarning: skills sync ended with exit 3/);
+  assert.match(start({SKILLS_SYNC_CLI: echoCli(m)}), /red line\nwarning: skills sync ended with exit 3/);
+  settled(m);
+  assert.match(bash(m, join(t.scripts, 'start.sh'), ['--last']), /exit 0\nsync hook/);
 });
 
 test('a job still running when the budget is spent is one warning line, and start.sh ends on time', () => {
   const m = machine();
   const t = tools(m);
-  const cli = join(m.root, 'slow-cli.mjs');
-  writeFileSync(cli, "setTimeout(() => console.log('late'), 20_000)\n");
+  const app = repo(m, 'app', {on: 'dev'});
+  write(join(app.work, 'package.json'), '{}\n');
+  const installWhoseChildKeepsItsOutputOpen = 'sleep 30 &';
+  stub(m, 'vp', installWhoseChildKeepsItsOutputOpen);
   const started = Date.now();
-  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env: {SKILLS_SYNC_CLI: cli, ONEEZY_SESSION_START_BUDGET: '3'}});
-  assert.ok(Date.now() - started < 15_000, `took ${Date.now() - started} ms`);
-  assert.match(out, /warning: skills sync did not finish in 3 s; the next session start runs it again/);
+  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: app.work, env: {SKILLS_SYNC_CLI: echoCli(m), ONEEZY_SESSION_START_BUDGET: '14'}});
+  assert.ok(Date.now() - started < 20_000, `took ${Date.now() - started} ms`);
+  assert.match(out, /warning: this repository's branches and install did not finish in 14 s; the next session start runs it again/);
+  settled(m);
 });
 
-test('in a cloud session only the skills job runs', () => {
+test('in a cloud session only the skills sync and the name check run', () => {
   const m = machine();
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
-  const cli = join(m.root, 'fake-cli.mjs');
-  writeFileSync(cli, "console.log('sync ' + process.argv.slice(2).join(' '))\n");
-  const out = bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {cwd: app.work, env: {SKILLS_SYNC_CLI: cli, CLAUDE_CODE_REMOTE: 'true'}});
-  assert.equal(out.trim(), 'sync hook');
+  const env = {SKILLS_SYNC_CLI: echoCli(m), CLAUDE_CODE_REMOTE: 'true'};
+  assert.equal(bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {cwd: app.work, env}), '');
+  settled(m);
+  assert.equal(bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {cwd: app.work, env}).trim(), 'sync hook');
   assert.equal(head(m, app.work), 'dev');
+  settled(m);
 });
 
-test('a second session start does not sync the skills while the first one does', () => {
+test("the session start warns once when the session's repository names a skill the latest release dropped", () => {
   const m = machine();
   const t = tools(m);
-  mkdirSync(join(m.env.ONEEZY_SESSION_START_STATE, 'skills.lock'), {recursive: true});
-  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env: {SKILLS_SYNC_CLI: join(m.root, 'unused.mjs')}});
-  assert.match(out, /skills: another session start is syncing them/);
+  cpSync(join(SCRIPTS, '../../oneezy-migrate/scripts'), join(t.work, 'packages/skills/skills/oneezy/oneezy-migrate/scripts'), {recursive: true});
+  write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/\npackages/skills-sync/dist/\n');
+  const app = repo(m, 'app', {on: 'next'});
+  commit(m, app.work, 'AGENTS.md', '# Rules\n\nRun `/alpha-old` before a release.\n');
+  const state = m.env.ONEEZY_SESSION_START_STATE;
+  write(
+    join(state, 'skill-names.json'),
+    JSON.stringify({
+      repo: 'owner/library',
+      tag: 'release-2',
+      commit: null,
+      names: {alpha: ['alpha-new']},
+      stale: [{plugin: 'alpha', skill: 'alpha-old', kind: 'renamed', toPlugin: 'alpha', to: 'alpha-new', since: 'release-2'}],
+      warnings: [],
+    }),
+  );
+  const env = {SKILLS_SYNC_CLI: echoCli(m), CLAUDE_CODE_REMOTE: 'true'};
+  const out = bash(m, join(t.scripts, 'start.sh'), ['claude-code'], {cwd: app.work, env});
+  assert.match(out, /^warning: app names 1 skill the latest release dropped or renamed \(AGENTS\.md:3 \/alpha-old, renamed\); run \/oneezy-migrate$/m);
+  settled(m);
 });
 
 // a copy of what skills-sync's hooks.ts hookCommand writes for Claude Code
@@ -399,19 +482,21 @@ test('the hook entry run by bash as sh (POSIX mode, as Git Bash runs it) finds t
   cpSync(SCRIPTS, join(claude, 'plugins/synced/org_1/oneezy/skills/oneezy-skills/scripts'), {recursive: true});
   const sh = join(m.bin, 'sh');
   execFileSync('ln', ['-s', join(dirnameOf(BASH), basename(BASH)), sh]);
-  const cli = join(m.root, 'fake-cli.mjs');
-  writeFileSync(cli, "console.log('sync ' + process.argv.slice(2).join(' '))\n");
-  const r = spawnSync(sh, ['-c', entry(claude, join(m.root, 'codex'), 'claude-code')], {
-    cwd: app.work,
-    input: '{"source":"startup"}',
-    env: {...m.env, SKILLS_SYNC_CLI: cli},
-    encoding: 'utf8',
-    timeout: 60_000,
-  });
+  const run = () =>
+    spawnSync(sh, ['-c', entry(claude, join(m.root, 'codex'), 'claude-code')], {
+      cwd: app.work,
+      input: '{"source":"startup"}',
+      env: {...m.env, SKILLS_SYNC_CLI: echoCli(m)},
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+  const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /\/app: .*switched from dev to next/);
-  assert.match(r.stdout, /^sync hook$/m);
   assert.equal(head(m, app.work), 'next');
+  settled(m);
+  assert.match(run().stdout, /^sync hook$/m);
+  settled(m);
 });
 
 test("Codex's start.sh hands over to the newest version it keeps, 0.54.10 before 0.54.9", () => {
@@ -421,11 +506,12 @@ test("Codex's start.sh hands over to the newest version it keeps, 0.54.10 before
   cpSync(SCRIPTS, at('0.54.9'), {recursive: true});
   cpSync(SCRIPTS, at('0.54.10'), {recursive: true});
   writeFileSync(join(at('0.54.10'), 'sync.sh'), 'echo "newest $1"\n');
-  const cli = join(m.root, 'fake-cli.mjs');
-  writeFileSync(cli, "console.log('sync ' + process.argv.slice(2).join(' '))\n");
-  const env = {SKILLS_SYNC_CLI: cli, CLAUDE_CODE_REMOTE: 'true'};
-  assert.equal(bash(m, join(at('0.54.9'), 'start.sh'), ['codex'], {env}).trim(), 'newest hook');
-  assert.equal(bash(m, join(at('0.54.10'), 'start.sh'), ['codex'], {env}).trim(), 'newest hook');
+  const env = {SKILLS_SYNC_CLI: echoCli(m), CLAUDE_CODE_REMOTE: 'true'};
+  for (const version of ['0.54.9', '0.54.10']) {
+    bash(m, join(at(version), 'start.sh'), ['codex'], {env});
+    settled(m);
+    assert.equal(bash(m, join(at(version), 'start.sh'), ['--last'], {env}).split('\n')[1], 'newest hook', version);
+  }
 });
 
 function fakeGh(m, {open = ''} = {}) {

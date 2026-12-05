@@ -15,7 +15,7 @@
 ## Relationships
 
 - **Skills sync → Skills viewer**: the viewer reads the layout a Library has (own skills, Groups, Plugins, Catalogs) and maps it; it never writes one.
-- **Skills sync ↔ Skills library**: Skills sync writes each Harness's one Session hook entry; it runs the session start the library's `oneezy-skills` skill ships as shell scripts, whose skills job calls Skills sync back. The Integration branch and the Checkout rules live in those scripts.
+- **Skills sync ↔ Skills library**: Skills sync writes each Harness's one Session hook entry; it runs the session start the library's `oneezy-skills` skill ships as shell scripts, whose background skills job calls Skills sync back and then keeps the release's skill names for the library's skill name check. The Integration branch and the Checkout rules live in those scripts.
 - **Skills viewer → its website**: `apps/skills-viewer-web` draws the engine's Skill map; Card, Family and Layout are the website's words for it.
 - **Task manager ↔ Remote sessions**: both key on a Ticket number. A Worktree is named after its Ticket (`<repo>-issue-<n>-<slug>`); the Ticket's Status moves when its branch reaches GitHub.
 - **Apps sync → everything**: keeps the CLIs the other tools call (`claude`, `codex`, `gh`, Node, pnpm) current on each Host; it shares no data with them.
