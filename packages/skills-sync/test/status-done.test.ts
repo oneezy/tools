@@ -14,6 +14,7 @@ import path from "node:path";
 import { afterAll, afterEach, beforeAll, test } from "vite-plus/test";
 import { BLOCK_BODY } from "../src/block.js";
 import { linkTarget, real, toHash } from "../src/fs.js";
+import { LEGACY_HOOK_COMMAND } from "../src/hooks.js";
 import {
   fixtureConfig,
   startFakeGithub,
@@ -246,7 +247,7 @@ test("a skill name listed twice is one red line and exit 1", async () => {
   assert.equal(out.at(-1), "status: 1 red line");
 });
 
-test("a missing session hook entry is one red line naming the file and exit 1; the old sync-dev.sh entry still there is one too", async () => {
+test("a missing session hook entry is one red line naming the file and exit 1; the old sync-dev.sh entry still there is one too, and so is an older form of the tool's own entry", async () => {
   const m = machine();
   const { skills } = await synced(m);
   const file = hooksFile(m, "claude-code");
@@ -276,6 +277,24 @@ test("a missing session hook entry is one red line naming the file and exit 1; t
     [`! old sync-dev.sh hook still in ${file}; run sync`],
   );
   assert.equal(json(await cli(m, ["status", "--json"], {}, skills)).harnesses["claude-code"].hook?.current, false);
+  // the entry every version up to 0.17 wrote, in place of the current one: an older form, red until sync rewrites it
+  write(file, "{}\n");
+  hookEntry(m, "claude-code", LEGACY_HOOK_COMMAND);
+  const older = await cli(m, ["status"], {}, skills);
+  assert.equal(older.status, 1);
+  assert.deepEqual(
+    lines(older.stdout).filter((l) => l.startsWith("! ")),
+    [`! older session hook in ${file}; run sync`],
+  );
+  assert.deepEqual(json(await cli(m, ["status", "--json"], {}, skills)).harnesses["claude-code"].hook, {
+    file,
+    present: true,
+    current: false,
+    trusted: null,
+    trust: null,
+  });
+  assert.equal((await cli(m, [], {}, skills)).status, 0);
+  assert.equal((await cli(m, ["status"], {}, skills)).status, 0);
 });
 
 test("a stale global block (an older block's text) is one red line and exit 1; a missing one too", async () => {

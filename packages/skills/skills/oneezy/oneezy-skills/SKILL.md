@@ -8,10 +8,10 @@ Justin's skills live in one library, `packages/skills` in oneezy/tools. Each rel
 
 ## Run the tool
 
-`scripts/sync.sh` runs the latest published Skills Sync. With no arguments it is a quiet sync. Run it the way `/oneezy-agents` runs a skill script (Git Bash on Windows):
+`scripts/sync.sh` runs the latest published Skills Sync. With no arguments it is a quiet sync. Run it the way `/oneezy-agents` runs a skill script, on Windows with Git Bash by its full path:
 
 ```
-bash <skill-folder>/scripts/sync.sh [args]
+"C:\Program Files\Git\bin\bash.exe" <skill-folder>/scripts/sync.sh [args]
 ```
 
 Everywhere else:
@@ -20,7 +20,15 @@ Everywhere else:
 bash <skill-folder>/scripts/sync.sh [args]
 ```
 
-`--help` lists every command and flag. The machine commands (`sync`, `status`, `branches`, `unlink`) need no checkout. The library commands (`update`, `add`, `remove`, `versions`, `refresh`, `build`, `check`) run in a clone and take `--repo`. Leave `hook` to the session hook that runs it. To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CLI` to its built `dist/src/cli.js`.
+`--help` lists every command and flag. The machine commands (`sync`, `status`, `branches`, `unlink`) need no checkout. The library commands (`update`, `add`, `remove`, `versions`, `refresh`, `build`, `check`) run in a clone and take `--repo`. Leave `hook` to the session start that runs it. To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CLI` to its built `dist/src/cli.js`.
+
+## Session start and skills dev mode
+
+- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), and the install (`scripts/install.sh`), side by side. Run it from the session's folder when Justin asks to catch up now.
+- `scripts/dev.sh [<plugin id>...]` turns on skills dev mode from another project's `pnpm dev`, run from that project's root out of the tools checkout beside it.
+- `scripts/push-skills.sh`, run by that project's pre-push hook, sends the skill edits waiting in the tools checkout to tools `dev` as a pull request.
+
+Each script's header says what it does and what it leaves alone.
 
 ## Requests
 

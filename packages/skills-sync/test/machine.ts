@@ -16,8 +16,9 @@ import YAML from "yaml";
 import { BLOCK_SOURCE, withBlock } from "../src/block.js";
 import { HERMES_PATH, renderHermes } from "../src/build.js";
 import { isLink, lexists, linkTarget, makeLink, samePath } from "../src/fs.js";
+import { harnessTable } from "../src/harnesses.js";
 import type { HermesActivation } from "../src/hermes.js";
-import { HOOK_COMMAND } from "../src/hooks.js";
+import { HOOK_MATCHER, HOOK_STATUS_MESSAGE, HOOK_TIMEOUT, hookCommand } from "../src/hooks.js";
 import { fixtureRelease, type FakeGithub, type FixtureRelease } from "./fixtures/fake-github/fake-github.mjs";
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
@@ -825,15 +826,42 @@ export function currentBlock(m: PretendMachine, harness: "claude-code" | "codex"
 }
 
 /**
+ * The command of the tool's entry for `harness` as the built CLI works it out on this pretend machine: the same harness
+ * table, environment and platform the run gets (`extra` as given to `cli`).
+ */
+export function ownCommand(
+  m: PretendMachine,
+  harness: "claude-code" | "codex",
+  extra: Record<string, string> = {},
+): string {
+  const env = cliEnv(m, extra);
+  const table = harnessTable(m.home, env);
+  return hookCommand(
+    table.find((h) => h.id === harness)!,
+    table,
+    { env },
+  );
+}
+
+/** The tool's SessionStart group for `harness`, exactly as sync appends it on this pretend machine. */
+export function ownGroup(m: PretendMachine, harness: "claude-code" | "codex"): Record<string, unknown> {
+  const handler: Record<string, unknown> = { type: "command", command: ownCommand(m, harness) };
+  if (harness === "codex") handler.statusMessage = HOOK_STATUS_MESSAGE;
+  handler.timeout = HOOK_TIMEOUT;
+  return { matcher: HOOK_MATCHER, hooks: [handler] };
+}
+
+/**
  * The tool's own session hook entry in the harness's user hooks file, as sync writes it (appended). Returns the index
  * of its SessionStart group, which is what Codex's trust record names.
  */
 export function ownHook(m: PretendMachine, harness: "claude-code" | "codex"): number {
-  const file = hookEntry(m, harness, HOOK_COMMAND);
+  const command = ownCommand(m, harness);
+  const file = hookEntry(m, harness, command, ownGroup(m, harness));
   const groups = JSON.parse(fs.readFileSync(file, "utf8")).hooks.SessionStart as Array<{
     hooks: Array<{ command: string }>;
   }>;
-  return groups.findIndex((g) => g.hooks.some((h) => h.command === HOOK_COMMAND));
+  return groups.findIndex((g) => g.hooks.some((h) => h.command === command));
 }
 
 /**

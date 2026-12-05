@@ -23,9 +23,11 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 ## Git
 
 - **Landing, merging, promoting `main`**: `/oneezy-merge`, when Justin asks ("oneezy merge to dev", "release", "dev and main"). `main` changes only through `/oneezy-merge` or a repo's own documented landing workflow (the oneezy/skills mirror: `land/*` branches).
-- **`dev`** is the integration branch. Cut new branches and worktrees from an up-to-date `dev`; inside an autopilot run, from the autopilot branch; in a repo with no `dev`, from the default branch.
-- **Git writes by reach**: Justin's ask for the work covers its work branch and its landing in `dev`: commit, push, and open a ready pull request into `dev`, which lands once checks are green. Open it as a draft when he asked to see the work first. `main` and any `--force` wait for his typed yes in this session; branch and tag deletions follow **Branch deletion**. Read-only git runs freely. A skill Justin runs carries the git permissions its `SKILL.md` states; an autopilot grant covers its run.
-- **Branch deletion**: ask Justin every time, unless he already said yes: `/oneezy-merge into <branch>` deletes the branch it landed, an autopilot grant deletes landed ticket branches, and the daily cleanup workflow (ADR-0013) deletes merged ones. `main`, `dev`, `*-keep`, `research/*` and `prototype/*` branches are kept forever.
+- **Release needed**: when landed work reaches Justin's harnesses or the cloud only through a release (a skill or Skills Sync change), tell him and give him the line to type, `/oneezy-merge release`. That line alone runs the whole release.
+- **Integration branch**: `next` when the repo's origin has one, else `dev`. Cut new branches and worktrees from it, up to date; inside an autopilot run, from the autopilot branch; in a repo with neither, from the default branch.
+- **Git writes by reach**: Justin's ask for the work covers its feature branch and its landing in the integration branch: commit, push, and open a ready pull request into it, which lands once checks are green. Open it as a draft when he asked to see the work first. `main` and any `--force` wait for his typed yes in this session; branch and tag deletions follow **Branch deletion**. Read-only git runs freely. A skill Justin runs carries the git permissions its `SKILL.md` states; an autopilot grant covers its run.
+- **Branch deletion**: ask Justin every time, unless he already said yes: `/oneezy-merge into <branch>` deletes the branch it landed, an autopilot grant deletes landed ticket branches, the daily cleanup workflow (ADR-0013) deletes merged ones on GitHub, and the session start deletes local ones already on the integration branch. `main`, `dev`, `next`, `*-keep`, `research/*` and `prototype/*` branches are kept forever.
+- **Session start** on Justin's machines (the `oneezy-skills` hook, ADR-0010) syncs the skills, keeps `main`, `dev` and `next` current in the session's repo and the repos beside it, keeps a clean main folder on the integration branch, and installs packages when the lockfile changed. It never moves a folder off a feature branch or dirty work. Its lines open the session: act on each `warning:` line.
 - **Stash** only with a message (`git stash push -m "<why>"`), or make a WIP commit.
 - **Preview URLs**: after a push, give Justin the preview URLs it produced.
 
@@ -43,8 +45,9 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 ## Where work runs
 
 - **Cloud** by default: one thread and one pull request per piece of work, several at once.
-- **Look-and-feel rounds** run on Justin's PC: one feature branch off `dev`, a commit after each change so he sees it on his local server in seconds. A round starts with a line he types naming the branch, because the desktop app's push guard needs his own words.
+- **Look-and-feel rounds** run on Justin's PC: one feature branch off the integration branch, a commit after each change so he sees it on his local server in seconds. A round starts with a line he types naming the branch, because the desktop app's push guard needs his own words.
 - **One writer on the PC**: an ask that would touch open local work goes to Justin first.
+- **Skills dev mode** on the PC: `pnpm dev` in tools, or in a project whose `pnpm dev` runs `oneezy-skills/scripts/dev.sh`, points that project's chats at the tools checkout's skills. An edit there is an edit in tools, and the project's next push sends it to tools `dev` as a pull request; leave those edits uncommitted.
 
 Why: speed test 2026-11-21, `docs/research/2026-11-21-where-work-runs.md` in oneezy/tools.
 

@@ -11,7 +11,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { afterAll, afterEach, beforeAll, test } from "vite-plus/test";
 import { isLink, lexists, makeLink } from "../src/fs.js";
-import { HOOK_COMMAND } from "../src/hooks.js";
+import { LEGACY_HOOK_COMMAND } from "../src/hooks.js";
 import { libraryCopy as isLibraryCopy } from "../src/machine.js";
 import { startFakeGithub, type FakeGithub } from "./fixtures/fake-github/fake-github.mjs";
 import {
@@ -28,6 +28,7 @@ import {
   installedPlugin,
   libraryCopy,
   looseLink,
+  ownCommand,
   pretendMachine,
   skillFolder,
   snapshot,
@@ -115,11 +116,12 @@ async function seeded(): Promise<Seeded> {
   const mine = looseLink(m, "claude-code", "mine", path.join(m.base, "mine", "mine"));
   const real = skillFolder(m, "claude-code", "real");
   const tdd = looseLink(m, "codex", "tdd", undefined, codexLegacySkills(m));
-  // a hook entry someone else wrote, then the tool's own in both harnesses (as a sync left them); Codex trusted the tool's
+  // a hook entry someone else wrote, then the tool's own in both harnesses: on Claude Code as this version writes it, on
+  // Codex the line versions up to 0.17 wrote, which unlink knows as the tool's too; Codex trusted the tool's
   const claudeSettings = hookEntry(m, "claude-code", "echo hello");
   const settingsBefore = read(claudeSettings);
-  hookEntry(m, "claude-code", HOOK_COMMAND);
-  const codexHooks = hookEntry(m, "codex", HOOK_COMMAND);
+  hookEntry(m, "claude-code", ownCommand(m, "claude-code"));
+  const codexHooks = hookEntry(m, "codex", LEGACY_HOOK_COMMAND);
   const codexConfig = codexTrust(m, 0);
   // the blocks, as a sync left them: Claude's among the user's own text, Codex's alone in its file (a sync here would
   // already take the tool's plugin off Claude Code: the account plugin above outranks it)

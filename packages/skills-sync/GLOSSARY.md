@@ -91,15 +91,19 @@ The run that moves a Source to its latest release, a Hold, or a version asked fo
 _Avoid_: refresh (the internal step), bump
 
 **Session hook**:
-The one `SessionStart` entry `sync` keeps in a Harness's user hooks file (`~/.claude/settings.json`, `~/.codex/hooks.json`) that runs `npx --yes @oneezy/skills-sync@latest hook` when a session starts or resumes (ADR-0010 in oneezy/skills). Known by its command, never by its position; every other entry is left alone. Codex runs it only once Justin has trusted it in the TUI, and again after it changed from the form he trusted (Codex checks the recorded hash); the report names it trusted, new or changed, and the trust is a manual step the tool never writes.
+The one `SessionStart` entry `sync` keeps in a Harness's user hooks file (`~/.claude/settings.json`, `~/.codex/hooks.json`) that runs the installed `oneezy-skills` skill's `scripts/start.sh` when a session starts or resumes, through Git Bash on Windows (ADR-0010 in packages/skills). Before the skill is installed it runs `npx @oneezy/skills-sync@latest hook`, which installs it. Known by its command (every form the tool ever wrote), never by its position; an older form is rewritten in place and every other entry is left alone. Codex runs it only once Justin has trusted it in the TUI, and again after it changed from the form he trusted (Codex checks the recorded hash); the report names it trusted, new or changed, and the trust is a manual step the tool never writes.
 _Avoid_: startup hook, the old `sync-dev.sh`
 
 **Checkout**:
-A local git repository the `hook` command tends, whoever owns it and wherever its `origin` points: on a clean `dev`, fetched and fast-forwarded only; named and left alone when dirty or on another branch; not mentioned at all when it has no `dev` branch or no `origin`. Found on every run: the repository the session started in (its main worktree, when the session started in a linked one such as `<repo>/.claude/worktrees/<name>`) and the git repositories directly beside it, or, outside any repository, the ones directly inside the session's folder; a linked worktree is never a Checkout. `status` judges only the Checkouts of `oneezy/skills` and `oneezy/tools`, known by their `origin` URL: green on `dev` and clean, red otherwise, and red when git cannot read it.
+A local git repository the session start tends (`oneezy-skills/scripts/branches.sh`), whoever owns it and wherever its `origin` points, when it has an `origin` and a `dev` or `next` branch: fetched; `main`, `dev` and `next` fast-forwarded; its main folder moved to its Integration branch only from a clean `main`, `dev` or `next`, and named and left alone on any other branch or when dirty; local branches already on the Integration branch deleted, except the kept names. Found on every run: the repository the session started in (its main worktree, when the session started in a linked one such as `<repo>/.claude/worktrees/<name>`) and the git repositories directly beside it, or, outside any repository, the ones directly inside the session's folder; a linked worktree is never a Checkout. `status` judges only the Checkouts of `oneezy/skills` and `oneezy/tools`, known by their `origin` URL: green on `dev` and clean, red otherwise, and red when git cannot read it.
 _Avoid_: worktree (a Remote sessions word), working copy
 
+**Integration branch**:
+The branch a Checkout's work lands on and its main folder stays on: `next` when origin has one, else `dev`. Detected on every run, never declared.
+_Avoid_: default branch (GitHub's word, `main` in most of Justin's repositories)
+
 **Red line**:
-A `status` line marked `!`: something the machine has wrong that `sync` or a cleanup fixes (a plugin behind the Release, a skill listed twice, a missing Session hook entry, a stale or hand-edited Global block, a block in a repository file, a dirty or off-`dev` Checkout, or one git cannot read). A plugin ahead of the Release is a note, not a red line. Any red line makes `status` exit 1; `/oneezy-status` is done when there is none.
+A `status` line marked `!`: something the machine has wrong that `sync` or a cleanup fixes (a plugin behind the Release, a skill listed twice, a missing or older Session hook entry, a stale or hand-edited Global block, a block in a repository file, a dirty or off-`dev` Checkout, or one git cannot read). A plugin ahead of the Release is a note, not a red line. Any red line makes `status` exit 1; `/oneezy-status` is done when there is none.
 _Avoid_: error, failure (a failed action is a conflict)
 
 **Manual step**:

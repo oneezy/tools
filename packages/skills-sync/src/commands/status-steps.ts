@@ -118,7 +118,8 @@ function claudePlugins(state: HarnessState, release: Release | null): ManualStep
  */
 function codexTrust(state: HarnessState): ManualStep | null {
   const hook = state.hook;
-  if (!hook?.present || (hook.trust !== "new" && hook.trust !== "changed")) return null;
+  // an older form is a red line first: trusting it now would be undone by the sync that rewrites it
+  if (!hook?.present || !hook.current || (hook.trust !== "new" && hook.trust !== "changed")) return null;
   const changed = hook.trust === "changed";
   return {
     id: "codex-trust",

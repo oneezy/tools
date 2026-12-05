@@ -96,15 +96,18 @@ Commands
                    never over an earlier backup. HTTPS_PROXY and NO_PROXY are honoured. Never a repository file; a block an older version left in one is reported,
                    as is the clone an older version kept at ~/.skills-sync. Outside the cloud
                    also one session-start hook entry per harness (~/.claude/settings.json, ~/.codex/hooks.json) running
-                   \`npx --yes @oneezy/skills-sync@latest hook\`; other entries are never touched, the old sync-dev.sh
-                   entry goes once the new one is in, Codex asks you to trust it once. In a cloud session
+                   the oneezy-skills skill's scripts/start.sh as the harness installed it (through Git Bash on
+                   Windows), and before the skill is installed the quiet sync (\`npx @oneezy/skills-sync@latest hook\`),
+                   which installs it; an older form of the entry is rewritten where it stands, other entries are never
+                   touched, the old sync-dev.sh entry goes once the new one is in, Codex asks you to trust it once
+                   (and again after a rewrite). In a cloud session
                    (CLAUDE_CODE_REMOTE=true) the block is the whole sync. On Windows the same sync runs inside every WSL
                    distro (through npx there; a distro without Node is one note, not a failure)
   status           is this machine done: against the latest release of ${DEFAULT_REPO} on GitHub (no library needed),
                    per harness its form, each plugin's version against the release, every skill name listed twice, the
                    session hook entry and the global block (current, stale: another text than this tool's pointer,
                    or hand-edited: its text no longer matches its stamp); then the checkouts of oneezy/skills and
-                   oneezy/tools among the repositories the hook tends (on dev and clean, or not); then the manual
+                   oneezy/tools among the repositories in reach (on dev and clean, or not); then the manual
                    steps only you can take, step by step (a plugin to switch on at claude.ai, the Codex hook trust,
                    the cloud setup line). --json for scripts; exit 1 on any red line, never for a manual step alone.
                    Reads only: nothing cloned, linked or written
@@ -117,15 +120,9 @@ Commands
                    are never touched: the head or the base of an open one stays. --plan lists every tag and delete
                    without making them; --json carries the same lists; a repository the token cannot read or write is
                    reported and skipped. Exit 1 when anything was reported, 2 without a token to list your repositories
-  hook             what the session-start hook runs: the sync above, quietly (only what changed or went wrong is
-                   printed), then every git repository in reach, whoever owns it: the current repository (its main
-                   checkout, from a linked worktree) and the git repositories beside it, or outside any repository the
-                   ones directly inside the current folder. One with a dev branch and an origin, on dev with a clean
-                   tree, is fetched (15 s at most) and fast-forwarded to origin/dev; a dirty one or one on another
-                   branch is named and left alone; one with no dev or no origin is not mentioned. Never a rebase, a
-                   reset or a branch switch; six at a time, no fetch begins 90 s after the hook started. For the
-                   session's own repository only, one line says which branches (counted from the fetch) and, for a
-                   GitHub origin, which open pull requests (one GitHub request) are not in dev yet.
+  hook             the machine sync above, quietly: only what changed or went wrong is printed. The session-start
+                   script runs it as one of its three jobs, beside the branch job and the install job (before the
+                   skill is installed the entry runs it alone). No checkouts, no WSL distros: this machine only.
                    Takes no flags but --library (any other flag is refused, exit 2: the entry runs it bare).
                    Prints nothing when nothing changed; exit 0 unless the sync hit a conflict
   unlink           take away what this tool put on this machine, and only that: the plugins it installed from the
@@ -239,7 +236,7 @@ skills into projects any more (ADR-0007). adopt-brain and rollback-brain are ret
 /oneezy-agents, and the /oneezy-brain skill owns Brain routing.
 `;
 
-/** The machine commands: against GitHub, nothing of their own on the machine (hook is what the session hook entry runs). */
+/** The machine commands: against GitHub, nothing of their own on the machine (hook is the session start's quiet sync). */
 const MACHINE_COMMANDS = new Set(["sync", "status", "hook", "branches", "unlink"]);
 /** The library commands: inside a checkout. */
 const LIBRARY_COMMANDS = new Set([
@@ -426,7 +423,7 @@ async function machineCommand(args: Args): Promise<void> {
     process.stderr.write(`${args.command}: --library names the release repo as owner/repo, not ${repo}\n`);
     process.exit(2);
   }
-  // the hook entry runs `hook` bare: a flag on it is a mistake, and --plan on a run that must write would be a silent one
+  // the session start runs `hook` bare: a flag on it is a mistake, and --plan on a run that must write would be a silent one
   if (args.command === "hook" && (args.plan || args.json || args.quiet || args.given.length)) {
     process.stderr.write("hook takes no flags but --library\n");
     process.exit(2);
