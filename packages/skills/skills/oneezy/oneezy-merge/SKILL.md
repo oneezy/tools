@@ -15,7 +15,7 @@ Pick the mode from Justin's words. Match the rows top to bottom; the first that 
 
 | Mode | His words | What it does | Base |
 |---|---|---|---|
-| release all | `release all` | Promotion only, over every repo Justin owns, after his yes. | none |
+| release all | `release all` | Promotion only, over every repo Justin's account reaches, after his yes. | none |
 | release | `release`, `both`, `dev and main`, `into dev and main`, `to dev and main`, or `main` as the target (`into main`, `to main`, `main`) | Steps 1 to 4 into `dev` when there is a branch to land, then step 5 for every repo in the release scope. From `dev` itself, or with nothing of this session's left to land, it is promotion only. | `dev` |
 | next move | in layerdbiz/tridentcubed only: `into dev`, `to dev`, `dev`, `move next to dev`, `next to dev` | `dev` takes `origin/next` by fast-forward once the release's highlights are current. No pull request into `dev`; `main` is untouched. `references/trident.md` owns its steps and budget. | `next` |
 | land | one branch other than `main` (`into dev`, `to dev`, `dev`) | Steps 1 to 4 into that branch and only that branch. | the named branch |
