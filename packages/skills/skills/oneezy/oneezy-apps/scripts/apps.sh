@@ -4,12 +4,15 @@
 #   apps.sh setup     creates the keyboard-interface environment, only when asked
 set -u
 
+windows=
+[[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]] && windows=1
+
 source_path=${BASH_SOURCE[0]}
+# A shortcut or a test may name this file the Windows way, with backslashes.
+[[ $windows ]] && source_path=${source_path//\\//}
 [[ $source_path == */* ]] || source_path=./$source_path
 here=$(cd -- "${source_path%/*}" && pwd)
 
-windows=
-[[ ${OSTYPE:-} == msys* || ${OSTYPE:-} == cygwin* ]] && windows=1
 if [[ $windows ]]; then
   here=$(cygpath -m "$here")
   venv=$(cygpath -u "${LOCALAPPDATA:-$USERPROFILE/AppData/Local}")/oneezy-apps/.venv
