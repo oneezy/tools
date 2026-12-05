@@ -104,22 +104,44 @@ export function referenceProblems(repo = root) {
   return [...new Set(errors)];
 }
 
-const ROUTER = "skills/oneezy/ask-oneezy/SKILL.md";
+export const userOnly = (dir) => /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(frontmatter(dir));
 
-/** `/ask-oneezy` has a row for every skill in its group, and the row says who starts it: Justin for a user-only skill. */
+/** Codex reads `agents/openai.yaml`, Claude the frontmatter: both let an agent start the skill, or neither does. */
+export function invocationProblems(repo = root) {
+  return authoredSkills(repo).flatMap(({ dir }) => {
+    const yaml = path.join(dir, "agents", "openai.yaml");
+    if (!fs.existsSync(yaml)) return [];
+    const implicit = !/allow_implicit_invocation:[ \t]*false/.test(fs.readFileSync(yaml, "utf8"));
+    return implicit === userOnly(dir)
+      ? [`${repoPath(repo, yaml)}: allow_implicit_invocation must be ${!userOnly(dir)}, as the skill's disable-model-invocation says`]
+      : [];
+  });
+}
+
+const ROUTER = { group: "oneezy", name: "ask-oneezy" };
+const ROUTER_FILE = `skills/${ROUTER.group}/${ROUTER.name}/SKILL.md`;
+
+/** A skill in the router's group is listed where Justin looks: its plugin's description, and a row in `/ask-oneezy`. */
 export function routerProblems(repo = root) {
-  const file = path.join(repo, ROUTER);
+  const file = path.join(repo, ROUTER_FILE);
   if (!fs.existsSync(file)) return [];
   const rows = new Map(
     [...fs.readFileSync(file, "utf8").matchAll(/^\| `\/([a-z0-9-]+)` \| (Justin|agent) \|/gm)].map(([, name, starter]) => [name, starter]),
   );
+  const config = path.join(repo, "skills-sync.json");
+  const description = fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")).plugins?.[ROUTER.group]?.description : undefined;
   return authoredSkills(repo)
-    .filter(({ group, name }) => group === "oneezy" && name !== "ask-oneezy")
+    .filter(({ group }) => group === ROUTER.group)
     .flatMap(({ name, dir }) => {
-      const starter = /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(frontmatter(dir)) ? "Justin" : "agent";
-      if (!rows.has(name)) return [`${ROUTER}: no row for \`/${name}\`; add one so /ask-oneezy can route to it`];
-      if (rows.get(name) !== starter) return [`${ROUTER}: \`/${name}\` is started by ${starter}, not ${rows.get(name)}`];
-      return [];
+      const errors = [];
+      const short = name.replace(`${ROUTER.group}-`, "");
+      if (description !== undefined && !new RegExp(`\\b${short}\\b`).test(description))
+        errors.push(`skills-sync.json: the ${ROUTER.group} plugin's description does not name ${short}`);
+      if (name === ROUTER.name) return errors;
+      const starter = userOnly(dir) ? "Justin" : "agent";
+      if (!rows.has(name)) errors.push(`${ROUTER_FILE}: no row for \`/${name}\`; add one so /${ROUTER.name} can route to it`);
+      else if (rows.get(name) !== starter) errors.push(`${ROUTER_FILE}: \`/${name}\` is started by ${starter}, not ${rows.get(name)}`);
+      return errors;
     });
 }
 
@@ -141,6 +163,7 @@ export function problems(repo = root) {
     ...duplicateProblems(repo),
     ...strayFileProblems(repo),
     ...referenceProblems(repo),
+    ...invocationProblems(repo),
     ...routerProblems(repo),
   ];
 }
@@ -155,7 +178,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     } else
       process.stdout.write(
-        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions or skills missing from /ask-oneezy\n",
+        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, or skills missing from /ask-oneezy\n",
       );
   }
 }

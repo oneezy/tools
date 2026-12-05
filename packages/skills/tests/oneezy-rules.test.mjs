@@ -30,13 +30,6 @@ test("skills only Justin starts stay user-only in every harness", () => {
   }
 });
 
-test("Codex lets an agent start a skill exactly when Claude does", () => {
-  for (const name of fs.readdirSync(path.join(root, "skills/oneezy"))) {
-    const userOnly = /^disable-model-invocation: true$/m.test(read(`skills/oneezy/${name}/SKILL.md`));
-    assert.equal(/allow_implicit_invocation: false/.test(read(`skills/oneezy/${name}/agents/openai.yaml`)), userOnly, name);
-  }
-});
-
 test("/ask-oneezy routes and hands over: a help question starts nothing, and Matt's and pstack's skills go to their own routers", () => {
   const router = read("skills/oneezy/ask-oneezy/SKILL.md");
   assert.match(router, /\*\*A help question starts nothing\.\*\*/);
@@ -45,12 +38,6 @@ test("/ask-oneezy routes and hands over: a help question starts nothing, and Mat
   assert.match(router, /for pstack's, `\/poteto-help`/);
   assert.match(router, /read that skill's `SKILL\.md` in the loaded plugin/);
   assert.match(read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md"), /suggest Justin run `\/ask-oneezy`/);
-});
-
-test("the oneezy plugin's description names every skill in it", () => {
-  const description = JSON.parse(read("skills-sync.json")).plugins.oneezy.description;
-  for (const name of fs.readdirSync(path.join(root, "skills/oneezy")))
-    assert.match(description, new RegExp(`\\b${name.replace(/^oneezy-/, "")}\\b`), name);
 });
 
 test("every meeting type the menu offers has its template, and Brain evidence comes through the Drive route", () => {
