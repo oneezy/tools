@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Send the skill edits waiting in Justin's oneezy/tools checkout to tools dev, so they never stay stranded on one
-# machine. A project's pre-push hook runs it (edits made through skills dev mode land in tools as uncommitted files):
+# machine. A project's pre-push hook runs it, through Git's own bash (edits made through skills dev mode land in tools as
+# uncommitted files):
 #   bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/push-skills.sh
 # What it sends: the uncommitted changes under packages/skills in the tools main folder, while that folder is on dev.
 # How: one commit on top of origin/dev, built in a temporary index (the folder is not switched, staged or reverted;
@@ -16,7 +17,6 @@ scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 retry=0
 [ "${1:-}" = --retry ] && retry=1
-export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 in_cloud && exit 0
 project=$(git rev-parse --show-toplevel 2>/dev/null) && project=$(cd "$project" && pwd) || project=$PWD
 tools=$(tools_checkout "$project")
@@ -78,18 +78,19 @@ tree=$(GIT_INDEX_FILE=$index g write-tree 2>/dev/null) || fail "the skill edits 
 
 # a commit on this machine's branch: on top of what an open pull request already holds, and of dev
 api() { # method path [json]: GitHub REST through gh, else a token from GH_TOKEN, GITHUB_TOKEN or git's credential helper
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    gh api -X "$1" "$2" ${3:+--input -} <<<"${3:-}"
+  if command -v gh >/dev/null 2>&1 && with_timeout 15 gh auth status >/dev/null 2>&1; then
+    with_timeout 30 gh api -X "$1" "$2" ${3:+--input -} <<<"${3:-}"
     return
   fi
   local token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
-  [ -n "$token" ] || token=$(printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null | sed -n 's/^password=//p')
+  [ -n "$token" ] ||
+    token=$(printf 'protocol=https\nhost=github.com\n\n' | with_timeout 15 git credential fill 2>/dev/null | sed -n 's/^password=//p')
   [ -n "$token" ] || return 1
-  curl -fsS -X "$1" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
+  curl -fsS --max-time 30 -X "$1" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
     "https://api.github.com$2" ${3:+--data-binary @-} <<<"${3:-}"
 }
-open=$(api GET "/repos/$repo/pulls?state=open&base=dev&head=${repo%%/*}:$branch" 2>/dev/null |
-  sed -n 's/.*"html_url": *"\(https:[^"]*\/pull\/[0-9]*\)".*/\1/p' | head -n 1)
+pr_url() { sed -n 's/.*"html_url": *"\(https:[^"]*\/pull\/[0-9]*\)".*/\1/p' | head -n 1; }
+open=$(api GET "/repos/$repo/pulls?state=open&base=dev&head=${repo%%/*}:$branch" 2>/dev/null | pr_url)
 [ -n "$prev" ] && [ -n "$open" ] && [ "$(g rev-parse "$prev^{tree}")" = "$tree" ] && sent "the skill edits in $tools already wait in $open"
 parents=(-p "$base")
 if [ -n "$prev" ]; then
@@ -103,7 +104,6 @@ out=$(with_timeout 60 git -C "$tools" push --quiet origin "$commit:refs/heads/$b
   fail "push of $branch to tools failed: $(first_line "$out")"
 [ -n "$open" ] && sent "$files skill files from $tools added to $open"
 json=$(printf '{"title":"%s","head":"%s","base":"dev","body":"%s"}' "$title" "$branch" "$body")
-made=$(api POST "/repos/$repo/pulls" "$json" 2>/dev/null |
-  sed -n 's/.*"html_url": *"\(https:[^"]*\/pull\/[0-9]*\)".*/\1/p' | head -n 1)
+made=$(api POST "/repos/$repo/pulls" "$json" 2>/dev/null | pr_url)
 [ -n "$made" ] || fail "pushed $branch, but no pull request was opened (GitHub sign-in?); open one: https://github.com/$repo/compare/dev...$branch"
 sent "$files skill files from $tools sent to tools dev in $made; it merges itself once its checks pass"

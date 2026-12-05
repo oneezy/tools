@@ -6,6 +6,8 @@ set +o posix
 
 # A script run from a git hook inherits its GIT_DIR and the like; every git call here names its folder instead.
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
+# Nobody is there to answer: git and Git Credential Manager fail instead of asking for a sign-in.
+export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 
 # Seconds since the epoch.
 now() { date +%s; }

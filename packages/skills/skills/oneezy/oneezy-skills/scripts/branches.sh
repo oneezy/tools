@@ -35,7 +35,6 @@ done
 dir=$(cd "$dir" 2>/dev/null && pwd) || { echo "warning: branches: no folder $dir"; exit 0; }
 deadline=$(($(now) + budget))
 fetch_timeout=${ONEEZY_FETCH_TIMEOUT:-15}
-export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
 
 # The main worktree of the repository $1 is in (the folder holding the common .git), else its top folder.
 main_folder() {
@@ -65,33 +64,45 @@ some() {
   if [ "$n" -gt 8 ]; then shown="${*:1:8}"; echo "${shown// /, } and $((n - 8)) more"; else shown="$*"; echo "${shown// /, }"; fi
 }
 
-# Every path git status names in $1 holds what origin/$2 has: nothing there is unfinished work.
+# Every path git status names in $1 holds what origin/$2 has, in the folder and in the index (a staged copy is either
+# the commit's or origin's): nothing there is unfinished work. The paths go into `landed_paths` for drop_landed, so
+# only what was checked is ever dropped.
 landed() {
-  local r=$1 work=$2 entry xy p blob want
+  local r=$1 integration=$2 entry xy p blob want staged
+  landed_paths=()
   while IFS= read -r -d '' entry; do
     xy=${entry:0:2} p=${entry:3}
     case $xy in *R* | *C* | U* | *U) return 1 ;; esac
-    want=$(git -C "$r" rev-parse -q --verify "origin/$work:$p" 2>/dev/null)
+    want=$(git -C "$r" rev-parse -q --verify "origin/$integration:$p" 2>/dev/null)
+    staged=$(git -C "$r" rev-parse -q --verify ":$p" 2>/dev/null)
+    [ "$staged" = "$want" ] || [ "$staged" = "$(git -C "$r" rev-parse -q --verify "HEAD:$p" 2>/dev/null)" ] || return 1
     if [ -e "$r/$p" ]; then
       blob=$(git -C "$r" hash-object -- "$p" 2>/dev/null) || return 1
       [ "$blob" = "$want" ] || return 1
     else
       [ -z "$want" ] || return 1
     fi
+    landed_paths+=("$p")
   done < <(git -C "$r" --no-optional-locks status --porcelain=v1 -z --untracked-files=all)
 }
 
-# Drop the edits landed() vouched for, so the fast-forward can bring origin's copy of the same content.
+# Drop the edits landed() vouched for, each checked again just before (a chat may still be writing), so the
+# fast-forward brings origin's copy of the same content.
 drop_landed() {
-  local r=$1 entry xy p
-  while IFS= read -r -d '' entry; do
-    xy=${entry:0:2} p=${entry:3}
+  local r=$1 integration=$2 p want
+  for p in "${landed_paths[@]}"; do
+    want=$(git -C "$r" rev-parse -q --verify "origin/$integration:$p" 2>/dev/null)
+    if [ -e "$r/$p" ]; then
+      [ "$(git -C "$r" hash-object -- "$p" 2>/dev/null)" = "$want" ] || return 1
+    else
+      [ -z "$want" ] || return 1
+    fi
     if git -C "$r" cat-file -e "HEAD:$p" 2>/dev/null; then
       git -C "$r" checkout -q HEAD -- "$p" || return 1
     else
       git -C "$r" rm -q --cached --ignore-unmatch -- "$p" >/dev/null && rm -f -- "$r/$p" || return 1
     fi
-  done < <(git -C "$r" --no-optional-locks status --porcelain=v1 -z --untracked-files=all)
+  done
 }
 
 # The local branch $2 holds nothing origin/$3 lacks: its tip is in it, or (a squash merge) every file the branch
@@ -107,10 +118,10 @@ merged() {
 # A thread's branch that has not moved since Claude Code cut it, is clean and is not on origin: its worktree goes onto
 # origin's integration branch, as the cloud setup does for a new cloud thread.
 move_thread() {
-  local wt=$1 work=$2 b log
+  local wt=$1 integration=$2 b log old
   b=$(git -C "$wt" symbolic-ref -q --short HEAD) || return 0
   case $b in claude/*) ;; *) return 0 ;; esac
-  [ "$(git -C "$wt" rev-parse HEAD)" != "$(git -C "$wt" rev-parse "origin/$work")" ] || return 0
+  [ "$(git -C "$wt" rev-parse HEAD)" != "$(git -C "$wt" rev-parse "origin/$integration")" ] || return 0
   log=$(git -C "$wt" reflog show --format=%gs "refs/heads/$b" 2>/dev/null)
   case $log in *$'\n'* | "") return 0 ;; "branch: Created from "*) ;; *) return 0 ;; esac
   git -C "$wt" rev-parse -q --verify "refs/remotes/origin/$b" >/dev/null && return 0
@@ -118,17 +129,21 @@ move_thread() {
     echo "$wt: $b has changes; left on the commit it was cut from"
     return 0
   fi
-  if git -C "$wt" checkout -q --no-track -B "$b" "origin/$work" 2>/dev/null; then
-    echo "$wt: thread branch $b moved onto origin/$work ($(git -C "$wt" rev-parse --short HEAD))"
+  # the commit it was cut from stays reachable from another branch, so moving it loses nothing
+  old=$(git -C "$wt" rev-parse HEAD)
+  git -C "$wt" for-each-ref --contains "$old" --format='%(refname)' refs/heads refs/remotes |
+    grep -qvxF "refs/heads/$b" || return 0
+  if git -C "$wt" checkout -q --no-track -B "$b" "origin/$integration" 2>/dev/null; then
+    echo "$wt: thread branch $b moved onto origin/$integration ($(git -C "$wt" rev-parse --short HEAD), was ${old:0:7})"
   else
-    echo "warning: $wt: could not move $b onto origin/$work"
+    echo "warning: $wt: could not move $b onto origin/$integration"
   fi
 }
 
 # One repository, in a subshell of its own: what it says goes to stdout; "late" on fd 3 when the budget ran out before
 # its fetch.
 tend() {
-  local r=$1 session=$2 st out rc work head dirty b old new tip
+  local r=$1 session=$2 st out rc integration head dirty b old new tip
   local -a did=() deleted=() ahead=()
   # a folder left where it is is worth a line in the session's own repository only
   info() { [ "$session" = 1 ] && echo "$@"; return 0; }
@@ -156,9 +171,9 @@ tend() {
     return
   fi
   if git -C "$r" rev-parse -q --verify refs/remotes/origin/next >/dev/null; then
-    work=next
+    integration=next
   elif git -C "$r" rev-parse -q --verify refs/remotes/origin/dev >/dev/null; then
-    work=dev
+    integration=dev
   else
     info "$r: origin has neither next nor dev; left alone"
     return
@@ -171,26 +186,26 @@ tend() {
   dirty=$(printf '%s' "$st" | grep -c .)
   if [ -z "$head" ]; then
     info "$r: detached HEAD; left alone"
-  elif [ "$head" = "$work" ] && [ "$dirty" -gt 0 ] && git -C "$r" merge-base --is-ancestor HEAD "origin/$work" &&
-    landed "$r" "$work"; then
-    if drop_landed "$r"; then
-      did+=("dropped $(count "$dirty" "local edit") already on origin/$work")
+  elif [ "$head" = "$integration" ] && [ "$dirty" -gt 0 ] && git -C "$r" merge-base --is-ancestor HEAD "origin/$integration" &&
+    landed "$r" "$integration"; then
+    if drop_landed "$r" "$integration"; then
+      did+=("dropped $(count "${#landed_paths[@]}" "local edit") already on origin/$integration (git show origin/$integration:<path> gives each back)")
     else
-      echo "warning: $r: could not drop local edits already on origin/$work"
+      echo "warning: $r: could not drop local edits already on origin/$integration"
     fi
   fi
   st=$(git -C "$r" --no-optional-locks status --porcelain --untracked-files=all)
-  if [ -n "$head" ] && [ "$head" != "$work" ]; then
+  if [ -n "$head" ] && [ "$head" != "$integration" ]; then
     case $head in
       main | dev | next)
         if [ -n "$st" ] || [ "$(git -C "$r" symbolic-ref -q --short HEAD)" != "$head" ]; then
           info "$r: on $head with $(changed); left on $head"
-        elif { git -C "$r" rev-parse -q --verify "refs/heads/$work" >/dev/null && git -C "$r" switch -q "$work"; } ||
-          git -C "$r" switch -q -c "$work" --track "origin/$work" 2>/dev/null; then
-          did+=("switched from $head to $work")
-          head=$work
+        elif { git -C "$r" rev-parse -q --verify "refs/heads/$integration" >/dev/null && git -C "$r" switch -q "$integration"; } ||
+          git -C "$r" switch -q -c "$integration" --track "origin/$integration" 2>/dev/null; then
+          did+=("switched from $head to $integration")
+          head=$integration
         else
-          echo "warning: $r: could not switch from $head to $work"
+          echo "warning: $r: could not switch from $head to $integration"
         fi
         ;;
       *) info "$r: on $head$([ -n "$st" ] && echo ", $(changed)"); left alone" ;;
@@ -215,25 +230,25 @@ tend() {
   done
 
   # the integration branch in the main folder
-  if [ "$head" = "$work" ]; then
+  if [ "$head" = "$integration" ]; then
     old=$(git -C "$r" rev-parse HEAD)
-    new=$(git -C "$r" rev-parse "origin/$work")
+    new=$(git -C "$r" rev-parse "origin/$integration")
     if [ "$old" = "$new" ] || git -C "$r" merge-base --is-ancestor "$new" "$old"; then
       :
     elif [ -n "$st" ]; then
-      info "$r: on $work with $(changed); not fast-forwarded"
+      info "$r: on $integration with $(changed); not fast-forwarded"
     elif ! git -C "$r" merge-base --is-ancestor "$old" "$new"; then
-      echo "warning: $r: $work and origin/$work have each moved on; left alone"
-    elif git -C "$r" merge -q --ff-only "origin/$work" 2>/dev/null; then
-      did+=("$work fast-forwarded to ${new:0:7}")
+      echo "warning: $r: $integration and origin/$integration have each moved on; left alone"
+    elif git -C "$r" merge -q --ff-only "origin/$integration" 2>/dev/null; then
+      did+=("$integration fast-forwarded to ${new:0:7}")
     else
-      echo "warning: $r: $work did not fast-forward to origin/$work"
+      echo "warning: $r: $integration did not fast-forward to origin/$integration"
     fi
   fi
 
   # a new thread's worktree
   [ "$session" = 1 ] && [ "$startup" = 1 ] && [ -n "$session_top" ] && [ "$session_top" != "$r" ] &&
-    move_thread "$session_top" "$work"
+    move_thread "$session_top" "$integration"
 
   # local branches already on origin's integration branch
   held=$(git -C "$r" worktree list --porcelain | sed -n 's|^branch refs/heads/||p')
@@ -241,7 +256,7 @@ tend() {
     case $b in main | dev | next | *-keep | research/* | prototype/*) continue ;; esac
     is_held "$b" && continue
     tip=$(git -C "$r" rev-parse "refs/heads/$b")
-    merged "$r" "$tip" "origin/$work" || continue
+    merged "$r" "$tip" "origin/$integration" || continue
     git -C "$r" branch -q -D "$b" >/dev/null 2>&1 && deleted+=("$b (was ${tip:0:7})")
   done < <(git -C "$r" for-each-ref --format='%(refname:lstrip=2)' refs/heads/)
   [ ${#deleted[@]} -gt 0 ] && did+=("deleted $(count ${#deleted[@]} "merged branch" "merged branches"): $(printf '%s, ' "${deleted[@]}" | sed 's/, $//')")
@@ -252,8 +267,8 @@ tend() {
   if [ "$session" = 1 ]; then
     while IFS= read -r b; do
       case $b in HEAD | main | dev | next | "") ;; *) ahead+=("$b") ;; esac
-    done < <(git -C "$r" for-each-ref --no-merged="refs/remotes/origin/$work" --format='%(refname:lstrip=3)' refs/remotes/origin/)
-    [ ${#ahead[@]} -gt 0 ] && echo "$r: $(count ${#ahead[@]} "branch" "branches") on origin not in $work yet ($(some "${ahead[@]}"))"
+    done < <(git -C "$r" for-each-ref --no-merged="refs/remotes/origin/$integration" --format='%(refname:lstrip=3)' refs/remotes/origin/)
+    [ ${#ahead[@]} -gt 0 ] && echo "$r: $(count ${#ahead[@]} "branch" "branches") on origin not in $integration yet ($(some "${ahead[@]}"))"
   fi
   return 0
 }

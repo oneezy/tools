@@ -212,7 +212,7 @@ test('local edits that already landed on origin no longer hold the folder back',
   const out = branches(m, [r.work]);
   assert.equal(git(m, r.work, 'status', '--porcelain'), '');
   assert.equal(tip(m, r.work, 'HEAD'), tip(m, r.work, 'origin/dev'));
-  assert.match(out, /dropped 2 local edits already on origin\/dev; dev fast-forwarded/);
+  assert.match(out, /dropped 2 local edits already on origin\/dev \(git show origin\/dev:<path> gives each back\); dev fast-forwarded/);
 });
 
 test('edits that differ from origin are never dropped', () => {
@@ -223,6 +223,18 @@ test('edits that differ from origin are never dropped', () => {
   branches(m, [r.work]);
   assert.equal(readFileSync(join(r.work, 'dev.txt'), 'utf8'), 'dev\nmy own line\n');
   assert.notEqual(tip(m, r.work, 'HEAD'), tip(m, r.work, 'origin/dev'));
+});
+
+test('a staged edit that differs from origin is never dropped, even when the folder copy matches origin', () => {
+  const m = machine();
+  const r = repo(m, 'app', {next: false, on: 'dev'});
+  advance(m, r, 'dev', 'dev.txt', 'dev\nlanded line\n');
+  write(join(r.work, 'dev.txt'), 'staged-only work\n');
+  git(m, r.work, 'add', 'dev.txt');
+  write(join(r.work, 'dev.txt'), 'dev\nlanded line\n');
+  const out = branches(m, [r.work]);
+  assert.doesNotMatch(out, /dropped/);
+  assert.equal(git(m, r.work, 'show', ':dev.txt'), 'staged-only work');
 });
 
 test("on startup a new thread's fresh claude branch moves onto origin's integration branch; on resume it stays", () => {
@@ -305,12 +317,30 @@ test('install says so when vp fails, or is not there', () => {
   write(join(app, 'package.json'), '{}\n');
   stub(m, 'vp', 'echo "ERR_PNPM_OUTDATED_LOCKFILE lockfile is out of date"; exit 1');
   assert.match(bash(m, join(SCRIPTS, 'install.sh'), [app]), /warning: .*failed \(exit 1, no node_modules yet\): ERR_PNPM_OUTDATED_LOCKFILE/);
+  // a failed or cut-off install leaves node_modules newer than the lockfile; the next run still tries again
+  stub(m, 'vp', 'mkdir -p node_modules && touch node_modules/.modules.yaml');
+  assert.match(bash(m, join(SCRIPTS, 'install.sh'), [app]), /dependencies installed \(the last install did not finish/);
+  assert.equal(bash(m, join(SCRIPTS, 'install.sh'), [app]), '');
+  rmSync(join(app, 'node_modules'), {recursive: true});
+  stub(m, 'vp', 'echo "ERR_PNPM_OUTDATED_LOCKFILE lockfile is out of date"; exit 1');
+  bash(m, join(SCRIPTS, 'install.sh'), [app]);
   // a PATH without vp, built from the folders bash finds its tools in (off Windows, where PATH is one list of folders)
   if (process.platform === 'win32') return;
   rmSync(join(m.bin, 'vp'));
   const path = ['git', 'date', 'sed', 'dirname'].map(dirnameOf).join(delimiter);
   const out = bash(m, join(SCRIPTS, 'install.sh'), [app], {env: {PATH: path}});
   assert.match(out, /warning: .*vp is not on PATH/);
+});
+
+test('install with no time left says so instead of starting an install it cannot finish', () => {
+  const m = machine();
+  const app = join(m.root, 'app');
+  write(join(app, 'package.json'), '{}\n');
+  const calls = join(m.root, 'vp-calls');
+  stub(m, 'vp', `echo "$*" >> '${calls.replaceAll('\\', '/')}'`);
+  const out = bash(m, join(SCRIPTS, 'install.sh'), ['--budget', '0', app]);
+  assert.match(out, /warning: .*no time left in this session start; run vp install --frozen-lockfile there/);
+  assert.equal(existsSync(calls), false);
 });
 
 function dirnameOf(command) {
@@ -454,7 +484,7 @@ test("push-skills.sh sends tools' skill edits to dev as a pull request and leave
   git(m, t.seed, 'commit', '-q', '-m', 'squash');
   git(m, t.seed, 'push', '-q', 'origin', 'dev');
   const tended = branches(m, ['--only', t.work]);
-  assert.match(tended, /dropped 2 local edits already on origin\/dev; dev fast-forwarded/);
+  assert.match(tended, /dropped 2 local edits already on origin\/dev \(git show origin\/dev:<path> gives each back\); dev fast-forwarded/);
   assert.equal(git(m, t.work, 'status', '--porcelain'), '');
 });
 

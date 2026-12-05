@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Skills dev mode for another project's `pnpm dev`: that project's chats read Justin's oneezy/tools skills checkout
 # instead of the released plugins, and an edit through the project's .agents/skills-library link is an edit in tools.
-# Run from the project's root, as one task beside its app servers:
+# Run from the project's root, as one task beside its app servers, with Git Bash by its full path on Windows:
 #   bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/dev.sh [<plugin id>...]    (default: oneezy)
 # In order: the tools checkout's main folder current and on dev (branches.sh --only), its dependencies (install.sh),
 # Skills Sync built from it, `skills-sync develop setup` for the named plugins in this project (it changes nothing
@@ -17,6 +17,10 @@ off() {
   echo "skills dev mode: $*"
   exit 0
 }
+failed() {
+  echo "warning: skills dev mode: $*"
+  exit 0
+}
 in_cloud && off "off in a cloud session; chats use the released plugins"
 tools=$(tools_checkout "$project")
 [ -n "$tools" ] || off "off, no oneezy/tools checkout beside $project; chats use the released plugins"
@@ -26,8 +30,8 @@ tools=$(tools_checkout "$project")
 "$BASH" "$scripts/branches.sh" --only "$tools"
 "$BASH" "$scripts/install.sh" "$tools"
 (cd "$tools" && vp run --cache @oneezy/skills-sync#build >/dev/null 2>&1) ||
-  off "Skills Sync did not build in $tools (vp run @oneezy/skills-sync#build); chats use the released plugins"
+  failed "Skills Sync did not build in $tools (vp run @oneezy/skills-sync#build); chats use the released plugins"
 cli=$tools/packages/skills-sync/dist/src/cli.js
 node "$cli" develop setup "$@" --repo "$tools/packages/skills" --root "$project" ||
-  off "develop setup failed in $project (above); chats use the released plugins"
+  failed "develop setup failed in $project (above); chats use the released plugins"
 exec node "$cli" develop watch --root "$project"

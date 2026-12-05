@@ -23,8 +23,8 @@ import type { Action } from "./plan.js";
  */
 export const LEGACY_HOOK_COMMAND = "npx --yes @oneezy/skills-sync@latest hook";
 /** The plugin that ships the session-start script, and the skill inside it that holds scripts/start.sh. */
-export const START_PLUGIN = "oneezy";
-export const START_SKILL = "oneezy-skills";
+const START_PLUGIN = "oneezy";
+const START_SKILL = "oneezy-skills";
 /**
  * What the entry runs while no start.sh is installed: the quiet sync, which installs the plugins. No --yes: npx assumes
  * yes when stdin is not a terminal, and a hook's stdin is a pipe.

@@ -62,6 +62,8 @@ function toolsRepo(): FixtureRepo {
       ...core,
       // merged, and all its commits are in dev: kept by its name alone
       "spike-keep": { sha: sha("e"), ahead: 0 },
+      // a repo's integration branch where it has one (Trident's next): kept by its name, as main and dev are
+      next: { sha: sha("j"), ahead: 0 },
       // research and prototype branches are kept by their prefix, merged or not
       "research/agent-standards": { sha: sha("h"), ahead: 0 },
       "prototype/ui": { sha: sha("i"), ahead: 0 },
@@ -156,7 +158,7 @@ test("every rule holds: main, dev and the merged -keep branch are kept; merged a
   assert.equal(j.repos.length, 1);
   const t = j.repos[0];
   assert.equal(t.repo, "oneezy/tools");
-  assert.deepEqual(t.kept, ["dev", "main", "prototype/ui", "research/agent-standards", "spike-keep"]);
+  assert.deepEqual(t.kept, ["dev", "main", "next", "prototype/ui", "research/agent-standards", "spike-keep"]);
   assert.deepEqual(t.deleted, expectedDeleted);
   assert.deepEqual(t.archived, expectedArchived);
   assert.deepEqual(t.left, expectedLeft);
@@ -174,6 +176,7 @@ test("every rule holds: main, dev and the merged -keep branch are kept; merged a
     "feat/stack-top",
     "fix/to-main",
     "main",
+    "next",
     "prototype/ui",
     "research/agent-standards",
     "spike-keep",
@@ -223,8 +226,8 @@ test("--plan lists every tag and delete without a single write request, and --js
       ". feat/stack-base  left: base of open pull request #11",
       ". feat/stack-top  left: open pull request #11",
       ". fix/to-main  left: pull request #8 merged into main, 1 commit not in dev",
-      "= kept: dev, main, prototype/ui, research/agent-standards, spike-keep",
-      "plan: 4 to delete, 1 to tag, 7 left alone, 5 kept",
+      "= kept: dev, main, next, prototype/ui, research/agent-standards, spike-keep",
+      "plan: 4 to delete, 1 to tag, 7 left alone, 6 kept",
       "",
     ].join("\n"),
   );
@@ -232,7 +235,7 @@ test("--plan lists every tag and delete without a single write request, and --js
   assert.equal(r.status, 0, r.stderr);
   const j = r.json as unknown as BranchesJson;
   assert.equal(j.plan, true);
-  assert.deepEqual(j.repos[0].kept, ["dev", "main", "prototype/ui", "research/agent-standards", "spike-keep"]);
+  assert.deepEqual(j.repos[0].kept, ["dev", "main", "next", "prototype/ui", "research/agent-standards", "spike-keep"]);
   assert.deepEqual(j.repos[0].deleted, expectedDeleted);
   assert.deepEqual(j.repos[0].archived, expectedArchived);
   assert.deepEqual(j.repos[0].left, expectedLeft);
