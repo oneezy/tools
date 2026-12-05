@@ -21,7 +21,8 @@ a repository's Markdown still names one. A script, no model: agents act on its J
   --offline            read the kept names only; no network
   --since <ref>        with --library, the released commit its renames are read from (default: origin/main)
   --release-repo <o/n> the library's release repository (default: the one this plugin was built from)
-  --release-base <url>, --raw-base <url> and --git-base <url>: where releases, their files and clones come from (tests)
+  --release-base <url>, --raw-base <url>, --git-base <url> and --owned-list <file>: where releases, their files, clones
+                       and the account's repository list (one page, as GitHub returns it) come from (tests)
 
 Exit 0 with a report, findings or not; exit 1 when the release cannot be read.`;
 
@@ -444,13 +445,20 @@ const firstErrorLine = (error: unknown) => {
 /** Who owns a repository the account reaches: the account itself, or an organization it belongs to. */
 type Account = "user" | "organization";
 
+/** One page of the signed-in GitHub account's repositories, as GitHub's REST API returns it. */
+const accountRepos = (page: number) =>
+  run("gh", ["api", `user/repos?affiliation=owner,organization_member&per_page=100&page=${page}`]);
+
 /** Every repository the signed-in GitHub account owns or reaches through an organization; archives and forks left out. */
-function ownedRepos(): Map<string, Account> {
+function ownedRepos(pages: (page: number) => string = accountRepos): Map<string, Account> {
   const repos = new Map<string, Account>();
   for (let page = 1; ; page++) {
-    const list = JSON.parse(
-      run("gh", ["api", `user/repos?affiliation=owner,organization_member&per_page=100&page=${page}`]),
-    ) as { full_name: string; archived?: boolean; fork?: boolean; owner?: { type?: string } }[];
+    const list = JSON.parse(pages(page)) as {
+      full_name: string;
+      archived?: boolean;
+      fork?: boolean;
+      owner?: { type?: string };
+    }[];
     for (const r of list)
       if (!r.archived && !r.fork) repos.set(r.full_name, r.owner?.type === "Organization" ? "organization" : "user");
     if (list.length < 100) return new Map([...repos].sort(([a], [b]) => a.localeCompare(b)));
@@ -506,6 +514,7 @@ function main(argv: string[]): number {
       "release-base": { type: "string" },
       "raw-base": { type: "string" },
       "git-base": { type: "string", default: "https://github.com" },
+      "owned-list": { type: "string" },
       owned: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -560,7 +569,8 @@ function main(argv: string[]): number {
   if (values.owned) {
     let list = new Map<string, Account>();
     try {
-      list = ownedRepos();
+      const listed = values["owned-list"];
+      list = ownedRepos(listed ? () => fs.readFileSync(listed, "utf8") : undefined);
     } catch (error) {
       owned = { repos: 0, error: `cannot list the GitHub account's repositories: ${firstErrorLine(error)}` };
     }

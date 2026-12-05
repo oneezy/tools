@@ -188,8 +188,9 @@ test('the release repository comes from the plugin this script was installed wit
 });
 
 /**
- * A GitHub account as gh and git see it: `gh api user/repos` answered by a stub on PATH, bare repositories in a folder.
- * Repositories under firm/ belong to an organization; the list also holds the release repository, an archive and a fork.
+ * A GitHub account as the check sees it: its repository list as `gh api user/repos` returns it, and bare repositories
+ * in a folder. Repositories under firm/ belong to an organization; the list also holds the release repository, an
+ * archive and a fork.
  */
 function account(repos) {
   const dir = temp();
@@ -214,20 +215,16 @@ function account(repos) {
     {full_name: 'acme/old', archived: true, fork: false},
     {full_name: 'acme/theirs', archived: false, fork: true},
   ];
-  write(join(dir, 'bin/gh'), `#!/bin/sh\necho '${JSON.stringify(list)}'\n`);
-  execFileSync('chmod', ['+x', join(dir, 'bin/gh')]);
-  return {bin: join(dir, 'bin'), github: pathToFileURL(join(dir, 'github')).href};
+  write(join(dir, 'user-repos.json'), JSON.stringify(list));
+  return {listing: join(dir, 'user-repos.json'), github: pathToFileURL(join(dir, 'github')).href};
 }
 
 test('--owned checks the integration branch of every other repository the account reaches, from a Markdown-only clone', () => {
   const {flags} = releases();
-  const {bin, github} = account({'acme/app': ['main', 'dev'], 'firm/shop': ['main', 'dev', 'next'], 'acme/site': ['trunk'], 'acme/here': ['main']});
+  const {listing, github} = account({'acme/app': ['main', 'dev'], 'firm/shop': ['main', 'dev', 'next'], 'acme/site': ['trunk'], 'acme/here': ['main']});
   const here = project({'AGENTS.md': 'Run /alpha-old.\n'});
   git(here, 'remote', 'add', 'origin', 'https://github.com/acme/here.git');
-  const env = {...process.env, PATH: `${bin}:${process.env.PATH}`};
-  const r = spawnSync(process.execPath, [CHECK, ...flags, '--cache', temp(), '--git-base', github, '--owned', here], {encoding: 'utf8', env, timeout: 60_000});
-  assert.equal(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout);
+  const out = report([...flags, '--cache', temp(), '--git-base', github, '--owned-list', listing, '--owned', here]);
   assert.deepEqual(out.owned, {repos: 3});
   const repos = out.repos.map((repo) => [repo.origin, repo.base, repo.account, repo.findings.map((f) => `${f.file}:${f.line} ${f.match}`)]);
   assert.deepEqual(repos, [
@@ -240,15 +237,11 @@ test('--owned checks the integration branch of every other repository the accoun
 
 test('--owned with no account listing still checks the repositories named, and says why the rest went unchecked', () => {
   const {flags} = releases();
-  const bin = join(temp(), 'bin');
-  write(join(bin, 'gh'), '#!/bin/sh\necho "gh: this path is not available (HTTP 403)" >&2\nexit 1\n');
-  execFileSync('chmod', ['+x', join(bin, 'gh')]);
   const repo = project({'AGENTS.md': 'Run /alpha-old.\n'});
-  const env = {...process.env, PATH: `${bin}:${process.env.PATH}`};
-  const r = spawnSync(process.execPath, [CHECK, ...flags, '--cache', temp(), '--owned', repo], {encoding: 'utf8', env, timeout: 60_000});
-  assert.equal(r.status, 0, r.stderr);
-  const out = JSON.parse(r.stdout);
-  assert.deepEqual(out.owned, {repos: 0, error: "cannot list the GitHub account's repositories: gh: this path is not available (HTTP 403)"});
+  const refused = join(temp(), 'no-listing.json');
+  const out = report([...flags, '--cache', temp(), '--owned-list', refused, '--owned', repo]);
+  assert.equal(out.owned.repos, 0);
+  assert.match(out.owned.error, /^cannot list the GitHub account's repositories: /);
   assert.deepEqual(out.repos.map((x) => x.findings.length), [1]);
 });
 
