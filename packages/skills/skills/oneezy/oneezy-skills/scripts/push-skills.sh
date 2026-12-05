@@ -70,16 +70,17 @@ tree=$(GIT_INDEX_FILE=$index g write-tree 2>/dev/null) || fail "the skill edits 
 [ "$tree" != "$(g rev-parse "$base^{tree}")" ] || { rm -f "$pending"; exit 0; }
 
 api() {
+  local method=$1 path=$2 json=${3:-}
   if command -v gh >/dev/null 2>&1 && with_timeout 15 gh auth status >/dev/null 2>&1; then
-    with_timeout 30 gh api -X "$1" "$2" ${3:+--input -} <<<"${3:-}"
+    with_timeout 30 gh api -X "$method" "$path" ${json:+--input -} <<<"$json"
     return
   fi
   local token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
   [ -n "$token" ] ||
     token=$(printf 'protocol=https\nhost=github.com\n\n' | with_timeout 15 git credential fill 2>/dev/null | sed -n 's/^password=//p')
   [ -n "$token" ] || return 1
-  curl -fsS --max-time 30 -X "$1" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
-    "https://api.github.com$2" ${3:+--data-binary @-} <<<"${3:-}"
+  curl -fsS --max-time 30 -X "$method" -H "Authorization: Bearer $token" -H "Accept: application/vnd.github+json" \
+    "https://api.github.com$path" ${json:+--data-binary @-} <<<"$json"
 }
 pr_url() { sed -n 's/.*"html_url": *"\(https:[^"]*\/pull\/[0-9]*\)".*/\1/p' | head -n 1; }
 open=$(api GET "/repos/$repo/pulls?state=open&base=dev&head=${repo%%/*}:$branch" 2>/dev/null | pr_url)

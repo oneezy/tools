@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Bring local checkouts current: main, dev and next fast-forwarded, a clean main folder on the integration branch (next,
 # else dev), local edits already there dropped, merged local branches deleted. Never a rebase, reset, force, stash or
-# clean; a checked-out, dirty, detached or ahead branch is named and left alone. Always exits 0.
+# clean; a checked-out, dirty, detached or ahead branch is named and left alone, and main, dev, next, *-keep,
+# research/*, prototype/* and a branch checked out in a worktree are never deleted. A problem is one line starting
+# "warning:"; always exits 0.
 #   bash branches.sh [--startup] [--only | --others] [--budget <seconds>] [<folder>]
 #   --startup  also move a thread's fresh claude/* branch onto the integration branch
-#   --only     only <folder>'s repository (default: here); --others only the git repositories beside it
+#   --only     only <folder>'s repository (default: here); --others only the git repositories beside it, or inside it
+#              when it holds none; neither flag: both
 #   --budget   no fetch starts after this (default 60 s); each fetch gets $ONEEZY_FETCH_TIMEOUT (default 15 s)
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)

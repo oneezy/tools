@@ -1,3 +1,4 @@
+# Helpers the session-start, dev-mode and push scripts share: sourced by them, never run on its own.
 # The hook entry can start bash as sh (POSIX mode). Scripts run each other with "$BASH": a bare bash on Windows can be WSL's.
 set +o posix
 

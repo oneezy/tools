@@ -124,7 +124,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
   const config = readConfig(lib.configFile);
   const old = readLock(lib.root, config);
   const next: Record<string, LockedSource> = {};
-  const lockSkills = new Map<string, Record<string, LockedSkill>>();
+  const wonSkillsBySource = new Map<string, Record<string, LockedSkill>>();
   const result: RefreshResult = {
     report: new Report(),
     sources: {},
@@ -143,7 +143,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
   const staged = new Map<string, Staged>(
     Object.entries(opts.prestaged ?? {}).map(([id, s]) => [`${id}@${s.commit}`, s]),
   );
-  const found = new Map<string, Map<string, string>>();
+  const skillsByCheckout = new Map<string, Map<string, string>>();
   const resolved: Resolved[] = [];
   const selected = new Set<string>();
   const own = new Set(lib.scanOwn().skills.map((s) => s.name));
@@ -185,8 +185,8 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         next[id] = { ...prior, skills: Object.fromEntries(Object.entries(prior.skills).filter(([n]) => names.has(n))) };
       };
       const listed = (co: Staged): string[] => {
-        if (!found.has(co.dir)) found.set(co.dir, findSkills(co.dir, src.root));
-        return [...found.get(co.dir)!.keys()].sort(cmp);
+        if (!skillsByCheckout.has(co.dir)) skillsByCheckout.set(co.dir, findSkills(co.dir, src.root));
+        return [...skillsByCheckout.get(co.dir)!.keys()].sort(cmp);
       };
 
       const want = frozen ? undefined : (opts.to?.[id] ?? src.version);
@@ -292,8 +292,8 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           failed = true;
           break;
         }
-        if (!found.has(co.dir)) found.set(co.dir, findSkills(co.dir, src.root));
-        const rel = found.get(co.dir)!.get(s.upstream);
+        if (!skillsByCheckout.has(co.dir)) skillsByCheckout.set(co.dir, findSkills(co.dir, src.root));
+        const rel = skillsByCheckout.get(co.dir)!.get(s.upstream);
         if (!rel) {
           result.gone.push(`${id}:${s.name}`);
           continue;
@@ -456,7 +456,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         });
       else {
         taken.set(r.name, r.source);
-        lockSkills.set(r.source, { ...lockSkills.get(r.source), [r.name]: r.locked });
+        wonSkillsBySource.set(r.source, { ...wonSkillsBySource.get(r.source), [r.name]: r.locked });
         workingCopy(lib, r, own, report);
       }
     }
@@ -470,7 +470,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
     }
 
     if (!opts.frozen) {
-      for (const [id, skills] of lockSkills)
+      for (const [id, skills] of wonSkillsBySource)
         if (next[id] && (!opts.only || opts.only.includes(id))) next[id].skills = skills;
       writeIfChanged(report, lib.lockFile, lockText(next), "what this refresh resolved");
       if (hasOldLock(lib.root))

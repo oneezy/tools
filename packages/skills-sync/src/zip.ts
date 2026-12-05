@@ -52,7 +52,7 @@ export function zip(files: Map<string, Buffer>): Buffer {
     common.writeUInt16LE(name.length, 22);
     common.writeUInt16LE(0, 24);
     const local = Buffer.concat([u32(0x04034b50), common, name, data]);
-    // central header: signature, version made by, the common part, then comment length, disk, internal and external
+    // central header: signature, version made by (2.0, DOS), the common part, then comment length, disk, internal and external
     // attributes (all zero) and the local header's offset
     const tail = Buffer.alloc(14);
     tail.writeUInt32LE(offset, 10);

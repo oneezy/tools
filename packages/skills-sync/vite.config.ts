@@ -1,6 +1,6 @@
 import { defineConfig } from "vite-plus";
 
-// tests start git and the built CLI many times, so they get long timeouts
+// tests spawn git and the built CLI (dist/, from the cached build @oneezy/skills's test also uses) many times: long timeouts
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],

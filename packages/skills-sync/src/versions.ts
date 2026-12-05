@@ -97,15 +97,15 @@ export function tagAt(dir: string, commit: string): (Tag & { ahead: number }) | 
   const candidates = (stable.length ? stable : reachable)
     .filter((t) => order.has(t.commit))
     .sort((a, b) => order.get(a.commit)! - order.get(b.commit)!);
-  const below = new Set<string>();
+  const ancestorsOfCounted = new Set<string>();
   const counted = new Map<string, number>();
   let best: (Tag & { ahead: number }) | null = null;
   for (const t of candidates) {
-    if (below.has(t.commit)) continue;
+    if (ancestorsOfCounted.has(t.commit)) continue;
     let ahead = counted.get(t.commit);
     if (ahead === undefined) {
       const seen = ancestors(graph, t.commit);
-      for (const c of seen) if (c !== t.commit) below.add(c);
+      for (const c of seen) if (c !== t.commit) ancestorsOfCounted.add(c);
       // as git rev-list --count tag..commit counts
       ahead = graph.size - seen.size;
       counted.set(t.commit, ahead);
@@ -313,15 +313,15 @@ export function listVersions(dir: string, tip: string, root: string | undefined)
   const history = manifestHistory(dir, tip, manifest.file);
   if (!history) return [];
   const out = new Map<string, string>();
-  let newer: ManifestChange | null = null;
-  let last: string | null | undefined;
+  let newerChange: ManifestChange | null = null;
+  let newerVersion: string | null | undefined;
   for (const c of history) {
     const v = c.after;
-    if (v !== last && v && !out.has(v)) {
-      out.set(v, !newer ? tip : newer.parent && newer.before === v ? newer.parent : c.commit);
+    if (v !== newerVersion && v && !out.has(v)) {
+      out.set(v, !newerChange ? tip : newerChange.parent && newerChange.before === v ? newerChange.parent : c.commit);
     }
-    last = v;
-    newer = c;
+    newerVersion = v;
+    newerChange = c;
   }
   return [...out]
     .map(([version, commit]) => ({ version, commit }))
