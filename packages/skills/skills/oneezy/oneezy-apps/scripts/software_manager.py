@@ -18,6 +18,15 @@ import uuid
 from updater_inventory import Snapshot, HOST, WINDOWS, stamp, expand, read_json, extract_version
 
 ROOT = Path(__file__).resolve().parent
+
+
+def state_home():
+    # Logs and locks live outside the skill: an installed plugin folder is replaced on every sync.
+    base = os.environ.get("LOCALAPPDATA" if WINDOWS else "XDG_STATE_HOME")
+    return Path(base or Path.home() / ("AppData/Local" if WINDOWS else ".local/state")) / "oneezy-apps"
+
+
+STATE = state_home()
 FAILURES = {"Failed", "Unknown", "Environment mismatch", "WSL unavailable", "Needs attention", "Cancelled", "Latest check failed"}
 
 
@@ -49,7 +58,7 @@ def history_key(tool, recipe, host=HOST):
 
 def read_history(host=HOST):
     try:
-        data = read_json(ROOT / "logs" / ("release-history-" + host + ".json"))
+        data = read_json(STATE / "logs" / ("release-history-" + host + ".json"))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -167,7 +176,7 @@ def local_scan(catalog, mode="check", only=(), responses=None):
                         row["status"] = "Latest check failed"
         rows.append(row)
     if client:
-        atomic_json(ROOT / "logs" / ("release-history-" + HOST + ".json"), history)
+        atomic_json(STATE / "logs" / ("release-history-" + HOST + ".json"), history)
     data = dict(timestamp=stamp(), host=HOST, rows=rows)
     if client:
         data["_responses"] = client.cache
@@ -330,10 +339,10 @@ def build_commands(tool, recipe, row, release, action):
     elif provider == "publisher":
         asset = asset_for(tool, recipe, release)
         result["downloads"] = [asset]
-        result["commands"] = [["pwsh", "-NoProfile", "-File", str(ROOT / "Run-Installer.ps1"),
-                              "-Installer", "{download}/" + asset["filename"], "-ExpectedSigner", asset["signer"],
-                              "-ResultPath", "{download}/installer-result.json",
-                              "-InstallerArgumentsJson", json.dumps(recipe.get("installerArgs", []))]]
+        result["commands"] = [[sys.executable, "-B", str(ROOT / "windows_installer.py"),
+                              "--installer", "{download}/" + asset["filename"], "--signer", asset["signer"],
+                              "--result", "{download}/installer-result.json",
+                              "--arguments", json.dumps(recipe.get("installerArgs", []))]]
         result["elevation"] = row.get("scope", recipe.get("scope")) == "machine"
         result["limitations"].append("Interactive setup may request elevation or app closure. No process is force-closed.")
     else:
@@ -407,7 +416,8 @@ def make_plan(catalog, rows, selections, action):
 
 @contextlib.contextmanager
 def lock():
-    path = ROOT / (".operation-windows.lock" if WINDOWS else ".operation-wsl.lock")
+    path = STATE / (".operation-windows.lock" if WINDOWS else ".operation-wsl.lock")
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a+b") as handle:
         handle.seek(0)
         if WINDOWS:
@@ -493,7 +503,7 @@ def verify_after(catalog, tool):
 
 
 def write_report(data, label="operation", path=None):
-    path = Path(path) if path else ROOT / "logs" / (dt.datetime.now().strftime("%Y%m%d-%H%M%S-") + label + "-" + uuid.uuid4().hex[:8] + ".json")
+    path = Path(path) if path else STATE / "logs" / (dt.datetime.now().strftime("%Y%m%d-%H%M%S-") + label + "-" + uuid.uuid4().hex[:8] + ".json")
     atomic_json(path, data)
     lines = [label.upper(), "Timestamp: " + data.get("timestamp", stamp())]
     for item in data.get("results", []):
@@ -511,7 +521,7 @@ def write_report(data, label="operation", path=None):
 def execute_local(catalog, plan, report_path=None):
     results, cancelled = [], False
     data = dict(timestamp=stamp(), results=results)
-    report_path = report_path or ROOT / "logs" / ("operation-" + HOST + "-" + uuid.uuid4().hex + ".json")
+    report_path = report_path or STATE / "logs" / ("operation-" + HOST + "-" + uuid.uuid4().hex + ".json")
     with lock():
         for original in plan:
             item = deepcopy(original)
@@ -601,7 +611,7 @@ def execute_plan(catalog, plan):
                 data = execute_local(catalog, items)
             else:
                 token = uuid.uuid4().hex
-                plan_path, report_path = ROOT / "logs" / ("wsl-plan-" + token + ".json"), ROOT / "logs" / ("wsl-result-" + token + ".json")
+                plan_path, report_path = STATE / "logs" / ("wsl-plan-" + token + ".json"), STATE / "logs" / ("wsl-result-" + token + ".json")
                 atomic_json(plan_path, items)
                 args = bridge_args(catalog) + ["/usr/bin/python3", "-B", wsl_path(catalog, ROOT / "software_manager.py"),
                         "--worker", "--mode", "execute", "--plan", wsl_path(catalog, plan_path),

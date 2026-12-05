@@ -25,7 +25,7 @@ Justin's rule, 2026-12-04:
 - A script is a shell script, run by Git Bash on Windows. TypeScript is for what shell cannot do. PowerShell and CMD are never the answer.
 - A script that a skill uses ships inside that skill's `scripts/` folder and is called by its relative path, so the skill works on any machine without this checkout.
 - On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
-- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones.
+- The Node and Python scripts already inside skills stay until they are next rewritten, and a helper one of them needs is written in its language. Add no others.
 
 ## Generated output is never edited by hand
 

@@ -301,7 +301,7 @@ pause "Saved both? Press Enter."
 stage "Verify"
 say "The tool's read of the tools board (should say ok) and the secrets on $REPO:"
 printf '\n'
-pwsh -NoProfile -File packages/task-manager/task-manager.ps1 status -Repo "$REPO" || warn "task-manager status failed"
+node packages/skills/skills/oneezy/oneezy-task-manager/scripts/main.ts status --repo "$REPO" || warn "task-manager status failed"
 printf '\n'
 gh secret list -R "$REPO" || warn "gh secret list failed"
 printf '\n'

@@ -26,9 +26,8 @@ const untouched = [
   "!packages/skills/skills/oneezy/oneezy-task-manager/scripts/steps",
   "!packages/skills/skills/oneezy/oneezy-task-manager/scripts/**/*.ts",
   "pnpm-lock.yaml",
-  // workflow files change only through a person's merge (automerge skips .github/); caller.yml is their template
+  // workflow files change only through a person's merge (automerge skips .github/)
   ".github/**",
-  "packages/task-manager/caller.yml",
   // SvelteKit's page shell, %sveltekit.*% placeholders and all
   "apps/skills-viewer-web/src/app.html",
   // an editor's own settings on one PC: a global gitignore hides them from git, not from the formatter

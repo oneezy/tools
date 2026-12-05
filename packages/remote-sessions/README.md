@@ -1,18 +1,27 @@
 # Claude sessions on Windows and Linux
 
-The implementation is Python 3.10+ and uses only the standard library. Git and a
-Claude Code CLI with native background sessions must be installed on the host.
-No pip packages, PowerShell, or Bash are required by the Python engine.
+The engine ships inside the `/oneezy-remote` skill, in
+`packages/skills/skills/oneezy/oneezy-remote/scripts/`, so it runs wherever the skill is
+installed, with no tools checkout around it. It is Python 3.10+ with only the standard
+library; Git and a Claude Code CLI with native background sessions must be on the host.
+`remote-control.sh` beside it is the one entry point: it runs the engine with `py -3` on
+Windows and `python3` elsewhere.
 
-This is `packages/remote-sessions` in the tools workspace. From the workspace root, `pnpm test`
-runs the suite below and `pnpm check` the syntax checks.
+This package, `packages/remote-sessions`, holds the engine's tests. From the workspace
+root, `pnpm --filter @oneezy/remote-sessions test` runs them and `check` syntax-checks
+the engine and the tests.
 
 ## Open the picker
 
-Windows: double-click `remote-control.cmd`. Existing `.ps1` entry points remain
-compatible and pass errors back to the caller.
+Run `remote-control.sh` with no arguments. On Windows use Git Bash by its full path, so a
+shortcut's target is:
 
-Linux: `sh remote-control.sh`, or `python3 remote_sessions.py`.
+```
+"C:\Program Files\Git\bin\bash.exe" "<scripts folder>\remote-control.sh"
+```
+
+On Linux: `bash <scripts folder>/remote-control.sh`. When the picker fails, the window
+waits for Enter so the error can be read.
 
 Default project root: `V:\dev` on Windows when it exists, otherwise `~/dev`.
 Override it with `--root` or `REMOTE_PROJECTS_ROOT`. Run each host against its own
@@ -33,15 +42,16 @@ folders and app sidebar entries are not renamed or removed.
 
 ## Commands
 
-Use `python` on Windows and `python3` on Linux. These examples work from this folder:
+In Git Bash on Windows, or bash elsewhere:
 
 ```sh
-python3 remote_sessions.py status --json
-python3 remote_sessions.py sessions --only brain --json
-python3 remote_sessions.py start --only brain --task fix-login --issue 2 --plan --json
-python3 remote_sessions.py start --only brain --task fix-login --issue 2 --json
-python3 remote_sessions.py resume --only brain --session-id FULL-UUID --json
-python3 remote_sessions.py stop --only brain --session-id FULL-UUID --json
+remote='<scripts folder>/remote-control.sh'
+bash "$remote" status --json
+bash "$remote" sessions --only brain --json
+bash "$remote" start --only brain --task fix-login --issue 2 --plan --json
+bash "$remote" start --only brain --task fix-login --issue 2 --json
+bash "$remote" resume --only brain --session-id FULL-UUID --json
+bash "$remote" stop --only brain --session-id FULL-UUID --json
 ```
 
 `--plan` previews without fetching, updating state, or creating worktrees. Mutation
@@ -61,15 +71,16 @@ of transcript files is performed.
 The shared worktree command creates a folder without starting either agent:
 
 ```sh
-python3 remote_sessions.py workspace --only brain --issue 2 --task fix-login --plan --json
-python3 remote_sessions.py workspace --only brain --issue 2 --task fix-login --json
-python3 remote_sessions.py workspace --only tools --pr 20 --task session-continuity --json
+bash "$remote" workspace --only brain --issue 2 --task fix-login --plan --json
+bash "$remote" workspace --only brain --issue 2 --task fix-login --json
+bash "$remote" workspace --only tools --pr 20 --task session-continuity --json
 ```
 
 These produce `brain-issue-2-fix-login` and `tools-pr-20-session-continuity`. A PR or
-issue number alone is also accepted, for example `brain-pr-20`. New branch names
-start with `codex/`. The prefix is a branch convention, not ownership by Codex.
-A numeric suffix is added only when a collision or stale registration requires it.
+issue number alone is also accepted, for example `brain-pr-20`. Branch names come
+from `/oneezy-naming` (`<type>/<issue>-<slug>`): pass one with `--branch`. Without
+`--branch`, the engine still names a new branch `codex/<folder name>`, which is not
+that shape. A numeric suffix is added only when a collision or stale registration requires it.
 Ticket titles are supplied with `--task`; the launcher does not guess titles or
 claim GitHub issues.
 
@@ -122,24 +133,14 @@ create a replacement conversation and retain the old history and branch. It cann
 recover lost uncommitted files. No worktree deletion, branch deletion, reset, stash,
 push, or transcript rewrite is implemented.
 
-Mutations share an OS file lock and write state atomically. Both PowerShell entry
-points now delegate to Python, so there is one lock implementation. Do not run an
-old copied PowerShell engine against the same root concurrently.
+Mutations share an OS file lock and write state atomically.
 
 ## Tests
 
-```sh
-python3 -m unittest discover -s tests -p test_portable.py -v
-```
-
-The portable suite uses a fake Claude executable and real disposable Git repos.
-It covers UUID/options continuity, recovery, duplicate prevention, ownership,
-read-only previews, worktree names, native path rules, cross-process locks,
-argument quoting, and A/Enter picker behavior. `tests/test-linux.sh` copies the
-source to a Linux temporary directory and runs the same suite with native Git.
-The existing `test-native-lifecycle.ps1`, `test-task-worktrees.ps1`, and
-`test-remote-control.ps1` exercise the compatibility entry point on Windows.
-`test-picker.ps1` invokes the portable picker regression.
-
-The legacy `task-worktrees.ps1` is retained as a reference during review and is not
-loaded by the launcher. The Python implementation is the active worktree engine.
+The suite uses a fake Claude executable (`tests/fake_claude.py`) and real disposable Git
+repos. `test_portable.py` covers UUID/options continuity, recovery, duplicate prevention,
+ownership, read-only previews, worktree names, native path rules, cross-process locks,
+argument quoting, the shell entry point and A/Enter picker behavior. `test_lifecycle.py`
+covers saved conversations, external sessions and failed launches; `test_worktrees.py`
+covers branches, origin and dev. On WSL with the checkout on a Windows drive,
+`tests/test-linux.sh` runs the same suite from a copy on the Linux filesystem.

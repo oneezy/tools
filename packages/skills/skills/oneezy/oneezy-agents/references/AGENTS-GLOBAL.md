@@ -37,6 +37,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 
 - **Titles and names** of issues, branches, commits, pull requests, releases, chats and worktrees: `/oneezy-naming`.
 - **Remote threads**: Justin runs `/oneezy-remote`.
+- **Software updates** on his PC and its WSL: Justin runs `/oneezy-apps`.
 
 ## Where work runs
 

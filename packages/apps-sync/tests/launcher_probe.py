@@ -1,8 +1,6 @@
-"""Run the desktop shortcut's console command in the caller's terminal."""
-import os
-from pathlib import Path
+"""Run the desktop shortcut's command, the launcher with --pause, in the caller's terminal."""
 import subprocess
 import sys
-root = Path(__file__).resolve().parents[1]
-command = f'{os.environ["COMSPEC"]} /d /c ""{root / "App Sync.cmd"}""'
-sys.exit(subprocess.run(command, cwd=root).returncode)
+import skill
+
+sys.exit(subprocess.run([skill.bash(), str(skill.SCRIPTS / "apps.sh"), "--pause", *sys.argv[1:]]).returncode)

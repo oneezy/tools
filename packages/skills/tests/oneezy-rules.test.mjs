@@ -24,7 +24,7 @@ test("the autopilot branch is named by oneezy-naming alone (oneezy/tools#219)", 
 });
 
 test("skills only Justin starts stay user-only in every harness", () => {
-  for (const name of ["estimate", "merge", "remote", "task-manager"]) {
+  for (const name of ["apps", "estimate", "merge", "remote", "task-manager"]) {
     assert.match(read(`skills/oneezy/oneezy-${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
     assert.match(read(`skills/oneezy/oneezy-${name}/agents/openai.yaml`), /allow_implicit_invocation: false/, name);
   }

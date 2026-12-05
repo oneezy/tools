@@ -1,4 +1,5 @@
 import { expect, it } from "vite-plus/test";
+import { readFile } from "node:fs/promises";
 import {
   dispatchBackfill,
   ensureCaller,
@@ -114,4 +115,16 @@ it("prints Auto-add without browser/poll in plan mode, verifies bounded polling 
   expect(await waitAutoAdd(ctx, api.project, 10, true, dependencies)).toBe(true);
   expect(opened).toBe(1);
   expect(now).toBe(5000);
+});
+it("the bundled caller template sends dev pushes and keeps a repo's own staging branch", async () => {
+  const { api, ctx } = fixture();
+  const template = await readFile(
+    new URL("../../skills/skills/oneezy/oneezy-task-manager/caller.yml", import.meta.url),
+    "utf8",
+  );
+  expect(template).toMatch(/^ {4}branches: \[main, dev\]$/m);
+  api.caller = template.replace(/staging-branch: ''/, "staging-branch: next");
+  expect(api.caller).toContain("staging-branch: next");
+  expect(await ensureCaller(ctx)).toBe(true);
+  expect(api.calls.some((c) => c.method !== "GET")).toBe(false);
 });

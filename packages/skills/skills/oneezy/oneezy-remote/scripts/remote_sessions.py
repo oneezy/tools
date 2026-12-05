@@ -101,8 +101,6 @@ class Manager:
         prefix = [executable]
         if executable.endswith('.py'):
             prefix = [sys.executable, executable]
-        elif executable.endswith('.ps1'):
-            prefix = ['pwsh', '-NoProfile', '-File', executable]
         env = os.environ.copy()
         if 'CLAUDE_CONFIG_DIR' in env or not wt.same(self.config, Path.home() / '.claude'):
             env['CLAUDE_CONFIG_DIR'] = str(self.config)

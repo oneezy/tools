@@ -1,57 +1,15 @@
-"""Run with python -m unittest discover -s tests -p test_portable.py -v."""
-import argparse
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import remote_sessions as rs
-import task_worktrees as wt
-
-ENGINE = Path(rs.__file__)
-FAKE = Path(__file__).with_name('fake_claude.py')
+from fixture import ENGINE, FAKE, GIT_BASH, LAUNCHER, EngineTest, rs, wt
 
 
-class PortableTests(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="remote test's ")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name) / 'projects'
-        self.project = self.root / 'brain'
-        self.project.mkdir(parents=True)
-        self.config = Path(self.temp.name) / 'config'
-        self.config.mkdir()
-        self.native = self.config / 'fake-native.json'
-        self.native.write_text(json.dumps(dict(Agents=[], Starts=0, Stops=0, Mode='normal')))
-        wt.git(self.project, 'init', '-b', 'dev')
-        wt.git(self.project, 'config', 'user.name', 'Fixture')
-        wt.git(self.project, 'config', 'user.email', 'fixture@example.invalid')
-        (self.project / '.gitignore').write_text('.claude/worktrees/\n')
-        wt.git(self.project, 'add', '.')
-        wt.git(self.project, 'commit', '-m', 'fixture')
-
-    def options(self, *args):
-        return rs.parser().parse_args([*args, '--root', str(self.root), '--config', str(self.config), '--claude', str(FAKE), '--only', 'brain'])
-
-    def run_manager(self, *args):
-        return rs.Manager(self.options(*args)).execute()
-
-    def data(self):
-        return json.loads(self.native.read_text())
-
-    def change(self, **fields):
-        data = self.data()
-        data.update(fields)
-        self.native.write_text(json.dumps(data))
-
-    def new(self, name='fix-login'):
-        return self.run_manager('start', '--task', name, '--issue', '2')[0]
-
+class PortableTests(EngineTest):
     def test_readable_names_and_same_workspace_for_both_harnesses(self):
         first = self.run_manager('workspace', '--issue', '2', '--task', 'Fix login')[0]
         self.assertEqual(Path(first['WorkingDirectory']).name, 'brain-issue-2-fix-login')
@@ -137,6 +95,8 @@ class PortableTests(unittest.TestCase):
         restored = self.run_manager('resume', '--session-id', first['SessionId'])[0]
         self.assertEqual(restored['SessionId'], first['SessionId'])
         self.assertEqual(restored['WorkingDirectory'], first['WorkingDirectory'])
+        self.assertEqual(restored['Branch'], first['Branch'])
+        self.assertTrue((Path(restored['WorkingDirectory']) / '.git').exists())
 
     def test_failed_launch_retries_existing_named_worktree(self):
         self.change(Mode='launch-failure')
@@ -157,27 +117,28 @@ class PortableTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'uncertain ownership'):
             self.run_manager('stop')
 
-    def test_malformed_inventory_never_starts(self):
-        self.change(Mode='malformed')
-        with self.assertRaises(ValueError):
-            self.new()
-        self.assertEqual(self.data()['Starts'], 0)
+    def test_unreadable_inventory_never_starts(self):
+        for mode in ('malformed', 'inventory-failure'):
+            self.change(Mode=mode)
+            with self.assertRaises((ValueError, RuntimeError)):
+                self.new()
+            self.assertEqual(self.data()['Starts'], 0)
+            self.assertFalse(self.state_file.exists())
 
     def test_incomplete_native_identity_fails_before_state_write(self):
         for kind in ('background', 'interactive'):
             self.change(Agents=[dict(sessionId='missing-identity', kind=kind, cwd=str(self.project))])
             with self.assertRaisesRegex(ValueError, 'incomplete agent record'):
                 self.new()
-            self.assertFalse((self.root / '.remote-sessions.json').exists())
+            self.assertFalse(self.state_file.exists())
 
     def test_missing_branch_creates_replacement_even_at_same_folder(self):
         first = self.new()
         self.run_manager('stop')
         wt.git(self.project, 'worktree', 'remove', first['WorkingDirectory'])
-        state_file = self.root / '.remote-sessions.json'
-        state = rs.read_json(state_file)
+        state = self.state()
         state['Sessions'][first['SessionId']]['Branch'] = 'codex/no-longer-present'
-        rs.write_json(state_file, state)
+        rs.write_json(self.state_file, state)
         replacement = self.run_manager('resume', '--session-id', first['SessionId'])[0]
         self.assertNotEqual(first['SessionId'], replacement['SessionId'])
         again = self.run_manager('resume', '--session-id', first['SessionId'])[0]
@@ -195,13 +156,15 @@ class PortableTests(unittest.TestCase):
         self.assertEqual(saved['WorkingDirectory'], first['WorkingDirectory'])
         self.assertEqual(saved['Title'], 'Fix login')
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows compatibility launcher')
-    def test_windows_cmd_propagates_failure(self):
-        wrapper = ENGINE.with_name('remote-control.cmd')
-        # No user-controlled strings go through cmd; these fixed help/error arguments
-        # test the actual double-click entry point's exit status.
-        result = subprocess.run(['cmd', '/c', str(wrapper), 'invalid-action'], capture_output=True, text=True)
-        self.assertNotEqual(result.returncode, 0)
+    def launcher(self, *args):
+        return subprocess.run(['node', str(GIT_BASH), str(LAUNCHER), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    def test_launcher_passes_arguments_and_exit_code_through(self):
+        result = self.launcher('status', '--root', str(self.root), '--config', str(self.config), '--claude', str(FAKE), '--only', 'brain', '--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), [])
+        result = self.launcher('invalid-action')
+        self.assertEqual(result.returncode, 2)
         self.assertIn('invalid choice', result.stderr)
 
     def test_shell_metacharacters_are_literal_arguments(self):
@@ -212,13 +175,13 @@ class PortableTests(unittest.TestCase):
         self.assertFalse((self.root / 'surprise').exists())
 
     def test_native_cli_process_entrypoint_and_legacy_aliases(self):
-        result = subprocess.run([sys.executable, str(ENGINE), 'start', '-Root', str(self.root), '-Only', 'brain', '-Task', 'fix login', '-ClaudeConfigDirectory', str(self.config), '-ClaudeExecutable', str(FAKE), '-Json'], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, '-B', str(ENGINE), 'start', '-Root', str(self.root), '-Only', 'brain', '-Task', 'fix login', '-ClaudeConfigDirectory', str(self.config), '-ClaudeExecutable', str(FAKE), '-Json'], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(json.loads(result.stdout)), 1)
 
     def test_cross_process_lock_blocks_and_releases(self):
         code = 'from pathlib import Path; from remote_sessions import root_lock; import sys\nwith root_lock(Path(sys.argv[1]), .2): print("locked")'
-        command = [sys.executable, '-c', code, str(self.root)]
+        command = [sys.executable, '-B', '-c', code, str(self.root)]
         with rs.root_lock(self.root):
             result = subprocess.run(command, cwd=ENGINE.parent, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
