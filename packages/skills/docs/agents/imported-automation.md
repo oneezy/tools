@@ -67,7 +67,7 @@ Every one names `oneezy/skills` explicitly, so each is still correct while the s
 | Skill file | What it drives |
 | --- | --- |
 | `oneezy-skills/SKILL.md`, `references/changes.md`, `references/chatgpt-update.md` | A change lands in oneezy/tools `dev` through a ready pull request (`references/changes.md` **Land**). Sync reads the latest `oneezy/skills` release. |
-| `oneezy-migrate/SKILL.md` | A migration under `packages/skills` lands as a skill change through `/oneezy-skills`. `MIGRATIONS.md` is a historical record; leave it as written. |
+| `oneezy-migrate/SKILL.md` | A migration under `packages/skills` opens a skill change's pull request into `dev` (`/oneezy-skills` Land steps 1 to 3); inside `/oneezy-merge release` the release lands it before its promotion. `MIGRATIONS.md` is a historical record; leave it as written. |
 | `oneezy-agents/SKILL.md`, `references/AGENTS-GLOBAL.md` | A rule change lands on a `land/*` branch. `main` changes only through `/oneezy-merge` or `oneezy/skills`' `land/*`. |
 | `oneezy-naming/SKILL.md` | It keeps `oneezy/skills`' `release-<n>` scheme. |
 | `oneezy-merge/SKILL.md`, `scripts/fast-forward-dev.mjs` | Git merge and promotion only. It leaves publication to a release skill or to the repository's main workflow. Owned by #218 and #220; `references/release.md` is out of scope here. |
