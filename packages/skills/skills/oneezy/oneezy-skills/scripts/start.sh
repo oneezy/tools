@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # The session start each harness's hook entry runs. The skills sync (sync.sh hook) runs detached in the background
-# under its own limit (default 480 s), then keeps the latest release's skill names; what it printed shows at the next
-# start, and --last shows it any time. This repository (branches.sh --only, then install.sh) and the repositories beside
-# it (branches.sh --others, push-skills.sh --retry) run side by side and end inside the hook entry's 120 s, naming a job
-# still running. Last comes one warning line when this repository names a skill the latest release dropped or renamed
-# (oneezy-migrate's check.ts, from the kept names). In a cloud session only the sync and that line run: the
-# environment's setup script owns branches and installs there. Prints only changes and problems; always exits 0.
+# under its own limit, then keeps the latest release's skill names; the next start shows what it printed. This
+# repository (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, push-skills.sh
+# --retry) run side by side inside the hook entry's 120 s, naming a job still running. Last, a warning when this
+# repository names a skill the latest release dropped or renamed. A cloud session runs only the sync and that warning.
+# Always exits 0.
 #   bash start.sh <harness>    (stdin: the harness's SessionStart JSON; its "source" startup or resume)
 #   bash start.sh --last       the last background skills sync, and whether one is running now
 set -u
@@ -27,7 +26,6 @@ mkdir -p "$state"
 check=$scripts/../../oneezy-migrate/scripts/check.ts
 sync_limit=${ONEEZY_SKILLS_SYNC_LIMIT:-480}
 
-# Written to skills.next and renamed once finished, so a session start never shows half a run.
 if [ "${1:-}" = --skills-sync ]; then
   take_lock "$state/skills.lock" 0 || exit 0
   trap 'rmdir "$state/skills.lock" 2>/dev/null' EXIT
@@ -73,15 +71,15 @@ else
 fi
 
 dir=$PWD
-names() {
+stale_names() {
   [ -f "$check" ] && command -v node >/dev/null 2>&1 &&
     with_timeout 10 node "$check" --line --offline --cache "$state" "$dir" 2>/dev/null
   return 0
 }
 
-# Bash 3 (macOS's /bin/sh) has none of what the branches need: the sync started above and the names line alone.
+# Bash 3 (macOS's /bin/sh) has none of what the branches need: the sync started above and the stale names alone.
 if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
-  names
+  stale_names
   echo "warning: bash $BASH_VERSION is too old for the branches and the install (bash 4 or newer); only the skills sync runs"
   exit 0
 fi
@@ -111,7 +109,7 @@ others() {
 }
 
 if in_cloud; then
-  names
+  stale_names
   exit 0
 fi
 
@@ -142,5 +140,5 @@ for job in "${jobs[@]}"; do
     rm -f "${out[$job]}"
   fi
 done
-names
+stale_names
 exit 0

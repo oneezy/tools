@@ -18,7 +18,7 @@ bash <skill-folder>/scripts/sync.sh [args]
 
 ## Session start and skills dev mode
 
-- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and one warning line when the session's repository names a skill the latest release dropped or renamed. The session never waits on the sync: what it printed shows at the next session start, and `scripts/start.sh --last` shows it any time. Run `start.sh <harness>` from the session's folder when Justin asks to catch up now.
+- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and the stale skill names warning. `scripts/start.sh --last` shows the last background sync. Run `start.sh <harness>` from the session's folder when Justin asks to catch up now.
 - `scripts/dev.sh [<plugin id>...]` turns on skills dev mode from another project's `pnpm dev`, run from that project's root out of the tools checkout beside it.
 - `scripts/push-skills.sh`, run by that project's pre-push hook, sends the skill edits waiting in the tools checkout to tools `dev` as a pull request.
 
@@ -69,7 +69,7 @@ Inside ChatGPT no script runs. There, sync, update and missing-skill requests al
 
 ## Finish
 
-1. **Migrate.** After a plain sync, run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
+1. **Migrate.** After a plain sync that installed something (a sync with nothing to install prints nothing), run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
 2. **Status.** Run the script with `status --json`, even after a failed run, and end with `/oneezy-status` in Skills Sync mode, handing it that output, the output of the commands this run made, and the migrate report.
 
 Done when every requested change has landed in `dev` or is held as review-only, every harness this run touched has a verified result or a named blocker, `/oneezy-migrate` has reported, and `/oneezy-status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.

@@ -12,7 +12,8 @@ a repository's Markdown still names one. A script, no model: agents act on its J
   node check.ts [<repo>...]                 JSON for the latest release and each repository's findings
   node check.ts --library <tools> [<repo>...]
                                             the same against the library checkout, before it is released
-  node check.ts --owned [<repo>...]         also every repository the GitHub account owns, each base (next, else dev, else
+  node check.ts --owned [<repo>...]         also every other repository the GitHub account owns or reaches through an
+                                            organization (not the release repository), each base (next, else dev, else
                                             the default branch) cloned, Markdown only
   node check.ts --line [--offline] <repo>   one warning line, or nothing, for the session start
 
@@ -25,10 +26,10 @@ a repository's Markdown still names one. A script, no model: agents act on its J
 Exit 0 with a report, findings or not; exit 1 when the release cannot be read.`;
 
 /** Plugin id to the skill names it carries, sorted. */
-export type Names = Record<string, string[]>;
+type Names = Record<string, string[]>;
 
 /** One release's dropped skills, as the record each release publishes (skill-changes.json) holds them. */
-export interface SkillChange {
+interface SkillChange {
   date: string | null;
   library: string | null;
   removed: { plugin: string; skill: string }[];
@@ -36,7 +37,7 @@ export interface SkillChange {
 }
 
 /** A skill name a release no longer ships under that plugin, and what took its place. */
-export interface Stale {
+interface Stale {
   plugin: string;
   skill: string;
   kind: "removed" | "renamed" | "moved";
@@ -45,7 +46,7 @@ export interface Stale {
   since: string | null;
 }
 
-export interface Release {
+interface Release {
   repo: string;
   tag: string;
   commit: string | null;
@@ -55,9 +56,9 @@ export interface Release {
 }
 
 /** Why a file keeps its old names: a dated record or another tool's fixture is left as written. */
-export type Leave = "history" | "fixture" | null;
+type Leave = "history" | "fixture" | null;
 
-export interface Finding {
+interface Finding {
   file: string;
   line: number;
   text: string;
@@ -70,14 +71,19 @@ export interface Finding {
   leave: Leave;
 }
 
-export interface RepoReport {
+interface RepoReport {
   path: string;
   origin: string | null;
   /** For a clone --owned made: the branch it holds, where a fix lands. */
   base?: string;
+  /** For a clone --owned made: whether the account or one of its organizations owns the repository. */
+  account?: Account;
   findings: Finding[];
   error?: string;
 }
+
+/** How a plugin's skill is written: `plugin:skill`. */
+const key = (plugin: string, skill: string) => `${plugin}:${skill}`;
 
 const SKILL_FILE = /^skills\/([^/]+)\/SKILL\.md$/;
 const NAME = "[a-z0-9][a-z0-9-]*";
@@ -85,7 +91,7 @@ const NAME = "[a-z0-9][a-z0-9-]*";
 const sorted = (names: Iterable<string>) => [...new Set(names)].sort();
 
 /** The skill names in a release.json (schema 3): each plugin's `skills/<name>/SKILL.md` files. */
-export function namesFromRelease(json: { plugins?: Record<string, { files?: Record<string, string> }> }): Names {
+function namesFromRelease(json: { plugins?: Record<string, { files?: Record<string, string> }> }): Names {
   const names: Names = {};
   for (const [id, plugin] of Object.entries(json.plugins ?? {})) {
     names[id] = sorted(Object.keys(plugin.files ?? {}).flatMap((file) => SKILL_FILE.exec(file)?.slice(1, 2) ?? []));
@@ -94,18 +100,21 @@ export function namesFromRelease(json: { plugins?: Record<string, { files?: Reco
 }
 
 /** What `next` dropped from `previous`, plugin by plugin: the change a release record holds, with no renames known. */
-export function diffNames(previous: Names, next: Names, library: string | null): SkillChange {
+function diffNames(previous: Names, next: Names, library: string | null): SkillChange {
   const removed = Object.entries(previous).flatMap(([plugin, skills]) =>
     skills.filter((skill) => !next[plugin]?.includes(skill)).map((skill) => ({ plugin, skill })),
   );
   return { date: null, library, removed, renamed: [] };
 }
 
+/** A record that renames in a circle (written by hand, or corrupted) stops being followed here. */
+const MAX_RENAME_HOPS = 50;
+
 /**
  * The names the current release no longer ships, from every recorded change, oldest first. A rename is followed to
  * its last name; a name that came back is dropped; a name the release still ships under another plugin has moved.
  */
-export function resolveStale(changes: SkillChange[], current: Names): Stale[] {
+function resolveStale(changes: SkillChange[], current: Names): Stale[] {
   const plugins = new Map<string, string[]>();
   for (const [plugin, skills] of Object.entries(current))
     for (const skill of skills) plugins.set(skill, [...(plugins.get(skill) ?? []), plugin]);
@@ -115,17 +124,17 @@ export function resolveStale(changes: SkillChange[], current: Names): Stale[] {
   for (const change of changes) {
     const since = change.library ?? change.date;
     for (const { plugin, skill } of change.removed)
-      recorded.set(`${plugin}:${skill}`, { plugin, skill, kind: "removed", toPlugin: null, to: null, since });
+      recorded.set(key(plugin, skill), { plugin, skill, kind: "removed", toPlugin: null, to: null, since });
     for (const { plugin, skill, toPlugin, to } of change.renamed)
-      recorded.set(`${plugin}:${skill}`, { plugin, skill, kind: "renamed", toPlugin, to, since });
+      recorded.set(key(plugin, skill), { plugin, skill, kind: "renamed", toPlugin, to, since });
   }
 
   const stale: Stale[] = [];
   for (const entry of recorded.values()) {
     if (ships(entry.plugin, entry.skill)) continue;
     let { toPlugin, to } = entry;
-    for (let hops = 0; toPlugin && to && !ships(toPlugin, to) && hops < 50; hops++) {
-      const next = recorded.get(`${toPlugin}:${to}`);
+    for (let hops = 0; toPlugin && to && !ships(toPlugin, to) && hops < MAX_RENAME_HOPS; hops++) {
+      const next = recorded.get(key(toPlugin, to));
       if (!next || next.kind !== "renamed") ({ toPlugin, to } = { toPlugin: null, to: null });
       else ({ toPlugin, to } = next);
     }
@@ -135,23 +144,32 @@ export function resolveStale(changes: SkillChange[], current: Names): Stale[] {
       else stale.push({ ...entry, kind: "removed", toPlugin: null, to: null });
     } else stale.push({ ...entry, kind: to === entry.skill ? "moved" : "renamed", toPlugin, to });
   }
-  return stale.sort((a, b) => `${a.plugin}:${a.skill}`.localeCompare(`${b.plugin}:${b.skill}`));
+  return stale.sort((a, b) => key(a.plugin, a.skill).localeCompare(key(b.plugin, b.skill)));
 }
 
-/** A file's bytes from a URL (https, or file in tests) through curl, which honours the machine's proxy; null when absent. */
-function download(url: string): string | null {
+/** A command's output; throws when it fails, with its error output on the error. */
+const run = (cmd: string, args: string[]) =>
+  execFileSync(cmd, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 180_000,
+  });
+
+const orNull = (attempt: () => string) => {
   try {
-    return execFileSync("curl", ["-fsSL", "--max-time", "30", url], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      maxBuffer: 64 * 1024 * 1024,
-    });
+    return attempt();
   } catch {
     return null;
   }
-}
+};
 
-const json = <T>(text: string | null): T | null => {
+/** A file's bytes from a URL (https, or file in tests) through curl, which honours the machine's proxy; null when absent. */
+const download = (url: string) => orNull(() => run("curl", ["-fsSL", "--max-time", "30", url]));
+
+const git = (dir: string, ...args: string[]) => orNull(() => run("git", ["-C", dir, ...args]).trim());
+
+const parseJson = <T>(text: string | null): T | null => {
   if (text === null) return null;
   try {
     return JSON.parse(text) as T;
@@ -161,7 +179,7 @@ const json = <T>(text: string | null): T | null => {
 };
 
 /** `owner/name` from a GitHub URL or slug; null for anything else. */
-export function githubRepo(value: unknown): string | null {
+function githubRepo(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const m = /^(?:https?:\/\/github\.com\/|git@github\.com:)?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(value.trim());
   return m ? m[1] : null;
@@ -171,14 +189,14 @@ export function githubRepo(value: unknown): string | null {
  * The release repository of the library this script came with: the plugin manifest beside an installed copy, or the
  * library config above a checkout's copy.
  */
-export function releaseRepoOf(start: string): string | null {
+function releaseRepoOf(start: string): string | null {
   for (let dir = start; ; dir = path.dirname(dir)) {
     for (const manifest of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
-      const file = json<{ repository?: unknown; homepage?: unknown }>(read(path.join(dir, manifest)));
+      const file = parseJson<{ repository?: unknown; homepage?: unknown }>(read(path.join(dir, manifest)));
       const repo = githubRepo(file?.repository) ?? githubRepo(file?.homepage);
       if (repo) return repo;
     }
-    const config = json<{ library?: { homepage?: unknown; owner?: unknown; name?: unknown } }>(
+    const config = parseJson<{ library?: { homepage?: unknown; owner?: unknown; name?: unknown } }>(
       read(path.join(dir, "skills-sync.json")),
     );
     const library = config?.library;
@@ -192,13 +210,7 @@ export function releaseRepoOf(start: string): string | null {
   }
 }
 
-function read(file: string): string | null {
-  try {
-    return fs.readFileSync(file, "utf8");
-  } catch {
-    return null;
-  }
-}
+const read = (file: string) => orNull(() => fs.readFileSync(file, "utf8"));
 
 interface Bases {
   releases: string;
@@ -221,21 +233,21 @@ interface ReleaseJson {
  * The latest release and what it no longer ships: its record (skill-changes.json at the release's commit), or, for a
  * release cut before records existed, what it dropped from the release before it.
  */
-export function latestRelease(repo: string, bases: Bases = basesFor(repo)): Release {
-  const latest = json<ReleaseJson>(download(`${bases.releases}/latest/download/release.json`));
+function latestRelease(repo: string, bases: Bases = basesFor(repo)): Release {
+  const latest = parseJson<ReleaseJson>(download(`${bases.releases}/latest/download/release.json`));
   if (!latest?.plugins) throw new Error(`cannot read the latest release of ${repo} (${bases.releases})`);
   const names = namesFromRelease(latest);
   const tag = latest.release ?? "latest";
   const commit = latest.source?.commit ?? null;
   const warnings: string[] = [];
   const record = commit
-    ? json<{ changes?: SkillChange[] }>(download(`${bases.raw}/${commit}/skill-changes.json`))
+    ? parseJson<{ changes?: SkillChange[] }>(download(`${bases.raw}/${commit}/skill-changes.json`))
     : null;
   let changes = record?.changes;
   if (!changes) {
     changes = [];
     if (latest.previous) {
-      const previous = json<ReleaseJson>(download(`${bases.releases}/download/${latest.previous}/release.json`));
+      const previous = parseJson<ReleaseJson>(download(`${bases.releases}/download/${latest.previous}/release.json`));
       if (previous?.plugins) changes.push({ ...diffNames(namesFromRelease(previous), names, tag) });
       else warnings.push(`no record of ${tag}'s dropped skills, and ${latest.previous} could not be read`);
     }
@@ -255,11 +267,11 @@ function libraryDir(dir: string): string {
 }
 
 /** The names a library checkout will release: each group plugin's skill folders, each source plugin's locked skills. */
-export function libraryNames(dir: string): { names: Names; version: string | null; groups: Map<string, string> } {
+function libraryNames(dir: string): { names: Names; version: string | null; groups: Map<string, string> } {
   const lib = libraryDir(dir);
-  const config = json<LibraryConfig>(read(path.join(lib, "skills-sync.json")));
+  const config = parseJson<LibraryConfig>(read(path.join(lib, "skills-sync.json")));
   if (!config?.plugins) throw new Error(`${lib}: no skills-sync.json with plugins`);
-  const lock = json<{ sources?: Record<string, { skills?: Record<string, unknown> }> }>(
+  const lock = parseJson<{ sources?: Record<string, { skills?: Record<string, unknown> }> }>(
     read(path.join(lib, "skills-sync.lock.json")),
   );
   const names: Names = {};
@@ -276,18 +288,9 @@ export function libraryNames(dir: string): { names: Names; version: string | nul
 }
 
 /** The own skills a library checkout renamed since `since`, as git's rename detection finds them. */
-export function libraryRenames(dir: string, since: string, groups: Map<string, string>): SkillChange["renamed"] {
+function libraryRenames(dir: string, since: string, groups: Map<string, string>): SkillChange["renamed"] {
   const lib = libraryDir(dir);
-  let out: string;
-  try {
-    out = execFileSync(
-      "git",
-      ["-C", lib, "diff", "-M", "--name-status", "--diff-filter=R", "--relative", since, "--", "skills"],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    );
-  } catch {
-    return [];
-  }
+  const out = git(lib, "diff", "-M", "--name-status", "--diff-filter=R", "--relative", since, "--", "skills") ?? "";
   const own = new RegExp(`^skills/(${NAME})/(${NAME})/SKILL\\.md$`);
   return out.split("\n").flatMap((row) => {
     const [, from, to] = row.split("\t");
@@ -300,12 +303,12 @@ export function libraryRenames(dir: string, since: string, groups: Map<string, s
 }
 
 /** A library checkout as the release it will be, measured against the latest published release. */
-export function unreleased(dir: string, since: string, published: Release): Release {
+function unreleased(dir: string, since: string, published: Release): Release {
   const { names, version, groups } = libraryNames(dir);
   const pending = diffNames(published.names, names, version);
   pending.renamed = libraryRenames(dir, since, groups);
-  const renamedFrom = new Set(pending.renamed.map((r) => `${r.plugin}:${r.skill}`));
-  pending.removed = pending.removed.filter((r) => !renamedFrom.has(`${r.plugin}:${r.skill}`));
+  const renamedFrom = new Set(pending.renamed.map((r) => key(r.plugin, r.skill)));
+  pending.removed = pending.removed.filter((r) => !renamedFrom.has(key(r.plugin, r.skill)));
   const past = published.stale.map((s): SkillChange =>
     s.kind === "removed"
       ? { date: null, library: s.since, removed: [{ plugin: s.plugin, skill: s.skill }], renamed: [] }
@@ -336,7 +339,7 @@ const HISTORY = [
 const FIXTURE = [/(^|\/)(fixtures?|__fixtures__|__snapshots__|testdata)\//i];
 
 /** A dated record (research, ADRs, archives, changelogs, dated files) or a fixture keeps the names it was written with. */
-export function leaveReason(file: string): Leave {
+function leaveReason(file: string): Leave {
   if (HISTORY.some((re) => re.test(file))) return "history";
   if (FIXTURE.some((re) => re.test(file))) return "fixture";
   return null;
@@ -345,9 +348,9 @@ export function leaveReason(file: string): Leave {
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Every stale or unknown skill name a line holds, in the forms a person or an agent writes one. */
-export function lineFindings(text: string, release: Release): Omit<Finding, "file" | "line" | "text" | "leave">[] {
+function lineFindings(text: string, release: Release): Omit<Finding, "file" | "line" | "text" | "leave">[] {
   const plugins = new Set([...Object.keys(release.names), ...release.stale.map((s) => s.plugin)]);
-  const pairs = new Map(release.stale.map((s) => [`${s.plugin}:${s.skill}`, s]));
+  const pairs = new Map(release.stale.map((s) => [key(s.plugin, s.skill), s]));
   const shipped = new Set(Object.values(release.names).flat());
   const found: Omit<Finding, "file" | "line" | "text" | "leave">[] = [];
   const taken: [number, number][] = [];
@@ -355,7 +358,7 @@ export function lineFindings(text: string, release: Release): Omit<Finding, "fil
   for (const m of text.matchAll(new RegExp(`(?<![\\w.-])(${NAME}):(${NAME})(?![\\w-])`, "g"))) {
     const [match, plugin, skill] = m;
     if (!plugins.has(plugin)) continue;
-    const stale = pairs.get(`${plugin}:${skill}`);
+    const stale = pairs.get(key(plugin, skill));
     const ships = release.names[plugin]?.includes(skill);
     const invoked = /[/$]/.test(text[m.index - 1] ?? "");
     if (stale || ships || invoked) taken.push([m.index, m.index + match.length]);
@@ -365,7 +368,7 @@ export function lineFindings(text: string, release: Release): Omit<Finding, "fil
         plugin,
         skill,
         kind: stale.kind,
-        replacement: stale.to ? `${stale.toPlugin}:${stale.to}` : null,
+        replacement: stale.to ? key(stale.toPlugin!, stale.to) : null,
         since: stale.since,
       });
     else if (!ships && invoked)
@@ -402,18 +405,10 @@ export function lineFindings(text: string, release: Release): Omit<Finding, "fil
   return found;
 }
 
-function git(dir: string, ...args: string[]): string | null {
-  try {
-    return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return null;
-  }
-}
-
 const GENERATED = /(^|\/)\.(claude|agents)\/skills\//;
 
 /** Each Markdown file git knows in a repository (tracked or new, never ignored), searched line by line. */
-export function scanRepo(dir: string, release: Release): RepoReport {
+function scanRepo(dir: string, release: Release): RepoReport {
   const top = git(dir, "rev-parse", "--show-toplevel");
   if (!top) return { path: path.resolve(dir), origin: null, findings: [], error: "not a git repository" };
   const origin = git(top, "remote", "get-url", "origin");
@@ -440,37 +435,34 @@ export function scanRepo(dir: string, release: Release): RepoReport {
   return { path: top, origin: githubRepo(origin) ?? origin, findings };
 }
 
-const run = (cmd: string, args: string[]) =>
-  execFileSync(cmd, args, {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 64 * 1024 * 1024,
-    timeout: 180_000,
-  });
-
 /** The first line of a failed command's error output, or its message. */
-const why = (error: unknown) => {
+const firstErrorLine = (error: unknown) => {
   const { stderr, message } = error as { stderr?: string; message?: string };
   return (stderr || message || "failed").trim().split("\n")[0];
 };
 
+/** Who owns a repository the account reaches: the account itself, or an organization it belongs to. */
+type Account = "user" | "organization";
+
 /** Every repository the signed-in GitHub account owns or reaches through an organization; archives and forks left out. */
-export function ownedRepos(): string[] {
-  const repos: string[] = [];
+function ownedRepos(): Map<string, Account> {
+  const repos = new Map<string, Account>();
   for (let page = 1; ; page++) {
     const list = JSON.parse(
       run("gh", ["api", `user/repos?affiliation=owner,organization_member&per_page=100&page=${page}`]),
-    ) as { full_name: string; archived?: boolean; fork?: boolean }[];
-    repos.push(...list.filter((r) => !r.archived && !r.fork).map((r) => r.full_name));
-    if (list.length < 100) return sorted(repos);
+    ) as { full_name: string; archived?: boolean; fork?: boolean; owner?: { type?: string } }[];
+    for (const r of list)
+      if (!r.archived && !r.fork) repos.set(r.full_name, r.owner?.type === "Organization" ? "organization" : "user");
+    if (list.length < 100) return new Map([...repos].sort(([a], [b]) => a.localeCompare(b)));
   }
 }
 
 /**
- * A shallow, Markdown-only clone in `dir` of a repository's base: its integration branch (`next` when it has one, else
- * `dev`, as the session start's branches.sh picks it), else its default branch.
+ * A shallow, Markdown-only clone in `dir` of a repository's base: its integration branch (the glossary's: `next` when
+ * origin has it, else `dev`), else its default branch. The repository is on GitHub, not a checkout, so the session
+ * start's branches.sh cannot pick it.
  */
-export function cloneBase(repo: string, dir: string, gitBase: string): string {
+function cloneBase(repo: string, dir: string, gitBase: string): string {
   const url = `${gitBase}/${repo}.git`;
   const refs = run("git", ["ls-remote", "--symref", url, "HEAD", "refs/heads/next", "refs/heads/dev"]);
   const base =
@@ -486,11 +478,11 @@ export function cloneBase(repo: string, dir: string, gitBase: string): string {
 }
 
 /** A finding migrate changes: a dropped, renamed or moved name outside the records and fixtures left as written. */
-export const toChange = (f: Finding) => !f.leave && f.kind !== "unknown";
+const needsChange = (f: Finding) => !f.leave && f.kind !== "unknown";
 
 /** One line for the session start: the repository's names to change, or nothing. */
-export function summaryLine(report: RepoReport): string {
-  const live = report.findings.filter(toChange);
+function summaryLine(report: RepoReport): string {
+  const live = report.findings.filter(needsChange);
   if (!live.length) return "";
   const first = live[0];
   const names = new Set(live.map((f) => f.match)).size;
@@ -522,8 +514,8 @@ function main(argv: string[]): number {
     process.stdout.write(`${USAGE}\n`);
     return 0;
   }
-  const kept = values.cache ?? defaultCache();
-  const cache = path.join(kept, CACHE_FILE);
+  const cacheDir = values.cache ?? defaultCache();
+  const cache = path.join(cacheDir, CACHE_FILE);
   const fail = (why: string) => {
     if (values.line) {
       if (!values.offline) process.stdout.write(`warning: skill name check: ${why}\n`);
@@ -535,7 +527,7 @@ function main(argv: string[]): number {
 
   let release: Release | null;
   if (values.offline) {
-    release = json<Release>(read(cache));
+    release = parseJson<Release>(read(cache));
     if (!release) return values.line ? 0 : fail(`no names kept in ${cache} yet; run once without --offline`);
   } else {
     const here = path.dirname(fileURLToPath(import.meta.url));
@@ -566,20 +558,23 @@ function main(argv: string[]): number {
   const repos = positionals.map((dir) => scanRepo(dir, release));
   let owned: { repos: number; error?: string } | undefined;
   if (values.owned) {
-    let list: string[] = [];
+    let list = new Map<string, Account>();
     try {
       list = ownedRepos();
-      owned = { repos: list.length };
     } catch (error) {
-      owned = { repos: 0, error: `cannot list the GitHub account's repositories: ${why(error)}` };
+      owned = { repos: 0, error: `cannot list the GitHub account's repositories: ${firstErrorLine(error)}` };
     }
-    for (const repo of list) {
-      const dir = path.join(kept, "repos", ...repo.split("/"));
+    const generatedMirror = release.repo;
+    const skip = new Set([generatedMirror, ...repos.map((r) => r.origin)]);
+    const wanted = [...list].filter(([repo]) => !skip.has(repo));
+    owned ??= { repos: wanted.length };
+    for (const [repo, account] of wanted) {
+      const dir = path.join(cacheDir, "repos", ...repo.split("/"));
       try {
         const base = cloneBase(repo, dir, values["git-base"]);
-        repos.push({ ...scanRepo(dir, release), origin: repo, base });
+        repos.push({ ...scanRepo(dir, release), origin: repo, base, account });
       } catch (error) {
-        repos.push({ path: dir, origin: repo, findings: [], error: `cannot clone: ${why(error)}` });
+        repos.push({ path: dir, origin: repo, account, findings: [], error: `cannot clone: ${firstErrorLine(error)}` });
       }
     }
   }
@@ -598,7 +593,7 @@ function main(argv: string[]): number {
         ...(owned && { owned }),
         repos,
         counts: {
-          change: all.filter(toChange).length,
+          change: all.filter(needsChange).length,
           unknown: all.filter((f) => !f.leave && f.kind === "unknown").length,
           leave: all.filter((f) => f.leave).length,
         },

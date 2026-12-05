@@ -4,7 +4,7 @@ This report has its own shape; the five-call budget and the length rule of `STAT
 
 - the canonical script's command, exit code and complete action report, for a run that just happened;
 - the machine's current `status --json`: run `npx --yes @oneezy/skills-sync@latest status --json`, or `scripts/sync.sh status --json` beside `/oneezy-skills`. `status` reads GitHub and the machine and writes nothing, so it is safe here;
-- the skill name check: the JSON and the report `/oneezy-migrate` handed over, else run `node ../oneezy-migrate/scripts/check.ts --owned` beside this skill (it clones into its temporary folder only).
+- the skill name check: the JSON and the report `/oneezy-migrate` handed over, else, beside this skill, `node ../oneezy-migrate/scripts/check.ts` with the folders `bash ../oneezy-skills/scripts/branches.sh --list` prints, over the checkouts as they are.
 
 Fill missing evidence through the tool's own readbacks. Never rerun a mutation to make the report look successful.
 

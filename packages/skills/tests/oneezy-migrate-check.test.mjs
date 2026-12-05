@@ -187,7 +187,10 @@ test('the release repository comes from the plugin this script was installed wit
   assert.match(r.stderr, /cannot read the latest release of owner\/library/);
 });
 
-/** A GitHub account as gh and git see it: `gh api user/repos` answered by a stub on PATH, bare repositories in a folder. */
+/**
+ * A GitHub account as gh and git see it: `gh api user/repos` answered by a stub on PATH, bare repositories in a folder.
+ * Repositories under firm/ belong to an organization; the list also holds the release repository, an archive and a fork.
+ */
 function account(repos) {
   const dir = temp();
   for (const [name, branches] of Object.entries(repos)) {
@@ -206,7 +209,8 @@ function account(repos) {
     git(dir, 'clone', '-q', '--bare', work, join(dir, 'github', `${name}.git`));
   }
   const list = [
-    ...Object.keys(repos).map((full_name) => ({full_name, archived: false, fork: false})),
+    ...Object.keys(repos).map((full_name) => ({full_name, archived: false, fork: false, owner: {type: full_name.startsWith('firm/') ? 'Organization' : 'User'}})),
+    {full_name: 'owner/library', archived: false, fork: false, owner: {type: 'User'}},
     {full_name: 'acme/old', archived: true, fork: false},
     {full_name: 'acme/theirs', archived: false, fork: true},
   ];
@@ -215,19 +219,22 @@ function account(repos) {
   return {bin: join(dir, 'bin'), github: pathToFileURL(join(dir, 'github')).href};
 }
 
-test('--owned checks the integration branch of every repository the account owns, from a Markdown-only clone, archives and forks left out', () => {
+test('--owned checks the integration branch of every other repository the account reaches, from a Markdown-only clone', () => {
   const {flags} = releases();
-  const {bin, github} = account({'acme/app': ['main', 'dev'], 'acme/shop': ['main', 'dev', 'next'], 'acme/site': ['trunk']});
+  const {bin, github} = account({'acme/app': ['main', 'dev'], 'firm/shop': ['main', 'dev', 'next'], 'acme/site': ['trunk'], 'acme/here': ['main']});
+  const here = project({'AGENTS.md': 'Run /alpha-old.\n'});
+  git(here, 'remote', 'add', 'origin', 'https://github.com/acme/here.git');
   const env = {...process.env, PATH: `${bin}:${process.env.PATH}`};
-  const r = spawnSync(process.execPath, [CHECK, ...flags, '--cache', temp(), '--git-base', github, '--owned'], {encoding: 'utf8', env, timeout: 60_000});
+  const r = spawnSync(process.execPath, [CHECK, ...flags, '--cache', temp(), '--git-base', github, '--owned', here], {encoding: 'utf8', env, timeout: 60_000});
   assert.equal(r.status, 0, r.stderr);
   const out = JSON.parse(r.stdout);
   assert.deepEqual(out.owned, {repos: 3});
-  const repos = out.repos.map((repo) => [repo.origin, repo.base, repo.findings.map((f) => `${f.file}:${f.line} ${f.match}`)]);
+  const repos = out.repos.map((repo) => [repo.origin, repo.base, repo.account, repo.findings.map((f) => `${f.file}:${f.line} ${f.match}`)]);
   assert.deepEqual(repos, [
-    ['acme/app', 'dev', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
-    ['acme/shop', 'next', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
-    ['acme/site', 'trunk', ['docs/a.md:1 /alpha-old']],
+    ['acme/here', undefined, undefined, ['AGENTS.md:1 /alpha-old']],
+    ['acme/app', 'dev', 'user', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
+    ['acme/site', 'trunk', 'user', ['docs/a.md:1 /alpha-old']],
+    ['firm/shop', 'next', 'organization', ['README.md:1 gone-skill', 'docs/a.md:1 /alpha-old']],
   ]);
 });
 
@@ -273,6 +280,11 @@ test('the check, migrate and the session start derive plugins, skills and reposi
       assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${skill}(?![\\w-])`), `${file} names the third-party skill ${skill}`);
     for (const skill of skills.filter((s) => !s.includes('-')))
       assert.doesNotMatch(text, new RegExp(`[/$]${skill}(?![\\w-])`), `${file} names the third-party skill /${skill}`);
+  }
+  const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins);
+  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs']) {
+    const text = readFileSync(join(root, file), 'utf8');
+    for (const id of ids) assert.doesNotMatch(text, new RegExp(`["'\`]${id}["'\`]`), `${file} names the ${id} plugin, own or not`);
   }
   const migrate = readFileSync(join(root, 'skills/oneezy/oneezy-migrate/SKILL.md'), 'utf8');
   assert.doesNotMatch(migrate, /\b[\w.-]+\/[\w.-]+\b.*\|/, 'migrate keeps no table of repositories');

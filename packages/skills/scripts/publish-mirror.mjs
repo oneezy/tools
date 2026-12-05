@@ -7,7 +7,6 @@
 // --push     push the commit as land/mirror-<sha>. Without it the commit stays local and the folder is printed.
 // --no-build skip refresh, build and check (tests only: the land run refuses an unbuilt tree).
 // --source   the package folder to copy (default: this script's package). Tracked files only, from a clean tree.
-// Each publish also writes skill-changes.json at the mirror's root: every skill its plugins dropped or renamed.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
