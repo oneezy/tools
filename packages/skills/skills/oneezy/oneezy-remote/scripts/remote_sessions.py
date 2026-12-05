@@ -141,7 +141,6 @@ class Manager:
                 continue
             cwd, title, auto_title, conflict = None, None, None, False
             updated = datetime.fromtimestamp(file.stat().st_mtime, timezone.utc).isoformat()
-            # Stream metadata; never expose prompts or tool results as session labels.
             with file.open(encoding='utf-8-sig', errors='replace') as stream:
                 for line in stream:
                     try:
@@ -159,8 +158,7 @@ class Manager:
                             continue
                         if candidate not in roots:
                             roots[candidate] = candidate
-                            # Tool activity may temporarily cd below the task root. Those
-                            # records still belong to the same persistent worktree.
+                            # Tool activity may cd below the task root; those records still belong to its worktree.
                             for path in projects.values():
                                 parent = path / '.claude' / 'worktrees'
                                 if wt.inside(candidate, parent):
@@ -475,7 +473,7 @@ def parser():
 
 
 def clean(value):
-    # Titles come from external history. Strip terminal control sequences before rendering.
+    # Titles come from external history.
     return re.sub(r'[\x00-\x1f\x7f-\x9f]', '', re.sub(r'\x1b\[[0-?]*[ -/]*[@-~]', '', str(value or '')))
 
 

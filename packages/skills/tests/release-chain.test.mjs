@@ -1,11 +1,3 @@
-// node --test tests/: the publication half of the library's automation, end to end in a temp folder and offline. The
-// release job of .github/workflows/library.yml runs the tool's `build --artifacts`, then .github/scripts/release.mjs
-// writes release.json, which `gh release create` uploads and every machine's sync reads back (parseRelease in
-// @oneezy/skills-sync's release.ts). Here the workspace's own @oneezy/skills-sync builds a one-plugin library, the
-// release script records it, and the tool's reader reads that record. Nothing is uploaded and no tag is made: the
-// GitHub release itself, and the Git merge and promotion before it (land.test.mjs), are not part of this chain.
-//
-// Needs the workspace @oneezy/skills-sync built (dist/); `vp run test` builds it first (packages/skills/vite.config.ts).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -149,7 +141,6 @@ test("the next main commit: a promotion that changes no package releases nothing
 test("the release job beside Development builds: build --artifacts and release.mjs record plugins/ only and leave dist/development as it was", () => {
   const lib = library();
   lib.commit("0.1.0");
-  // what `skills-sync develop build` and `develop setup` leave in the Library: a build, its status and both catalogs
   const dev = path.join(lib.root, "dist", "development");
   const files = {
     "plugins/oneezy/plugin.json": '{"name":"oneezy","version":"0.1.0"}\n',

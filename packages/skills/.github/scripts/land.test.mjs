@@ -1,10 +1,3 @@
-// node --test .github/scripts/: land.yml's Git steps, read out of the workflow file and run with bash the way the
-// runner runs a step (bash --noprofile --norc -eo pipefail), against a clone of dev whose origin is a bare repository on
-// disk and a fake `gh` that records its calls. This is the Git merge and promotion half of the library's automation:
-// squash land/<topic> onto dev, merge dev into main, ask library.yml for the release, delete the branch. Publication
-// is not here: land.yml only dispatches library.yml's release job, which builds the archives and cuts the GitHub
-// release (release.test.mjs and tests/release-chain.test.mjs cover that record). The check step (the published tool
-// against the tree) needs npm and the network, so it is not run here; run.test.mjs checks that run.sh runs it first.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -19,7 +12,7 @@ const skip = BASH ? false : "bash is not available (land.yml runs on the ubuntu 
 
 /** The steps of a workflow file: name, if, working-directory and run, read by indentation (no YAML library needed). */
 function steps(file) {
-  // a Windows checkout may carry CRLF; the runner gets LF
+  // A Windows checkout may carry CRLF.
   const lines = fs.readFileSync(path.join(WORKFLOWS, file), "utf8").split(/\r?\n/);
   const out = [];
   for (let i = 0; i < lines.length; i++) {
@@ -62,11 +55,11 @@ function land(r, branch) {
   const ran = [];
   let failed = null;
   for (const step of steps("land.yml")) {
-    if (step.name.startsWith("Check out")) continue; // remote() already cloned dev into library/, full history
+    if (step.name.startsWith("Check out")) continue; // remote() already cloned dev
     const empty = /empty=true/.test(fs.readFileSync(output, "utf8"));
     if (step.if?.includes("steps.squash.outputs.empty != 'true'") && empty) continue;
-    if (!step.run) continue; // the composite tool install
-    if (/node "\$CLI"/.test(step.run)) continue; // the check: the published tool, from npm
+    if (!step.run) continue;
+    if (/node "\$CLI"/.test(step.run)) continue;
     const res = spawnSync(BASH, ["--noprofile", "--norc", "-eo", "pipefail", "-c", step.run], {
       cwd: step["working-directory"] ? path.join(r.base, step["working-directory"]) : r.base,
       encoding: "utf8",

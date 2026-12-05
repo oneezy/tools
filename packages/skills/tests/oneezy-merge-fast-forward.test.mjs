@@ -1,5 +1,3 @@
-// /oneezy-merge release, step 5: after a promotion merge lands on main, fast-forward dev to that merge commit,
-// guarded. Every test runs the script as the skill does, against a temporary clone of a temporary bare remote.
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {chmodSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
@@ -19,7 +17,6 @@ const commit = (cwd, file, text) => {
   return git(cwd, 'rev-parse', 'HEAD');
 };
 
-// A remote whose dev holds one commit main lacks, then promoted: main gets a merge commit of dev, as step 5 makes it.
 function promoted() {
   const dir = mkdtempSync(join(tmpdir(), 'oneezy-merge-ff-'));
   const remote = join(dir, 'remote.git');

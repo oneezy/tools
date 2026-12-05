@@ -227,8 +227,7 @@ def collect(catalog, mode="check", target="all", only=()):
         raise ValueError("Unknown tools: " + ", ".join(sorted(unknown)))
     data = dict(timestamp=stamp(), mode=mode, rows=[], discoveries={})
     if WINDOWS and mode == "check-latest" and target == "all":
-        # Share this explicit check's successful HTTP responses across environments.
-        # APT/WinGet checks remain environment-specific. Disk history is never a seed.
+        # Sequential: WSL reuses this explicit check's HTTP responses, never disk history.
         local = local_scan(catalog, mode, only)
         remote = wsl_scan(catalog, mode, only, local.get("_responses"))
         data["rows"] = local["rows"] + remote["rows"]
@@ -491,7 +490,7 @@ def verify_after(catalog, tool):
         root = Path.home() / ".vite-plus/package_manager/pnpm" / row["installed"] / "pnpm/bin"
         native = root / ("pnpm.native.exe" if WINDOWS else "pnpm")
         if native.is_file():
-            args = [str(native), "--version"]  # Physical package executable, never the Vite shim.
+            args = [str(native), "--version"]  # the package's own executable, not the Vite Plus shim
     if args:
         output = subprocess.run(args, cwd=Path.home(), capture_output=True, text=True,
                                 encoding="utf-8", errors="replace", timeout=15)

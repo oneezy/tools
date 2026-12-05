@@ -35,7 +35,6 @@ repo="${repo:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 owner="${repo%%/*}"
 name="${repo##*/}"
 
-# One read: issue state and labels, its project item, and the project's field and option ids.
 read -r state labels item project_id status cur_estimate cur_priority est_field pri_field pri_options < <(
 gh api graphql -f owner="$owner" -f name="$name" -F number="$number" -f query='
 query($owner:String!,$name:String!,$number:Int!){
@@ -62,13 +61,11 @@ query($owner:String!,$name:String!,$number:Int!){
         (([$it.project.fields.nodes[]? | select(.name=="Priority") | .options[] | "\(.name)=\(.id)"] | join(";") | if . == "" then "-" else . end))
       ] | @tsv')
 
-# Priority option id for the requested name, from "Low=id;Medium=id;…".
 pri_option="-"
 case ";$pri_options;" in
   *";$priority="*) pri_option=";$pri_options;"; pri_option="${pri_option#*;$priority=}"; pri_option="${pri_option%%;*}" ;;
 esac
 
-# Closed issues are sized too, once: a first Estimate or Priority lands in any state and any Status.
 if [ "$state" != "OPEN" ]; then
   [ -n "$estimate$priority" ] || refuse "issue #$number is $state; only Estimate and Priority are set on a closed issue"
   [ -z "$type" ] || refuse "issue #$number is $state; Type is only set on open issues"
