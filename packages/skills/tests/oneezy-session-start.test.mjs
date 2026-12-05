@@ -427,11 +427,11 @@ test('a session started outside any repository installs in the repositories insi
   utimesSync(join(worked.work, 'pnpm-lock.yaml'), later, later);
   write(join(never.work, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
   const calls = join(m.root, 'vp-calls');
-  stub(m, 'vp', `echo "$PWD" >> '${calls.replaceAll('\\', '/')}'\ntouch node_modules/.modules.yaml`);
+  stub(m, 'vp', `echo "\${PWD##*/}" >> '${calls.replaceAll('\\', '/')}'\ntouch node_modules/.modules.yaml`);
   const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: m.dev, env: {SKILLS_SYNC_CLI: echoCli(m)}});
   assert.match(out, /\/worked: dependencies installed \(pnpm-lock\.yaml changed/);
   assert.doesNotMatch(out, /\/never: dependencies/);
-  assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), [worked.work]);
+  assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), ['worked']);
   const last = bash(m, join(t.scripts, 'start.sh'), ['--last']);
   assert.match(last, /^session start: last ran at \S+ in /m);
   assert.match(last, /\/worked: dependencies installed/);
