@@ -425,10 +425,12 @@ test('a job still running when the budget is spent is one warning line, and star
   write(join(app.work, 'package.json'), '{}\n');
   const installWhoseChildKeepsItsOutputOpen = 'sleep 30 &';
   stub(m, 'vp', installWhoseChildKeepsItsOutputOpen);
+  const budgetThatLeavesInstallItsTenSecondsAfterSlowWindowsBranches = 30;
   const started = Date.now();
-  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: app.work, env: {SKILLS_SYNC_CLI: echoCli(m), ONEEZY_SESSION_START_BUDGET: '14'}});
-  assert.ok(Date.now() - started < 20_000, `took ${Date.now() - started} ms`);
-  assert.match(out, /warning: this repository's branches and install did not finish in 14 s; the next session start runs it again/);
+  const env = {SKILLS_SYNC_CLI: echoCli(m), ONEEZY_SESSION_START_BUDGET: String(budgetThatLeavesInstallItsTenSecondsAfterSlowWindowsBranches)};
+  const out = bash(m, join(t.scripts, 'start.sh'), ['codex'], {cwd: app.work, env});
+  assert.ok(Date.now() - started < 38_000, `took ${Date.now() - started} ms`);
+  assert.match(out, /warning: this repository's branches and install did not finish in 30 s; the next session start runs it again/);
   settled(m);
 });
 
