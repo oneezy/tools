@@ -90,14 +90,16 @@ interface Job {
 }
 
 /**
- * The branch names the rules never delete: the two core branches, the keep marker, and research and prototype work
- * (ADR-0013; Justin, 2026-10-11: research/ and prototype/ branches are kept, merged or not). Exact and case-sensitive
+ * The branch names the rules never delete: the long-lived main, dev and next (next where a repo integrates there, as
+ * Trident does), the keep marker, and research and prototype work (ADR-0013; Justin, 2026-10-11: research/ and
+ * prototype/ branches are kept, merged or not). Exact and case-sensitive
  * on purpose: `Main`, `DEV`, `-Keep` or `Research/x` are other branches, and a rule that guesses is a rule nobody can
  * predict.
  */
 const isKeptName = (name: string): boolean =>
   name === "main" ||
   name === "dev" ||
+  name === "next" ||
   name.endsWith("-keep") ||
   name.startsWith("research/") ||
   name.startsWith("prototype/");

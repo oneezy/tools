@@ -60,8 +60,8 @@ Each step names its calls. Run nothing exploratory between them; one schema load
 5. **Promote** (release and release all): read `references/release.md`.
 6. **Report**: run `/oneezy-status` exactly once; its report is the whole final message. Hand it each move: the squash into the base, and for a release, per repo, the promotion of `main`, the line the fast-forward script printed, the tag, package version or `release-<n>` a job cut, and each skipped repo with its reason.
 
-**Budget**: calls before the report, each wait loop counting as one. Open mode at most four, land mode at most six, release mode at most thirteen plus seven for each extra repo promoted.
+**Budget**: calls before the report, each wait loop counting as one. Open mode at most four, land mode at most six, release mode at most thirteen plus seven for each extra repo promoted, plus six when a version bump lands first.
 
-**Releases** are cut by each repo's main workflow; report what it released. Publishing packages by hand, tagging by hand and writing release notes belong to a release skill. When a release needs a manual step, put it in Next Up and stop there.
+**Releases** are cut by each repo's main workflow; report what it released. Publishing packages by hand, tagging by hand and writing release notes belong to a release skill. A step only a person can do, such as a Codex hook review or a sign-in, goes in Next Up once everything else has run.
 
 Done when the mode's checks and the containment and tree checks pass, or the status report names the action that failed or was skipped.

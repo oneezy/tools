@@ -29,6 +29,13 @@ Justin's rule, 2026-12-04:
 
 One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py` is new Python. It replaced `Run-Installer.ps1`, whose signer check and elevation prompt are Windows API calls that neither shell nor Node can make, and the engine that runs it is Python.
 
+A script that runs on its own (a session-start hook, a git hook, a task inside `pnpm dev`) never stands in the way of what started it:
+
+- Every step that can hang has a time limit, and the whole run ends inside its hook's timeout.
+- A problem is one line starting `warning:`, saying what was left undone; the script still exits 0.
+- It leaves work alone: a folder on a feature branch or with changes stays as it is, and it never rebases, forces, stashes, resets or runs `git clean`. It deletes only what is provably elsewhere, and prints how to get it back.
+- It is tested in `pnpm test` against throwaway repositories, run through bash as the hook runs it.
+
 ## Comments
 
 Justin's rule, 2026-12-04 (#279): the code tells the story. A name, a type, a named function or a test carries what a comment would say, and code holds three kinds of comment:

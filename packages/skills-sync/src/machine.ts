@@ -143,7 +143,7 @@ export function probe(
   const local = path.join(hl, LOCAL_NAME);
   return {
     cloud: isCloud(env),
-    harnesses: found.map((h) => probeHarness(h, env, roots, globals, !!options.login)),
+    harnesses: found.map((h) => probeHarness(h, table, env, roots, globals, !!options.login)),
     oldLibrary: oldLibrary(hl),
     oldLocalFile: lexists(local) ? local : null,
   };
@@ -214,6 +214,7 @@ export function libraryCopy(target: string, repo: string, home = os.homedir()): 
 
 function probeHarness(
   h: Harness,
+  table: Harness[],
   env: NodeJS.ProcessEnv,
   roots: string[],
   globals: string[],
@@ -234,7 +235,8 @@ function probeHarness(
       ...repoBlocks(roots, h.projectInstructions ?? [], globals),
       ...repoBlocks([h.configDir], (h.userInstructions ?? []).slice(1), globals),
     ],
-    hook: readHook(h),
+    // the entry names both harnesses' plugin folders, so it is read against the whole table, detected or not
+    hook: readHook(h, table, { env }),
   };
   const cli = harnessCli(h, env);
   if (cli) {

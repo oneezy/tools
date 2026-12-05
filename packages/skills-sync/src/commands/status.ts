@@ -2,17 +2,17 @@
 // --json object /oneezy-status reads with the same facts: its form, each library plugin against the latest release,
 // every skill name listed twice, the session hook entry in its user hooks file, the managed block in its global
 // instructions file, and any block an older skills-sync left in a repository. Then, once per machine, the checkouts of
-// oneezy/skills and oneezy/tools among the repositories the hook tends (the repository the current folder is in, its
-// main worktree from a linked one, and the folders beside it; outside any repository, the ones inside the current
-// folder): on dev and clean, or not; the hook tends every repository, status judges only these. Last the manual steps
-// only a person can take, step by step. A red line (`!`) is something the machine has wrong; the exit code is 1 when
-// there is one. A manual step is the person's, not the machine's: it never hides a red line (red lines print first)
-// and alone leaves the exit code 0. Nothing is written, no library is looked for, every git call is read-only; what an older version
-// left on the machine (the clone at ~/.skills-sync, its answers file) is one note each. The release's skills-sync.json
-// names the catalog the library's plugins come from and which harnesses are served (ADR-0012). The global block is
-// judged against the tool's own pointer text (current, stale, hand-edited). In a cloud session the account plugins
-// arrive on their own and no hook or checkout exists, so status shows the block lines and the manual steps only: a
-// session there must not go red over a GitHub it cannot reach.
+// oneezy/skills and oneezy/tools among the repositories in reach (the repository the current folder is in, its main
+// worktree from a linked one, and the folders beside it; outside any repository, the ones inside the current folder):
+// on dev and clean, or not. Last the manual steps only a person can take, step by step. A red line (`!`) is something
+// the machine has wrong; the exit code is 1 when there is one. A manual step is the person's, not the machine's: it
+// never hides a red line (red lines print first) and alone leaves the exit code 0. Nothing is written, no library is
+// looked for, every git call is read-only; what an older version left on the machine (the clone at ~/.skills-sync, its
+// answers file) is one note each. The release's skills-sync.json names the catalog the library's plugins come from and
+// which harnesses are served (ADR-0012). The global block is judged against the tool's own pointer text (current,
+// stale, hand-edited). In a cloud session the account plugins arrive on their own and no hook or checkout exists, so
+// status shows the block lines and the manual steps only: a session there must not go red over a GitHub it cannot
+// reach.
 import { BLOCK_SOURCE, blockStatus, type BlockState, SOURCE_LABEL, stampLabel, type Stamp } from "../block.js";
 import { chatgptState, isAccountMarketplace, type ChatgptState } from "../chatgpt.js";
 import { catalogOf, FORM_LABEL, formOf, notServed, sameCatalog, serves, type MachineForm } from "../desired.js";
@@ -30,7 +30,7 @@ import {
   type SkillFolder,
 } from "../machine.js";
 import { latestRelease, type Release, type ReleasePlugin } from "../release.js";
-import { findCheckouts, git, reason } from "./hook.js";
+import { findCheckouts, git, reason } from "../checkouts.js";
 import { manualSteps, type ManualStep } from "./status-steps.js";
 
 export interface StatusLine {
@@ -72,7 +72,7 @@ export interface StatusHook {
   file: string;
   /** the tool's own entry is in the file */
   present: boolean;
-  /** present, the old sync-dev.sh entry gone, the file readable */
+  /** present in the form sync writes on this machine, the old sync-dev.sh entry gone, the file readable */
   current: boolean;
   /** Codex: trusted in its TUI; null on Claude Code, and on Codex when the file cannot be read */
   trusted: boolean | null;
@@ -478,16 +478,18 @@ function plugin(
 }
 
 /**
- * The session hook's line: red when the entry is missing, when the old sync-dev.sh entry is still there, or when the
- * file cannot be worked on; green when present, on Codex saying how Codex sees it. A present Codex entry the person has
- * not trusted yet, or that changed since they did, is green here and a manual step below: the machine is right, the
- * trust is the person's. Harnesses are told apart by their id, never by `trust`.
+ * The session hook's line: red when the entry is missing, when the old sync-dev.sh entry is still there, when the entry
+ * is an older form than the one sync writes on this machine, or when the file cannot be worked on; green when current,
+ * on Codex saying how Codex sees it. A current Codex entry the person has not trusted yet, or that changed since they
+ * did, is green here and a manual step below: the machine is right, the trust is the person's. Harnesses are told apart
+ * by their id, never by `trust`.
  */
 function hookLine(harnessId: string, h: HookState): StatusLine {
   // readHook's note is a file problem when the entry is not there, and the Codex trust step when it is
   if (!h.present && h.note) return red(`session hook in ${h.file}: ${h.note}`);
   if (!h.present) return red(`no session hook entry in ${h.file}; run sync`);
   if (h.old) return red(`old sync-dev.sh hook still in ${h.file}; run sync`);
+  if (!h.current) return red(`older session hook in ${h.file}; run sync`);
   if (harnessId === "codex" && h.trust === "new")
     return green(`session hook in ${h.file}, new in Codex, not trusted yet (manual step below)`);
   if (harnessId === "codex" && h.trust === "changed")
@@ -496,9 +498,9 @@ function hookLine(harnessId: string, h: HookState): StatusLine {
   return green(`session hook in ${h.file}`);
 }
 
-/** The session hook's facts for --json: current is present with the old entry gone. */
+/** The session hook's facts for --json: current is the entry sync writes, with the old entry gone. */
 function hookFacts(h: HookState): StatusHook {
-  return { file: h.file, present: h.present, current: h.present && !h.old, trusted: h.trusted, trust: h.trust };
+  return { file: h.file, present: h.present, current: h.current && !h.old, trusted: h.trusted, trust: h.trust };
 }
 
 /**
@@ -540,13 +542,13 @@ function blockFacts(b: BlockState): StatusBlock {
 }
 
 /**
- * The checkouts in reach, read-only: the branch and the porcelain status of each (story 53). The same discovery and the
- * same git call as the hook's (the repository `cwd` is in, its main worktree from a linked one, and the folders beside
- * it, or the ones inside `cwd` outside any repository; of those, the clones of oneezy/skills and oneezy/tools, by origin
- * URL; no prompt, 30 s per call); nothing is fetched or moved, so a checkout is judged as it is. git
- * status runs with --no-optional-locks: it would otherwise refresh and rewrite .git/index under index.lock, which can
- * make a commit or the hook's fast-forward running at that moment fail. A git call that fails or times out is a red
- * line saying so, never a clean checkout.
+ * The checkouts in reach, read-only: the branch and the porcelain status of each (story 53), found by checkouts.ts (the
+ * repository `cwd` is in, its main worktree from a linked one, and the folders beside it, or the ones inside `cwd`
+ * outside any repository; of those, the clones of oneezy/skills and oneezy/tools, by origin URL; no prompt, 30 s per
+ * call); nothing is fetched or moved, so a checkout is judged as it is. git status runs with --no-optional-locks: it
+ * would otherwise refresh and rewrite .git/index under index.lock, which can make a commit or the session-start
+ * script's fast-forward running at that moment fail. A git call that fails or times out is a red line saying so, never
+ * a clean checkout.
  */
 function readCheckouts(cwd: string, env: NodeJS.ProcessEnv = process.env): StatusCheckout[] {
   return findCheckouts(cwd, env).map((c) => {
