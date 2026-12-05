@@ -1,6 +1,6 @@
 # Apps sync
 
-App Sync (also App Updater): one table of the software Justin keeps current on Windows and in Ubuntu WSL, checked and updated only when he asks. Shared words (Tool, Picker, Host, CLI) are in the workspace [`GLOSSARY.md`](../../GLOSSARY.md).
+App Sync (also App Updater, run through `/oneezy-apps`): one table of the software Justin keeps current on Windows and in Ubuntu WSL, checked and updated only when he asks. Shared words (Tool, Picker, Host, CLI) are in the workspace [`GLOSSARY.md`](../../GLOSSARY.md).
 
 ## Language
 

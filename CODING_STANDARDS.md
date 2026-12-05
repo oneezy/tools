@@ -27,6 +27,8 @@ Justin's rule, 2026-12-04:
 - On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
 - The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones.
 
+One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py` is new Python. It replaced `Run-Installer.ps1`, whose signer check and elevation prompt are Windows API calls that neither shell nor Node can make, and the engine that runs it is Python.
+
 ## Generated output is never edited by hand
 
 The oneezy/skills mirror, `plugins/`, `dist/`, the marketplace catalogs and the `.agents/skills` and `.claude/skills` links are all written by a tool. Whatever is edited there is overwritten. Fix the source under `packages/`, or the generator, and run it again.

@@ -7,9 +7,13 @@ argument-hint: "start a new thread for <task> [issue N] | start all | resume <th
 
 A **thread** is a background Claude session reached through Remote Control. Running this skill authorizes the command Justin's request maps to.
 
-The **engine** is `packages/remote-sessions/remote_sessions.py` in the main oneezy/tools checkout (`V:/dev/tools` on Windows, `~/dev/tools` on Linux), which tracks `dev`; never run a worktree's copy.
+The **engine** is `scripts/remote-control.sh`, beside this file. It picks the host's Python itself:
 
-Run it with `py -3` on Windows and `python3` on Linux. Its `--help` and the README beside it own every flag. Pass `--json` on every call. Scope every mutation with `--only`: the repo Justin names, else the current directory's repo. "All" means every repo `status --json` reports.
+```
+bash <skill-folder>/scripts/remote-control.sh <command> --json
+```
+
+Run it the way `/oneezy-agents` runs a skill script (Git Bash on Windows). The engine's `--help` owns every flag. Pass `--json` on every call. Scope every mutation with `--only`: the repo Justin names, else the current directory's repo. "All" means every repo `status --json` reports.
 
 | Justin says | Command |
 |---|---|

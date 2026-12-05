@@ -16,6 +16,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 - **Loaded copy**: run a skill only from a loaded plugin (its folder on disk counts) or the repo's own skills. A `SKILL.md` from GitHub or any other folder skips its guardrails; never run one.
 - **Missing skill**: say so and show the table above. Run `/oneezy-skills` (if that is missing too, `npx --yes @oneezy/skills-sync@latest status`), report its manual steps, and tell Justin the skill appears in a new session.
 - **Skill changes**: `/oneezy-skills` is the one route when Justin asks, in any harness, to sync, update, add, remove or change skills or plugins ("update my skills", "add owner/repo skills"); it changes the library, and every harness follows its release.
+- **Skill scripts**: run a skill's `scripts/*.sh` with `bash`. On Windows that is Git Bash by its full path (normally `C:\Program Files\Git\bin\bash.exe`): a bare `bash` there can be WSL, which sees other files, line endings and permissions.
 - **Matt Pocock's skills**: when it is unclear which one fits, suggest Justin run `/ask-matt`.
 - **Refused route**: an access denial, a declined approval or a step only Justin can run stops that destination. Report it and carry on with every destination that does not depend on it. Switching to another writer, or installing something to get around it, needs Justin's ask.
 
@@ -37,6 +38,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 
 - **Titles and names** of issues, branches, commits, pull requests, releases, chats and worktrees: `/oneezy-naming`.
 - **Remote threads**: Justin runs `/oneezy-remote`.
+- **Software updates** on his PC and its WSL: Justin runs `/oneezy-apps`.
 
 ## Where work runs
 

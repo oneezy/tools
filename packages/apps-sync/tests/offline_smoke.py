@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 import sys
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import skill  # puts the skill's scripts on sys.path
 import software_manager as manager
 calls = []
 forbidden = []

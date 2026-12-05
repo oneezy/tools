@@ -477,14 +477,7 @@ export async function dispatchBackfill(ctx: Context): Promise<void> {
 export async function openBrowser(url: string): Promise<void> {
   if (!url.startsWith("https://github.com/")) throw new Error("Expected a GitHub browser URL");
   if (process.platform === "win32") {
-    // Encoded PowerShell avoids shell interpolation of a project URL.
-    const script = `Start-Process -FilePath '${url.replace(/'/g, "''")}'`;
-    await command("powershell.exe", [
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
-    ]);
+    await command("rundll32.exe", ["url.dll,FileProtocolHandler", url]);
   } else await command(process.platform === "darwin" ? "open" : "xdg-open", [url]);
 }
 export async function waitAutoAdd(

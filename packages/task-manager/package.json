@@ -15,7 +15,7 @@
     "start": "node ../skills/skills/oneezy/oneezy-task-manager/scripts/main.ts",
     "check": "tsc -p tsconfig.json",
     "test": "pnpm check && vp test run",
-    "test:legacy": "pwsh -NoProfile -File ../../scripts/run-sh.ps1 scripts/status.test.sh"
+    "test:legacy": "node ../../scripts/git-bash.mjs scripts/status.test.sh"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

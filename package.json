@@ -12,7 +12,7 @@
     "skills:dev:launcher": "vp run --cache @oneezy/skills-sync#build && npm install --global --no-audit --no-fund ./packages/skills-sync",
     "build": "vp run --cache -r build",
     "test": "vp run -r test",
-    "check": "vp run --filter \"skills-viewer-web^...\" build && pnpm --filter skills-viewer-web exec svelte-kit sync && vp check && vp run -r check",
+    "check": "vp run --filter \"skills-viewer-web^...\" build && pnpm --filter skills-viewer-web exec svelte-kit sync && vp check && node scripts/git-bash.mjs scripts/no-windows-scripts.sh && node --test \"scripts/*.test.mjs\" && vp run -r check",
     "dev": "vp run --cache --filter @oneezy/skills-sync --filter skills-viewer build && vp run --parallel --filter @oneezy/skills --filter skills-viewer-web dev"
   },
   "devDependencies": {
