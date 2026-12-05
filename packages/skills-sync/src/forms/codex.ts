@@ -10,8 +10,10 @@ import {
   promptedSkills,
   installPlugin,
   listInstalled,
+  refused,
   removeMarketplace,
   runner,
+  uninstallPlugin,
   upgradeMarketplace,
   type PromptSkill,
   type Run,
@@ -122,14 +124,24 @@ export const codex: FormFn = (release, state, _machine, options) => {
                 note: `the development copy of ${p.id}: on only in the projects skills-sync develop setup connected, off everywhere else; it stays`,
               },
         );
-      else
+      else if (isAccountMarketplace(other.marketplace))
         out.push({
           kind: "note",
           path: where(`plugin ${p.id}@${other.marketplace}`),
-          note: isAccountMarketplace(other.marketplace)
-            ? `the ChatGPT account's copy of ${p.id}: Codex lists its skills a second time beside ${id}; it stays, and ChatGPT keeps it at the release when Justin types there: ${CHATGPT_LINE}`
-            : `lists every skill of ${p.id} a second time beside ${id}; uninstall it by hand: ChatGPT > Plugins > Installed > Uninstall plugin, or codex plugin remove ${p.id}@${other.marketplace}`,
+          note: `the ChatGPT account's copy of ${p.id}: Codex lists its skills a second time beside ${id}; it stays, and ChatGPT keeps it at the release when Justin types there: ${CHATGPT_LINE}`,
         });
+      else {
+        // one copy of each library plugin (Justin, 2026-12-05): a copy from any other marketplace goes
+        const double = `${p.id}@${other.marketplace}`;
+        const a: Action = { kind: "uninstall", path: where(`plugin ${double}`), note: `doubled every skill of ${id}` };
+        out.push(a);
+        if (!plan && !uninstallPlugin(h, run, double))
+          refused(
+            a,
+            run,
+            `lists every skill of ${p.id} a second time beside ${id}, and codex could not remove it; uninstall it by hand: ChatGPT > Plugins > Installed > Uninstall plugin, or codex plugin remove ${double}`,
+          );
+      }
     const current = mine(have, p);
     if (!current) {
       out.push({ kind: "install", path: where(`plugin ${id}`), note: p.version ?? "unversioned" });
