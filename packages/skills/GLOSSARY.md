@@ -28,12 +28,11 @@ The words this library uses, one meaning each. Implementation lives in the tool'
 - **Form**: how a harness gets the skills: the **plugin form** (an installed plugin: the account plugins on Claude Code, plugins from GitHub on Codex and Hermes) or, only where a harness has no plugin route, the **loose-skill form** (links). Each harness gets exactly one, never both.
 - **Account plugin**: a plugin switched on in Justin's claude.ai account. Claude Code receives it as `<id>@synced`, on his machines and in the cloud.
 - **Catalog**: a marketplace file at the root that lists the plugins and points at `./plugins/<id>` (`.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json`).
-- **Build**: generating plugins, catalogs and artifacts from the own skills and the snapshots. **Check** validates frontmatter, flows and generated-file drift, writes nothing, and is a command, never a hook.
+- **Build**: generating plugins, catalogs and artifacts from the own skills and the snapshots. **Check** validates frontmatter and generated-file drift, writes nothing, and is a command, never a hook.
 - **Artifact**: an archive of one plugin, under `artifacts/` and attached to each GitHub release; the ChatGPT update reads it.
 - **Account copy**: a library plugin on Justin's ChatGPT account (personal or workspace). Changed only inside ChatGPT, when he types the update line (ADR-0015); a Codex signed in with ChatGPT lists it as `<id>@created-by-me-remote` or `<id>@workspace-*`, which is how `status` verifies it. _Avoid_: release (that word means `release-<n>`).
 - **Reference token**: how prose names a skill (`/oneezy-brain`), a plugin or app (`@GitHub`), a file (`docs/agents/references.md`): the identity, never the invocation.
 - **Registry**: `skills-registry.json`, the generated index of every skill's identity, host invocation forms, plugin, source and relationships. Deferred until the Skills app exists.
-- **Flow**: `flow.yaml` beside an own skill's `SKILL.md`: its steps, references and outcomes in machine-readable form, describing what the skill does today.
 - **Harness**: a coding agent product that reads skills (Claude Code, Codex, Hermes; Goose is dropped until a harness needs it). ChatGPT is not one: it has no machine to sync, only **account copies**. **Host** is the same thing seen from a reference token.
 - **Harness default**: a skill, plugin or hook a harness ships with or that came from outside the library. Never touched.
 - **Hook**: the one session-start entry the tool writes into a harness's settings; it runs a quiet sync and reports checkout drift.
@@ -43,8 +42,3 @@ The words this library uses, one meaning each. Implementation lives in the tool'
 - **Machine command**: a command that acts on the machine or repositories it runs on (`sync`, `status`, `hook`, `branches`, `unlink`). A **library command** changes the library (`update`, `add`, `versions`) and runs as a workflow in it.
 - **Keep suffix**: `-keep` at the end of a branch name. Such a branch is never deleted; neither are `main`, `dev` and any branch starting with `research/` or `prototype/`.
 - **Archive tag**: `archive/<name>`, the tag a branch closed without merging gets before it is deleted.
-
-- **Capability contract**: the portable obligations for resolving, authorizing and verifying a dependency.
-- **Host adapter**: the supported discovery and action route for one product surface.
-- **Capability catalog**: the maintained inventory of dependency identities and dated evidence, including unknowns.
-- **Delivery**: one installed or saved instance of a source artifact; standalone and bundled skills are separate deliveries.

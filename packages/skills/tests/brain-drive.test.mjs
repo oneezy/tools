@@ -188,7 +188,7 @@ run('Recovery accepts recalculated header-array output but refuses an entered fo
   assert.throws(() => plan(s, {kind: 'recover', id: 'B-001', recovery: p.recovery}), /Backlog changed/);
 });
 
-// SKILL.md -> operations.md -> oneezy-status Brain-mode instructions. This is not
+// SKILL.md Agenda -> oneezy-status Brain-mode instructions. This is not
 // a second implementation of the ranking rules or a native transport test.
 const agendaFixture = {
   asOf: '2026-10-07T09:00:00Z', timezone: 'UTC', inboxCount: 2,

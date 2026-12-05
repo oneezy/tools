@@ -1,6 +1,6 @@
 {
   "name": "@oneezy/skills",
-  "version": "0.53.0",
+  "version": "0.54.0",
   "private": true,
   "type": "module",
   "description": "Authored skills and locked third-party sources for the tools monorepo.",
@@ -11,7 +11,7 @@
     "develop": "skills-sync develop --repo . --root ../..",
     "develop:build": "skills-sync refresh --frozen --repo . && skills-sync develop build --repo .",
     "develop:watch": "skills-sync refresh --frozen --repo . && skills-sync develop watch --repo .",
-    "check": "node scripts/oneezy-capabilities.mjs"
+    "check": "node scripts/check-skills.mjs"
   },
   "devDependencies": {
     "@oneezy/skills-sync": "workspace:*"

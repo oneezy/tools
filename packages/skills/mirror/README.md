@@ -23,7 +23,6 @@ Each harness gets the library one way (ADR-0007): Claude Code the plugins switch
 |---|---|
 | `skills/<plugin>/<skill>/` | own skills, grouped by the plugin that packages them: `oneezy/` holds Justin's own, `play/` the playground (every skill in it named `play-<name>`; empty until Justin tries one) |
 | `skills/<plugin>/<skill>/SKILL.md` | the skill, in bare Agent Skills form (plus optional `scripts/`, `references/`, `agents/openai.yaml`) |
-| `skills/<plugin>/<skill>/flow.yaml` | what the skill does today: steps with stable ids, references, outcomes |
 | `skills-sync.json` | the config: the library, the two switches (`generate.skills`, `generate.plugins`), third-party sources with their selections, renames, pins, held `version` and attribution files, and the plugins |
 | `skills-sync.lock.json` | what is installed, per source: repo, ref, upstream version (plain semver, or null), commit and date, and each skill's upstream path and content hash (plus a commit where a pin holds it elsewhere) |
 | `upstream/<source>/` | snapshots of each source's selected folders at the lock's commit, never edited; gitignored |
@@ -48,7 +47,7 @@ Third-party skills come from four sources: `matt-pocock` follows `main` of `matt
 | `artifacts/` | `build --artifacts` | ignored |
 | `.agents/skills/` | `refresh`: the working set `build` packages (a copy of each third-party skill) | ignored |
 
-Generated files are regenerated, never hand-edited. Before committing, run `npx @oneezy/skills-sync check`: it validates every own skill's frontmatter and `flow.yaml` and fails when a committed generated file drifts from what the config, the lock and the skills would produce. CI runs the same command on every pull request and on pushes to `dev` and `main`. It is a command you run, not a git hook; nothing is installed in the clone.
+Generated files are regenerated, never hand-edited. Before committing, run `npx @oneezy/skills-sync check`: it validates every own skill's frontmatter and fails when a committed generated file drifts from what the config, the lock and the skills would produce. CI runs the same command on every pull request and on pushes to `dev` and `main`. It is a command you run, not a git hook; nothing is installed in the clone.
 
 ## CI
 

@@ -31,8 +31,8 @@ test('IDs 57 and 58 are found by identity, never duplicated or tied to historica
 });
 test('instructions route meaningful requests and work to Inbox before context-only storage, and sync invokes Status',()=>{
  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
- assert.match(read('skills/oneezy/oneezy-brain/references/routing.md'),/meaningful requests and work/i);
+ assert.match(read('skills/oneezy/oneezy-brain/SKILL.md'),/meaningful requests and work/i);
  assert.match(read('skills/oneezy/oneezy-brain/SKILL.md'),/visible Inbox record/i);
- assert.match(read('skills/oneezy/oneezy-skills/SKILL.md'),/invoke.*\/oneezy-status/i);
+ assert.match(read('skills/oneezy/oneezy-skills/SKILL.md'),/(invoke|end with|run).*\/oneezy-status/i);
  assert.match(read('skills/oneezy/oneezy-status/SKILL.md'),/Skills Sync/);
 });
