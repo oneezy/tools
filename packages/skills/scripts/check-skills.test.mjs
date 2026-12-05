@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { descriptionProblems, duplicateProblems, problems, referenceProblems, strayFileProblems } from "./check-skills.mjs";
+import { descriptionProblems, duplicateProblems, problems, referenceProblems, routerProblems, strayFileProblems } from "./check-skills.mjs";
 
 function withLibrary(files, check) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "check-skills-"));
@@ -81,4 +81,29 @@ test("a description with angle brackets fails, because claude.ai strips them", (
         "play/folded: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
       ]),
   );
+});
+
+test("/ask-oneezy has a row for every oneezy skill, and a user-only skill's row says Justin starts it", () => {
+  const userOnly = "---\nname: x\ndescription: Does one job.\ndisable-model-invocation: true\n---\nbody\n";
+  const router = (...rows) => `${skill("Routes.")}| Skill | Starts | Reach for it when |\n|---|---|---|\n${rows.join("\n")}\n`;
+  const library = (routerText) => ({
+    "skills/oneezy/ask-oneezy/SKILL.md": routerText,
+    "skills/oneezy/oneezy-a/SKILL.md": skill(),
+    "skills/oneezy/oneezy-b/SKILL.md": userOnly,
+    "skills/oneezy/oneezy-c/SKILL.md": skill(),
+    "skills/play/play-d/SKILL.md": skill(),
+  });
+  withLibrary(library(router("| `/oneezy-a` | agent | a |", "| `/oneezy-b` | Justin | b |", "| `/oneezy-c` | agent | c |")), (repo) =>
+    assert.deepEqual(routerProblems(repo), []),
+  );
+  withLibrary(library(router("| `/oneezy-a` | agent | a |", "| `/oneezy-b` | agent | b |")), (repo) =>
+    assert.deepEqual(routerProblems(repo), [
+      "skills/oneezy/ask-oneezy/SKILL.md: `/oneezy-b` is started by Justin, not agent",
+      "skills/oneezy/ask-oneezy/SKILL.md: no row for `/oneezy-c`; add one so /ask-oneezy can route to it",
+    ]),
+  );
+});
+
+test("a library with no /ask-oneezy has no router to keep whole", () => {
+  withLibrary({ "skills/oneezy/oneezy-a/SKILL.md": skill() }, (repo) => assert.deepEqual(routerProblems(repo), []));
 });

@@ -45,11 +45,12 @@ function knownSkillNames(repo) {
   return names;
 }
 
+const frontmatter = (dir) => /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"))?.[1] ?? "";
+
 /** claude.ai strips `<` and `>` from a plugin skill's description and warns on the marketplace sync. */
 export function descriptionProblems(repo = root) {
   return authoredSkills(repo).flatMap(({ group, name, dir }) => {
-    const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"))?.[1] ?? "";
-    const block = /^description:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m.exec(frontmatter)?.[1] ?? "";
+    const block = /^description:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m.exec(frontmatter(dir))?.[1] ?? "";
     const text = block.replace(/^[>|][-+]?[ \t]*(?=\r?\n|$)/, "");
     return /[<>]/.test(text)
       ? [`${group}/${name}: description holds angle brackets, which claude.ai strips; write the placeholder as plain words`]
@@ -103,6 +104,25 @@ export function referenceProblems(repo = root) {
   return [...new Set(errors)];
 }
 
+const ROUTER = "skills/oneezy/ask-oneezy/SKILL.md";
+
+/** `/ask-oneezy` has a row for every skill in its group, and the row says who starts it: Justin for a user-only skill. */
+export function routerProblems(repo = root) {
+  const file = path.join(repo, ROUTER);
+  if (!fs.existsSync(file)) return [];
+  const rows = new Map(
+    [...fs.readFileSync(file, "utf8").matchAll(/^\| `\/([a-z0-9-]+)` \| (Justin|agent) \|/gm)].map(([, name, starter]) => [name, starter]),
+  );
+  return authoredSkills(repo)
+    .filter(({ group, name }) => group === "oneezy" && name !== "ask-oneezy")
+    .flatMap(({ name, dir }) => {
+      const starter = /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(frontmatter(dir)) ? "Justin" : "agent";
+      if (!rows.has(name)) return [`${ROUTER}: no row for \`/${name}\`; add one so /ask-oneezy can route to it`];
+      if (rows.get(name) !== starter) return [`${ROUTER}: \`/${name}\` is started by ${starter}, not ${rows.get(name)}`];
+      return [];
+    });
+}
+
 export function sizes(repo = root) {
   return authoredSkills(repo).map(({ group, name, dir }) => {
     const files = walk(dir);
@@ -116,7 +136,13 @@ export function sizes(repo = root) {
 }
 
 export function problems(repo = root) {
-  return [...descriptionProblems(repo), ...duplicateProblems(repo), ...strayFileProblems(repo), ...referenceProblems(repo)];
+  return [
+    ...descriptionProblems(repo),
+    ...duplicateProblems(repo),
+    ...strayFileProblems(repo),
+    ...referenceProblems(repo),
+    ...routerProblems(repo),
+  ];
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -127,6 +153,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (errors.length) {
       process.stderr.write(errors.join("\n") + "\n");
       process.exitCode = 1;
-    } else process.stdout.write("Authored skills: no duplicate files, stray files, unknown skill names or angle brackets in descriptions\n");
+    } else
+      process.stdout.write(
+        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions or skills missing from /ask-oneezy\n",
+      );
   }
 }
