@@ -1,7 +1,7 @@
 ---
 name: oneezy-meeting
 description: >-
-  Prepare one of Justin's seven meetings as a plain-language report for nontechnical readers: daily standup, backlog refinement, sprint planning, sprint review, sprint retrospective, quarterly review or yearly review. Use for Oneezy or Onizi meetings, or when one of those seven meetings is asked for by name.
+  Prepare one of Justin's seven meetings as a plain-language report for nontechnical readers: daily standup, backlog refinement, sprint planning, sprint review, sprint retrospective, quarterly review or yearly review. Use for Oneezy or Onizi meeting requests, typed as /oneezy-meeting or in plain words.
 ---
 
 # Oneezy meeting

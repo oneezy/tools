@@ -18,7 +18,7 @@ bash "$script" status --json     # done is ok true and manualSteps []
 bash "$script" sync --json       # a second run changes nothing: its actions are all = (already right)
 ```
 
-On Windows run it with Git Bash. A plain `sync` also runs inside every WSL distro (`wsl.exe -l -q`), which gets its own block and hook entry; `unlink` and the Codex hook trust are per distro. Inspect and verify each native home separately.
+On Windows run it with Git Bash by its full path (`"C:\Program Files\Git\bin\bash.exe"`), because a plain `bash` there can be WSL. A plain `sync` also runs inside every WSL distro (`wsl.exe -l -q`), which gets its own block and hook entry; `unlink` and the Codex hook trust are per distro. Inspect and verify each native home separately.
 
 The tool compares each harness with the latest release before it changes anything, changes only what differs, and leaves the working setup as it was when a step fails. Instruction blocks keep every byte around them, reject a doubled or broken marker pair and read back. A harness the release's `skills-sync.json` does not serve, and one not on the machine, is a note. Record exact release tags and commits, plugin versions, the block and hook state `status --json` reports, and every conflict. Preserve historical pinned skills and foreign ownership rather than claiming a migration completed.
 
