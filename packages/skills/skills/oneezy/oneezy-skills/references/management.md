@@ -4,7 +4,7 @@ For a request to install, update or connect a plugin through a harness's own com
 
 Before acting, read the CLI's current `--help` and list what is installed; the help wins where it differs from the routes below. Make the actual structured tool call or shell command. Each destination is done when the action ran and its readback agrees: the list or details, the returned version, and a fresh session's loaded skills. Report each one as verified, held, unsupported or failed.
 
-Install or connect only what this request needs. Leave sharing, permissions, schedules and unrelated plugins as they are. A **review-only** request builds and tests the source, then holds every install and upload. Packaging for an upload is `build --artifacts --repo .` after the checks pass.
+Install or connect only what this request needs. Leave sharing, permissions, schedules and unrelated plugins as they are. Delete a duplicate, promote `main` or update a cloud plugin only when this request asks for it. A stale standalone skill is resolved on its own, apart from the plugin that bundles it. A review-only request holds every install and upload. Packaging for an upload is `build --artifacts --repo packages/skills` after the checks pass; a package is verified by its manifest, dependencies, archive hash and file inventory.
 
 ## Claude Code
 
@@ -13,7 +13,7 @@ Install or connect only what this request needs. Leave sharing, permissions, sch
 - Inspect: `claude plugin list --json`, `claude plugin details <id>`, `claude plugin marketplace list`.
 - Install: `claude plugin marketplace add <source>` only when the marketplace is missing, then `claude plugin install <plugin>@<marketplace> --scope <scope> --json`.
 - Update: `claude plugin update <id> --scope <its current scope> --json`. Refresh only the marketplace you name; an update with no marketplace name refreshes all of them.
-- Answer Claude Code's command-acceptance and workspace-trust prompts as they come. Never pass `--yes` or an accept flag to skip one.
+- Claude Code's command-acceptance and workspace-trust prompts are Justin's to answer: a prompt stops that destination. Never pass `--yes` or an accept flag to skip one.
 
 ## Codex CLI
 

@@ -16,8 +16,8 @@ Pick the mode from Justin's words. Match the rows top to bottom; the first that 
 | Mode | His words | What it does | Base |
 |---|---|---|---|
 | release all | `release all` | Promotion only, over every repo Justin owns, after his yes. | none |
-| next move | in layerdbiz/tridentcubed only: `into dev`, `to dev`, `dev`, `move next to dev`, `next to dev` | `dev` takes `origin/next` by fast-forward once the release's highlights are current. No pull request into `dev`; `main` is untouched. `references/trident.md` owns its steps and budget. | `next` |
 | release | `release`, `both`, `dev and main`, `into dev and main`, `to dev and main`, or `main` as the target (`into main`, `to main`, `main`) | Steps 1 to 4 into `dev` when there is a branch to land, then step 5 for every repo in the release scope. From `dev` itself, or with nothing of this session's left to land, it is promotion only. | `dev` |
+| next move | in layerdbiz/tridentcubed only: `into dev`, `to dev`, `dev`, `move next to dev`, `next to dev` | `dev` takes `origin/next` by fast-forward once the release's highlights are current. No pull request into `dev`; `main` is untouched. `references/trident.md` owns its steps and budget. | `next` |
 | land | one branch other than `main` (`into dev`, `to dev`, `dev`) | Steps 1 to 4 into that branch and only that branch. | the named branch |
 | open | nothing, or words that name no branch (`this pr`, `pr`, `branch`) | Steps 1 to 3, then the report. Nothing is merged or deleted: Justin checks the branch. | `dev` when origin has it, else origin's default branch |
 
@@ -31,7 +31,7 @@ Each step names its calls. Run nothing exploratory between them; one schema load
 
 ## Steps
 
-1. **Commit and push**, one shell call: stage this session's files, commit with a subject named with `/oneezy-naming` and the harness's attribution trailers, then `git push -u origin <branch>`. Done when the push is accepted.
+1. **Commit and push**, one shell call: stage this session's files, commit with a subject named with `/oneezy-naming` that carries the ticket number, and the harness's attribution trailers, then `git push -u origin <branch>`. Done when the push is accepted.
 2. **Open the pull request**, one call, into the base, titled with `/oneezy-naming`. The **snapshot** is the Summary bullets; `/oneezy-status` reuses them word for word. Done when the pull request number comes back.
 
    ```markdown

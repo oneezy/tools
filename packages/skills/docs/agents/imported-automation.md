@@ -46,7 +46,7 @@ Why the removal is safe: tools' own events already reach the root `.github/workf
 | `.github/scripts/run-report.test.mjs` | Retained, now in workspace validation | Same glob as `release.test.mjs`. | 10 tests |
 | `.github/scripts/dry-run.mjs`, `run.test.mjs`, `land.test.mjs` | Added | The package `test` task, and the same glob in the standalone CI. | Offline dry runs on a bare repository and a fake `gh`. They need bash and skip on a host without it. |
 | `tests/release-chain.test.mjs` | Added | The package `test` task, which builds `@oneezy/skills-sync` first. | Offline publication chain. |
-| `scripts/check-skills.mjs` and its test | Adapted (ADR-0022) | The package `check` and `test`, and `library.yml` `check`, which runs it by its old path `scripts/oneezy-capabilities.test.mjs`, kept as a one-line entry to `check-skills.test.mjs`. It fails on a duplicate file, a `flow.yaml`, a `references/capabilities/` copy, a Windows-only script, an unknown `` `/name` `` token or angle brackets in a description. It generates nothing. | Its own test |
+| `scripts/check-skills.mjs` and its test | Adapted (ADR-0022) | The package `check` and `test`, and `library.yml` `check`, which runs it by its old path `scripts/oneezy-capabilities.test.mjs`, kept as a one-line entry to `check-skills.test.mjs`. It generates nothing. | Its own test |
 | `tests/brain-drive`, `provider-capture`, `oneezy-debug-trace` `.test.mjs` | Retained | The package `test` task and `library.yml` `check`. | Their own tests |
 | `tests/brain-visible-capture.test.mjs` | Retained | Only the package `test` task. `library.yml` `check` does not list it. | Its own test |
 

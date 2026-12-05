@@ -8,7 +8,7 @@ Justin's rule, 2026-12-04: run every command from the root of this workspace and
 
 ## Design each module with `/codebase-design`
 
-Every module, such as a command, a skill's script or a component, is designed with Matt Pocock's `/codebase-design` before it is built or changed. It is a **deep module**: a lot of behaviour behind a small interface. The **deletion test** decides whether a piece earns its keep: if deleting it makes its code reappear in each place that used it, it stays; if nothing reappears, it was a pass-through and goes.
+Every module, such as a command, a skill's script or a component, is designed with Matt Pocock's `/codebase-design` before it is built or changed: a deep module that passes its deletion test.
 
 ## One owner per meaning
 
@@ -25,6 +25,7 @@ Justin's rule, 2026-12-04:
 - A script is a shell script, run by Git Bash on Windows. TypeScript is for what shell cannot do. PowerShell and CMD are never the answer.
 - A script that a skill uses ships inside that skill's `scripts/` folder and is called by its relative path, so the skill works on any machine without this checkout.
 - On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
+- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones.
 
 ## Generated output is never edited by hand
 

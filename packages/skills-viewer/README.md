@@ -8,13 +8,12 @@ npx skills-viewer mattpocock/skills    # a GitHub repo, fetched without git (als
 npx skills-viewer --watch --host       # serves the page, re-analyzes on change, auto-refreshes; prints network URLs
 ```
 
-Until it is published to npm, run it from this package (`pnpm install` once at the workspace root):
+Until it is published to npm, run it from the workspace root (`pnpm install` once):
 
 ```
-cd packages/skills-viewer
-pnpm build
-node dist/src/cli.js fixtures/mattpocock-skills --out examples/mattpocock
-node dist/src/cli.js --watch --host             # scans the default roots below
+pnpm --filter skills-viewer build
+node packages/skills-viewer/dist/src/cli.js packages/skills-viewer/fixtures/mattpocock-skills --out packages/skills-viewer/examples/mattpocock
+node packages/skills-viewer/dist/src/cli.js --watch --host             # scans the default roots below
 ```
 
 ## What it reads

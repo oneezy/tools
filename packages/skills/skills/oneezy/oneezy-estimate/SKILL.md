@@ -67,7 +67,7 @@ No type label means **task**, the default, so most tickets get none. A closed is
 
 ## Never touched
 
-Title, body, assignee, Status, Start, Due, `wayfinder:*` labels, a set Estimate, and any `wayfinder:map` or `phase` issue. `set.sh` is the only write path.
+Title, body, assignee, Status, Start, Due, `wayfinder:*` labels, a set Estimate, and any `wayfinder:map` or `phase` issue.
 
 ## Comment
 

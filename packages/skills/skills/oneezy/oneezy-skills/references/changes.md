@@ -1,11 +1,11 @@
 # Library changes
 
-Every change below is made in a fresh clone and ends with **Land**. Run the library commands through `scripts/sync.sh` from inside the clone's `packages/skills`.
+Every change below is made in a fresh clone and ends with **Land**. Run the library commands through `scripts/sync.sh` from the clone's root with `--repo packages/skills`.
 
 ## Land
 
-1. **Clone.** Clone `https://github.com/oneezy/tools` at `dev` into a temporary folder, create a branch named with `/oneezy-naming`, and work in `packages/skills`. Run the script with `refresh --frozen --repo .` before any build: the third-party snapshots under `upstream/` are not committed, and this restores them without moving a pin. Edit only in this clone. Never edit a checkout Justin works in, a harness's folders, or oneezy/skills.
-2. **Build and check.** For an authored change, set the version as `docs/agents/release.md` in the clone says. A pure upstream update keeps the source's locked version. Then run the script with `build --repo .`, then `check --repo .`, and for an authored change also `pnpm --filter @oneezy/skills check`. Done when every check exits 0. If `git status` is clean, there is nothing to land: say so and stop.
+1. **Clone.** Clone `https://github.com/oneezy/tools` at `dev` into a temporary folder, create a branch named with `/oneezy-naming`, and stay at the clone's root: the library is `packages/skills`. Run the script with `refresh --frozen --repo packages/skills` before any build: the third-party snapshots under `upstream/` are not committed, and this restores them without moving a pin. Edit only in this clone. Never edit a checkout Justin works in, a harness's folders, or oneezy/skills.
+2. **Build and check.** For an authored change, set the version as `docs/agents/release.md` in the clone says. A pure upstream update keeps the source's locked version. Then run the script with `build --repo packages/skills`, then `check --repo packages/skills`, and for an authored change also `pnpm --filter @oneezy/skills check`. Done when every check exits 0. If `git status` is clean, there is nothing to land: say so and stop.
 3. **Pull request.** Commit with a conventional subject and the harness's attribution lines, push, and open a ready pull request into `dev` (a draft for a review-only request, which stops here). Automerge lands it once checks are green; no session merges it.
 4. **Wait.** Poll over REST (`gh api`) until the pull request is merged into `dev`. The release follows Justin's next `/oneezy-merge release`; tell him the change waits for that, with the line in a code block. Done when the pull request is merged.
 5. **Take it here.** Once `repos/oneezy/skills/releases/latest` is the new release, run the script with no arguments, then delete the temporary folder.
@@ -15,7 +15,7 @@ Every change below is made in a fresh clone and ends with **Land**. Run the libr
 
 Moves third-party sources between upstream versions. Branch topic: `update-<sources>`, or `update-all` when none is named.
 
-1. In the clone, run the script with `update [<source>] [--to <version>|previous|latest] --json --repo .`. With no source it moves every source to latest, except one that `skills-sync.json` holds at a `version`. Keep the JSON. A `refused` result ends the change: report the versions it names.
+1. In the clone, run the script with `update [<source>] [--to <version>|previous|latest] --json --repo packages/skills`. With no source it moves every source to latest, except one that `skills-sync.json` holds at a `version`. Keep the JSON. A `refused` result ends the change: report the versions it names.
 2. Apply the JSON's `config` entries to `skills-sync.json` yourself; the tool never writes that file. `{ source, version: "1.3.0" }` sets `sources.<source>.version` to that string, and `version: null` removes the key. This is what makes a downgrade or an exact version stick on every machine, and what clears the hold again on "update X".
 3. **Land.** Report each moved source as `<source>: <from version> → <to version>`, adding `(+N commits)` and the short commits when `ahead` is set. Under it, give the changelog's headings and its breaking or migration lines, not the whole text, or `changelog: none (<reason>)`. A downgrade lists what it undoes. If nothing moved, say "every source is already at latest" (or at its held version) and skip **Land**.
 
@@ -23,8 +23,8 @@ Moves third-party sources between upstream versions. Branch topic: `update-<sour
 
 Brings a new third-party source in. Branch topic: `add-<id>`.
 
-1. **Name the source.** `owner/repo` takes every skill under the repo's `skills/`, or its root. A link to one skill, `https://github.com/<owner>/<repo>/tree/<ref>/<path>/<name>`, becomes `<owner>/<repo>#<ref> --root <path> --skills <name>`. Several skills of one repo go in one `--skills a,b`. If `skills-sync.json` already declares the source, edit its `skills` list in the clone and run `update <source> --repo .` instead.
-2. Run the script with `add <source> [flags] --repo .`. Done when the new plugin is under `plugins/` after **Land**'s build.
+1. **Name the source.** `owner/repo` takes every skill under the repo's `skills/`, or its root. A link to one skill, `https://github.com/<owner>/<repo>/tree/<ref>/<path>/<name>`, becomes `<owner>/<repo>#<ref> --root <path> --skills <name>`. Several skills of one repo go in one `--skills a,b`. If `skills-sync.json` already declares the source, edit its `skills` list in the clone and run `update <source> --repo packages/skills` instead.
+2. Run the script with `add <source> [flags] --repo packages/skills`. Done when the new plugin is under `plugins/` after **Land**'s build.
 3. **Land.** The report ends with the release tag and the skills it installed.
 
 When one of Justin's skills clashes with a third-party skill, rename his copy (`play-<name>`, or a rename in `skills-sync.json`). Never remove or deselect the third-party skill to make room.
@@ -38,7 +38,7 @@ The `play` group (`skills/play/`) is where Justin tries a skill before it joins 
 - **Remove**: delete `skills/play/play-<name>/`. The build drops its package, and the whole `play` plugin with the last one.
 - **Promote** ("move X from my playground into oneezy"): `git mv skills/play/play-<name> skills/oneezy/oneezy-<name>`, unless Justin names another group or name. Set the frontmatter `name` to the new name, change every `/play-<name>` in the library's text to the new token, and add the skill to that plugin's `description` in `skills-sync.json`.
 
-Then **Land**. The report names the skill as Justin will call it, for example `/play:play-unslop` in Claude Code and `$play-unslop` in Codex.
+Then **Land**. The report names the skill as Justin will call it in each harness.
 
 ## Authored change
 

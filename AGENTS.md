@@ -10,7 +10,7 @@
 
 Windows 11 with PowerShell 7 is the primary host: every script is run there first. Linux is a future target, so nothing in a `package.json` may be Windows-only: `scripts/python.mjs` runs Python (`py -3` on Windows, `python3` elsewhere) and `scripts/syntax-check.ps1` runs under pwsh on either.
 
-Work from the repo root and reach a package with `pnpm --filter <name>`; never `cd` into `apps/` or `packages/`. `CODING_STANDARDS.md` holds this and the other standards a check cannot enforce: read it before building a change and when reviewing one.
+`CODING_STANDARDS.md` holds the standards a check cannot enforce, working from the repo root first among them: read it before building a change and when reviewing one.
 
 Each package keeps its language. `packages/skills-sync` (TypeScript, published as `@oneezy/skills-sync`), `packages/skills-viewer` (TypeScript), `packages/remote-sessions` (Python), `packages/task-manager` (TypeScript, with legacy PowerShell + bash compatibility tools), `packages/apps-sync` (PowerShell + Python), `apps/skills-viewer-web` (SvelteKit, deployed to Vercel). A Python or PowerShell package has a minimal `package.json` whose `test` and `check` scripts run what the package already had, so `vp run -r` can run them. Every tool lives in its package; there is no `clis/` folder (the compatibility shims were removed), so shortcuts and docs point into `packages/`.
 

@@ -9,6 +9,8 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const HARNESS_COMMANDS = new Set(["clear", "compact", "loop", "mcp", "plugin", "plugins", "reload-plugins", "rename", "review", "skills"]);
 const WINDOWS_ONLY = /\.(ps1|psm1|psd1|cmd|bat)$/i;
 
+const repoPath = (repo, file) => path.relative(repo, file).split(path.sep).join("/");
+
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -64,7 +66,7 @@ export function duplicateProblems(repo = root) {
       const bytes = fs.readFileSync(file);
       if (bytes.length < 200) continue;
       const hash = createHash("sha256").update(bytes).digest("hex");
-      const relative = path.relative(repo, file).split(path.sep).join("/");
+      const relative = repoPath(repo, file);
       if (seen.has(hash)) errors.push(`${relative}: same file as ${seen.get(hash)}; one skill owns it and the other invokes that skill`);
       else seen.set(hash, relative);
     }
@@ -76,7 +78,7 @@ export function duplicateProblems(repo = root) {
 export function strayFileProblems(repo = root) {
   return authoredSkills(repo).flatMap(({ dir }) =>
     walk(dir).flatMap((file) => {
-      const relative = path.relative(repo, file).split(path.sep).join("/");
+      const relative = repoPath(repo, file);
       if (path.basename(file) === "flow.yaml") return [`${relative}: SKILL.md is the one description of a skill; delete flow.yaml`];
       if (relative.includes("/references/capabilities/")) return [`${relative}: shared rules live in oneezy-agents; delete the copy`];
       if (WINDOWS_ONLY.test(file)) return [`${relative}: scripts are shell, run by Git Bash on Windows`];
@@ -94,7 +96,7 @@ export function referenceProblems(repo = root) {
       const prose = fs.readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "");
       for (const [, name] of prose.matchAll(/`\/([a-z][a-z0-9-]*)(?=[ `])/g)) {
         if (known.has(name) || HARNESS_COMMANDS.has(name)) continue;
-        errors.push(`${path.relative(repo, file).split(path.sep).join("/")}: \`/${name}\` names no skill in this library`);
+        errors.push(`${repoPath(repo, file)}: \`/${name}\` names no skill in this library`);
       }
     }
   }
