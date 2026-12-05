@@ -3,7 +3,15 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { descriptionProblems, duplicateProblems, problems, referenceProblems, strayFileProblems } from "./check-skills.mjs";
+import {
+  descriptionProblems,
+  duplicateProblems,
+  invocationProblems,
+  problems,
+  referenceProblems,
+  routerProblems,
+  strayFileProblems,
+} from "./check-skills.mjs";
 
 function withLibrary(files, check) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), "check-skills-"));
@@ -79,6 +87,55 @@ test("a description with angle brackets fails, because claude.ai strips them", (
       assert.deepEqual(descriptionProblems(repo), [
         "oneezy/quoted: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
         "play/folded: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
+      ]),
+  );
+});
+
+const userOnly = "---\nname: x\ndescription: Does one job.\ndisable-model-invocation: true\n---\nbody\n";
+
+test("an oneezy skill has a row in /ask-oneezy naming who starts it, and its plugin's description names it", () => {
+  const router = (...rows) => `${skill("Routes.")}| Skill | Starts | Reach for it when |\n|---|---|---|\n${rows.join("\n")}\n`;
+  const library = (routerText, description) => ({
+    "skills-sync.json": JSON.stringify({ plugins: { oneezy: { description } } }),
+    "skills/oneezy/ask-oneezy/SKILL.md": routerText,
+    "skills/oneezy/oneezy-a/SKILL.md": skill(),
+    "skills/oneezy/oneezy-b/SKILL.md": userOnly,
+    "skills/oneezy/oneezy-c/SKILL.md": skill(),
+    "skills/play/play-d/SKILL.md": skill(),
+  });
+  const rows = ["| `/oneezy-a` | agent | a |", "| `/oneezy-b` | Justin | b |", "| `/oneezy-c` | agent | c |"];
+  withLibrary(library(router(...rows), "Justin's own skills: a, ask-oneezy, b, c."), (repo) => assert.deepEqual(routerProblems(repo), []));
+  withLibrary(library(router(rows[0], "| `/oneezy-b` | agent | b |"), "Justin's own skills: a, b, c."), (repo) =>
+    assert.deepEqual(routerProblems(repo), [
+      "skills-sync.json: the oneezy plugin's description does not name ask-oneezy",
+      "skills/oneezy/ask-oneezy/SKILL.md: `/oneezy-b` is started by Justin, not agent",
+      "skills/oneezy/ask-oneezy/SKILL.md: no row for `/oneezy-c`; add one so /ask-oneezy can route to it",
+    ]),
+  );
+});
+
+test("a library with no /ask-oneezy has no router to keep whole", () => {
+  withLibrary({ "skills/oneezy/oneezy-a/SKILL.md": skill() }, (repo) => assert.deepEqual(routerProblems(repo), []));
+});
+
+test("Codex and Claude agree on who starts a skill: openai.yaml's implicit invocation follows disable-model-invocation", () => {
+  const yaml = (implicit) => `interface:\n  display_name: "X"\npolicy:\n  allow_implicit_invocation: ${implicit}\n`;
+  withLibrary(
+    {
+      "skills/oneezy/agent-ok/SKILL.md": skill(),
+      "skills/oneezy/agent-ok/agents/openai.yaml": 'interface:\n  display_name: "X"\n',
+      "skills/oneezy/agent-bad/SKILL.md": skill(),
+      "skills/oneezy/agent-bad/agents/openai.yaml": yaml(false),
+      "skills/oneezy/user-ok/SKILL.md": userOnly,
+      "skills/oneezy/user-ok/agents/openai.yaml": yaml(false),
+      "skills/oneezy/user-bad/SKILL.md": userOnly,
+      "skills/oneezy/user-bad/agents/openai.yaml": yaml(true),
+      "skills/play/no-yaml/SKILL.md": userOnly,
+    },
+    (repo) =>
+      assert.deepEqual(invocationProblems(repo), [
+        "skills/oneezy/agent-bad/agents/openai.yaml: allow_implicit_invocation must be true, as the skill's disable-model-invocation says",
+        "skills/oneezy/user-bad/agents/openai.yaml: allow_implicit_invocation must be false, as the skill's disable-model-invocation says",
       ]),
   );
 });
