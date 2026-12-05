@@ -1,22 +1,75 @@
 ---
 name: oneezy-skills
-description: "Keep Justin's skills in sync from the skills library (authored in oneezy/tools, released through oneezy/skills), move third-party sources between versions, add or remove them, and run his playground: the one route for every skill or plugin change in any harness. Use when Justin says 'sync my skills', 'update my skills', 'update the Matt Pocock skills', 'upgrade X', 'downgrade X to the previous release', 'what version of X am I on', 'install skills', 'add owner/repo skills', 'remove owner/repo skills', 'add this skill', 'add X to my playground', 'make a skill that does X in my playground', 'test this skill', 'remove X from my playground', 'move X from my playground into oneezy', 'my skills are missing', 'update my ChatGPT plugins', or when a /oneezy-* skill he asks for is not available in this session."
+description: "The one route for every change to Justin's skills or plugins, in any harness. Use to sync his skills; to update, upgrade or downgrade a third-party source such as the Matt Pocock skills; to see a source's versions; to add or remove a source or one skill; to add, create, test, remove or promote a skill in his playground; when a skill he asks for is missing; or to update his ChatGPT plugins."
 argument-hint: "empty to sync | update [<source>] | upgrade|downgrade <source> [to <version>|previous] | versions <source> | add <owner/repo or skill URL> | remove <source> | play add|create|remove|promote ... | status | unlink | branches | --plan"
 ---
 
-One library, `packages/skills` in oneezy/tools, holds authored skills and locked upstream snapshots; its releases are published through `oneezy/skills`, a generated mirror nobody edits (ADR-0021). This skill runs the published tool through the script beside it and ends every run with the manual steps still open. It is the wrapper for every skill or plugin request Justin makes in any harness (sync, update, add, remove, change): the library changes first and each harness follows from its release, so the harness's own installer (`/plugin`, Codex's skill-installer, ChatGPT's Plugin Management, Hermes's skills hub) runs only where a step below calls it. Preserve pins, invocation boundaries, unrelated instructions and dirty work.
+Justin's skills live in one library, `packages/skills` in oneezy/tools. Each release is published through oneezy/skills, a generated mirror nobody edits, and every harness installs the latest release. So a change always lands in the library first, and each harness follows the release.
 
-The tool has two kinds of command (ADR-0014). **Machine commands** act on the machine they run on and need no checkout: `sync` (the default), `status`, `hook`, `branches`, `unlink`, with `--plan`, `--json`, `--quiet` and `--library owner/repo`. They read the latest release of `oneezy/skills` on GitHub; nothing is cloned, remembered or asked (ADR-0012), and an older flag is ignored with one line on stderr. **Library commands** change the library: `update`, `add`, `remove`, `versions`. Each harness gets one form (ADR-0007): Claude Code the claude.ai account plugins, Codex and Hermes plugins from GitHub.
+## Run the tool
 
-1. Read `references/requests.md` and map the request. Inside ChatGPT, where no script runs, the request takes the ChatGPT rows of that table in place of steps 2 to 6. A machine command runs through the script directly. Change/add/playground reads `references/changes.md` before editing a fresh clone. Sync installs the latest release; `update` moves a source when Justin asks.
-2. For a global block audit, a development build of the tool or a desktop handoff, read `references/global-block.md`. For explicitly approved historical Skills/Status alias cleanup, read `references/aliases.md`. Inspect existing rollout work first. Hold a review/no-publication request on a review branch; do not automatically land or release it.
-3. Run `scripts/sync.ps1` on Windows (`pwsh -File <skill-folder>/scripts/sync.ps1 [args]`) or `scripts/sync.sh` elsewhere (`bash <skill-folder>/scripts/sync.sh [args]`). Scripts run the latest published tool (ADR-0008); `SKILLS_SYNC_CLI` selects a reviewed local build. Require Node 20+ and npx; git only for the library commands. No args is a quiet sync. Library commands run in a fresh clone of oneezy/tools, inside `packages/skills` (`references/changes.md`).
-4. For authored Oneezy instructions or capability changes, load Matt’s actual `writing-for-agents` skill and its examples through this host’s catalog and adapter. Inventory first, retain business rules and dependency/approval boundaries, shorten each `SKILL.md` with explicit reference branches. Unslop must not undo that structure. Do not edit upstream Matt or PStack. In a source checkout run `node scripts/oneezy-capabilities.mjs --write`, then its tests, before canonical build/check; this bundles the maintained repo contract/catalog.
-5. Finish with the manual steps. Run the script with `status --json` (read-only, also after a failed run), then read `references/report.md` and invoke `/oneezy-status` in Skills Sync mode with that output and the canonical command output. A normal landed change links the new release (a plain sync) then loads `/oneezy-migrate` with the update report; a held development artifact reports its tests and handoff instead.
-6. End the message with the open manual steps from `status --json`: each `manualSteps` entry as its `title`, then its `steps` numbered, in the tool's words, in the tool's order. `manualSteps: []` ends with "No manual steps open." When `status --json` has no `manualSteps` key, the tool is older than 0.9.0: say `Skills Sync <version from --help> cannot list manual steps yet; done cannot be judged`, never write "No manual steps open.", and do not run `branches` or `hook` (0.9.0 commands). The steps are Justin's: list them and never perform one (no `codex plugin remove`, no folder or link deletion, no settings or setup-script edit) unless he asks for that exact step in this conversation. This list is the last thing Justin reads; never summarise it away, and never mark the run done while a step is open or `ok` is false.
+`scripts/sync.sh` runs the latest published Skills Sync. With no arguments it is a quiet sync. Run it the way `/oneezy-agents` runs a skill script, with Git Bash by its full path on Windows:
 
-Before calling a dependency, read `references/capabilities/contract.md`, then the adapter for this host. Load its actual instructions and discover its tools; a name or mention does not execute it.
+```
+bash <skill-folder>/scripts/sync.sh [args]
+```
 
-For a requested authoring, packaging, plugin install/connect/update or delivery audit, read `references/management.md`. Load the actual creator/management skill for the selected host and perform its supported action within scope; verify the result. Plugins reach a machine through each harness's own route (claude.ai account plugins, `codex plugin`, `hermes plugins`); `unlink` takes the tool's own work away again.
+`--help` lists every command and flag. The machine commands (`sync`, `status`, `branches`, `unlink`) need no checkout. The library commands (`update`, `add`, `remove`, `versions`, `refresh`, `build`, `check`) run in a clone and take `--repo`. Leave `hook` to the session start that runs it. To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CLI` to its built `dist/src/cli.js`.
 
-The tool writes exactly three things on a machine: the skills block in the global instructions file of Claude Code and Codex (ADR-0011), one session-start hook entry in each harness that has a hooks file (Claude Code, Codex; ADR-0010), and the plugins through the harness's own commands. Run the script to refresh them; do not hand patch them, and never hand edit any other setting or hook. Never fetch a `SKILL.md` from GitHub, or run one from a folder the harness did not load, to stand in for a skill (ADR-0011): when a skill does not resolve, say so and show the invocation table in `references/report.md`. Done means source checks pass, the tool's own readbacks agree, and `status --json` has `ok: true` and no manual step (the ChatGPT update: its own report); planned/dispatched work and inaccessible environments are reported separately.
+## Session start and skills dev mode
+
+- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and the stale skill names warning. `scripts/start.sh --last` shows the last background sync. Run `start.sh <harness>` from the session's folder when Justin asks to catch up now.
+- `scripts/dev.sh [<plugin id>...]` turns on skills dev mode from another project's `pnpm dev`, run from that project's root out of the tools checkout beside it.
+- `scripts/push-skills.sh`, run by that project's pre-push hook, sends the skill edits waiting in the tools checkout to tools `dev` as a pull request.
+
+Each script's header says what it does and what it leaves alone.
+
+## Requests
+
+| Justin says | Do |
+|---|---|
+| sync, my skills are missing, a skill he asks for is not here | the script with no arguments |
+| update my skills, update everything | **Change**: `update` |
+| update or upgrade X (the Matt Pocock skills, or any source) | **Change**: `update <source> --to latest` |
+| upgrade X to 1.4.0, downgrade X to 1.3.0 | **Change**: `update <source> --to <version>` |
+| downgrade X, go back to the previous release | **Change**: `update <source> --to previous` |
+| what version of X am I on, what versions does X have | `versions <source> --repo packages/skills` in a clone of oneezy/tools |
+| add owner/repo, add this skill (a link to one) | **Add** |
+| remove X, where X is a third-party source | **Change**: `remove <source>`, with its id or the owner/repo of exactly one source |
+| add X to my playground, play with X, test this skill | **Playground**: copy |
+| make a skill that does X in my playground | **Playground**: create |
+| remove X from my playground | **Playground**: remove |
+| move X from my playground into oneezy | **Playground**: promote |
+| change one of his own skills | **Authored change** |
+| install, update or connect a plugin through a harness's own command | read `references/management.md` |
+| change the global block text, try a development build of the tool, hand a rollout to the desktop | read `references/global-block.md` |
+| update my ChatGPT plugins | inside ChatGPT, read `references/chatgpt-update.md`; anywhere else, give him the ChatGPT line below |
+| what is installed, what is missing, am I done | `status` |
+| clean up my branches | `branches --plan`, show it, then `branches` on his yes. It needs `GITHUB_TOKEN` or `GH_TOKEN`. |
+| take the tool off this machine | `unlink --plan`, then `unlink` on his yes. On Windows, run it inside each WSL distro too. |
+| show what it would do | the same command with `--plan` |
+
+A `<source>` is a source id from `skills-sync.json`; Matt Pocock's skills are `matt-pocock`. "Upgrade" and "update" mean the same thing. For every **Change**, **Add**, **Playground** or **Authored change**, read `references/changes.md`.
+
+The ChatGPT line, for Justin to type in a ChatGPT chat:
+
+```
+@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release
+```
+
+Inside ChatGPT no script runs. There, sync, update and missing-skill requests all follow `references/chatgpt-update.md`. "What is installed" or "am I done" runs its steps 1 to 4 and 7 with no writes. For a library change, tell Justin to say the same words in Claude Code or Codex, then type the ChatGPT line here once that release is out.
+
+## Rules
+
+- **Always latest**: every machine and every cloud setup runs Skills Sync as `@latest` and installs the latest release as it is, with no approval step (ADR-0008). A source moves only through **Change**, when Justin asks.
+- On a machine the tool writes three things: the skills block in each harness's global instructions file, one session-start hook entry per harness, and the plugins through each harness's own command. Refresh them by running the script. Leave every other setting and hook as it is, and never hand edit the tool's own.
+- Keep pins, `disable-model-invocation` and dirty work exactly as they are.
+- A **review-only** request is one where Justin asks to see the work first or says not to publish. Do the source, build and tests, open a draft pull request, and stop there: nothing lands, installs or uploads.
+- The manual steps `status` lists are Justin's. Perform one, such as `codex plugin remove`, deleting a folder or link, or editing settings or a setup script, only when he asks for that exact step in this conversation.
+
+## Finish
+
+1. **Migrate.** After a sync that installed a new release (a sync with nothing to install prints nothing), run `/oneezy-migrate` with no input; a **Change**, **Add**, **Playground** or **Authored change** runs it as `references/changes.md` step 6 says. Keep its report.
+2. **Status.** Run the script with `status --json`, even after a failed run, and end with `/oneezy-status` in Skills Sync mode, handing it that output, the output of the commands this run made, and the migrate report.
+
+Done when every requested change has landed in `dev` or is held as review-only, every harness this run touched has a verified result or a named blocker, `/oneezy-migrate` has reported, and `/oneezy-status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.

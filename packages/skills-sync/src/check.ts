@@ -1,6 +1,3 @@
-// check: what is committed is consistent. Every own skill's frontmatter, every flow.yaml beside an own SKILL.md, and
-// generated-file drift. It reads the library and nothing else: no network, no write, no harness folder. One problem per
-// line, each with the file it is in and the rule it breaks.
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
@@ -57,10 +54,7 @@ export function check(lib: Library): CheckResult {
     result.flows++;
     for (const reason of flowProblems(fs.readFileSync(flow, "utf8"), s.name)) problem(flow, reason);
   }
-  // what the scan passed over: a second skill of a name already taken, a SKILL.md too deep to be a skill. Nothing else
-  // reports them, and a plugin built from the group would carry the wrong one
   for (const i of scan.ignored) problem(i.path, i.note);
-  // generated files come from the config: a library without one (a lock alone) has none to check
   if (!lib.hasConfig() || !validConfig(lib, problem)) return result;
   pluginDrift(lib, result, problem);
   lockDrift(lib, result, problem);
@@ -85,7 +79,6 @@ function validConfig(lib: Library, problem: AddProblem): boolean {
     return false;
   }
   const errors = validate(shippedSchema("skills-sync"), parsed);
-  // a pattern the schema takes as a string but JavaScript does not compile: build could not apply or check it
   if (!errors.length) {
     const sources = ((parsed as { sources?: Record<string, { adapt?: Adapt }> }).sources ?? {}) as Record<
       string,

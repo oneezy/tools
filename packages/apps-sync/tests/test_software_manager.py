@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch, Mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import skill  # puts the skill's scripts on sys.path
 import software_manager as m
 import updater_inventory as inv
 import updater_ui as ui
@@ -33,9 +33,10 @@ class EngineTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.root_patch = patch.object(m, "ROOT", self.root)
-        self.root_patch.start()
-        self.addCleanup(self.root_patch.stop)
+        for name in ("ROOT", "STATE"):
+            moved = patch.object(m, name, self.root)
+            moved.start()
+            self.addCleanup(moved.stop)
         self.tool = dict(id="test", name="Test CLI", source={"kind": "json", "url": "https://example.invalid/release"},
                          hosts={m.HOST: dict(provider="native", path="/test", updateArgs=["install", "{version}"])})
         self.catalog = dict(tools=[self.tool], wslDistro="Ubuntu-26.04")
@@ -175,6 +176,16 @@ class EngineTests(unittest.TestCase):
         target["metadata"] = {"assets": [{"name": "tool.exe", "browser_download_url": "https://example.invalid/tool.exe"}]}
         with self.assertRaisesRegex(ValueError, "digest"):
             m.asset_for(self.tool, recipe, target)
+
+    def test_publisher_plan_runs_the_skill_installer_with_python(self):
+        recipe = dict(provider="publisher", urlField="url", signer="Vendor", installerArgs=["/NORESTART"])
+        target = release()
+        target["metadata"] = {"url": "https://example.invalid/setup.exe"}
+        command = m.build_commands(self.tool, recipe, evidence(), target, "update")["commands"][0]
+        self.assertEqual(command[:3], [sys.executable, "-B", str(m.ROOT / "windows_installer.py")])
+        self.assertEqual(command[command.index("--signer") + 1], "Vendor")
+        self.assertEqual(json.loads(command[command.index("--arguments") + 1]), ["/NORESTART"])
+        self.assertFalse(any("pwsh" in part or part.endswith(".ps1") for part in command))
 
     def test_git_fourth_component_and_prerelease_numeric_order(self):
         self.assertGreater(m.version_key("2.55.0.windows.5"), m.version_key("2.55.0.3"))

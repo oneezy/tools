@@ -1,9 +1,4 @@
-// ChatGPT as a destination (tools#196). ChatGPT's plugins live on Justin's account: no CLI or API reaches them, only
-// Plugin Creator inside a ChatGPT chat, which the oneezy-skills skill drives when he types CHATGPT_LINE there. A Codex
-// signed in with ChatGPT lists the account's plugins as remote marketplaces with their versions (oneezy/skills
-// docs/research/codex-hook-trust-and-account-plugins.md, section 4), so a machine with such a Codex can verify the
-// ChatGPT copies without any upload record: status reads them here. The account copies are the ChatGPT destination,
-// not a stray duplicate of the library's Codex plugins: nothing tells Justin to uninstall them.
+// ChatGPT's plugins live on the account: no CLI or API reaches them, only Plugin Creator inside a ChatGPT chat
 import { pluginsFor } from "./desired.js";
 import { compareVersions, plainVersion, versionGap } from "./versions.js";
 import type { HarnessState } from "./machine.js";
@@ -74,8 +69,7 @@ export function chatgptState(codex: HarnessState | undefined, release: Release |
     return not("codex did not say how it is signed in (codex login status)");
   if (codex.login !== "chatgpt") return not("Codex on this machine is not signed in with ChatGPT (codex login)");
   if (!release) return not("the latest release was not read");
-  // the account's copies, whether or not this Codex has them installed: Codex lists them either way once it has read
-  // the account; listing none at all means it has not read it yet, not that the account is empty
+  // Codex lists the account's copies, installed or not, once it has read the account
   const account = [...codex.installed, ...(codex.listedOnly ?? [])].filter((x) => isAccountMarketplace(x.marketplace));
   if (!account.length)
     return not(

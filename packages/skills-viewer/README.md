@@ -8,13 +8,12 @@ npx skills-viewer mattpocock/skills    # a GitHub repo, fetched without git (als
 npx skills-viewer --watch --host       # serves the page, re-analyzes on change, auto-refreshes; prints network URLs
 ```
 
-Until it is published to npm, run it from this package (`pnpm install` once at the workspace root):
+Until it is published to npm, run it from the workspace root (`pnpm install` once):
 
 ```
-cd packages/skills-viewer
-pnpm build
-node dist/src/cli.js fixtures/mattpocock-skills --out examples/mattpocock
-node dist/src/cli.js --watch --host             # scans the default roots below
+pnpm --filter skills-viewer build
+node packages/skills-viewer/dist/src/cli.js packages/skills-viewer/fixtures/mattpocock-skills --out packages/skills-viewer/examples/mattpocock
+node packages/skills-viewer/dist/src/cli.js --watch --host             # scans the default roots below
 ```
 
 ## What it reads
@@ -25,7 +24,7 @@ node dist/src/cli.js --watch --host             # scans the default roots below
   - `tarball` (the CLI default): `repos/o/r/tarball/<ref>`, unpacked in memory. Its redirect target, `codeload.github.com`, does not allow browser origins, so use it from Node or a server function.
 - **Plugins**: a folder with `.claude-plugin/plugin.json` or `.codex-plugin/plugin.json` (plus the neutral `plugin.json` beside them), or one listed by a `.claude-plugin/marketplace.json` or `.agents/plugins/marketplace.json`. Each plugin's `commands/*.md`, `agents/*.md`, `hooks/hooks.json`, `.mcp.json`, `scripts/` and `bin/`, plus the `commands`, `agents`, `hooks` and `mcpServers` fields of its manifest (paths or inline). Outside plugins: `.claude/commands`, `.claude/agents`, hooks in `.claude/settings.json`, and `.mcp.json`. MCP `env` and `headers` keep their key names only, never values.
 - **Skill files**: everything in a skill's folder besides `SKILL.md` and `agents/*.yaml` is a part of that skill: a **script** (`scripts/`, `bin/` or a script extension), a **reference** (`references/` or markdown/text, the context it loads) or an **asset**.
-- **Duplicates**: source and generated copies of a skill within one library are one node. The copy outside any plugin wins, else the shortest path; the others are listed in `copies`. Matching folder names belonging to different libraries remain separate, with ids such as `play:review` and `oneezy:review`. The `skillLibraries` analysis option maps live source directories to their library. References prefer a unique match within the caller's library; qualified names such as `/oneezy:review` resolve explicitly. Ambiguous names remain unresolved instead of choosing a file by order.
+- **Duplicates**: source and generated copies of a skill within one library are one node. The copy outside any plugin wins, else the shortest path; the others are listed in `copies`. Matching folder names belonging to different libraries remain separate, with ids such as `team-a:review` and `team-b:review`. The `skillLibraries` analysis option maps live source directories to their library. References prefer a unique match within the caller's library; qualified names such as `/team-b:review` resolve explicitly. Ambiguous names remain unresolved instead of choosing a file by order.
 - **Frontmatter**: `name`, `description`, `user-invocable`, `disable-model-invocation`, `allowed-tools`, `context`, `model`, `argument-hint`. Codex's `agents/openai.yaml` (`allow_implicit_invocation: false`) is read as manual-only for Codex.
 - **Body**: every line, with the line number kept for evidence.
 

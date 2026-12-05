@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Vercel's ignore step for apps/skills-viewer-web (run from that folder): exit 0 skips the
-# deploy, exit 1 builds. Builds whenever the app, its engine or the workspace files changed
-# since the last deployment, and whenever that cannot be told (no previous commit in the
-# clone, for one after a force-push).
+# Vercel's ignore step: exit 0 skips the deploy, exit 1 builds.
 base="${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}"
+# No base commit in the clone (after a force-push): build, since nothing can be compared.
 git cat-file -e "$base^{commit}" 2>/dev/null || exit 1
 git diff --quiet "$base" HEAD -- . ../../packages/skills-viewer ../../package.json \
   ../../pnpm-lock.yaml ../../pnpm-workspace.yaml ../../vite.config.ts && exit 0

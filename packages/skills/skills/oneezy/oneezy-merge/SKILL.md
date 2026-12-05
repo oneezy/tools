@@ -1,25 +1,67 @@
 ---
 name: oneezy-merge
-description: "Land the current branch and end with one status report. Bare, or 'this pr': commit, push, open the PR, wait for every check on it. 'into' a branch: the same, then squash-merge on green checks and delete the landed branch. 'release', 'both', 'dev and main': the same into dev, then promote every ready repo in scope to main. 'release all': promote every repo Justin owns, after his yes. In Trident, 'into dev' or 'next to dev' moves next to dev by fast-forward, highlights first."
+description: "Land the current branch: open a pull request for review, merge it into a branch, or release dev to main, then report with /oneezy-status."
 disable-model-invocation: true
 argument-hint: "empty or 'this pr' to open for review; 'into dev' to merge; 'release' (or 'both', 'dev and main') to merge into dev and promote to main; 'release all' to promote every repo after a yes"
 ---
 
-An explicit invocation authorizes committing and pushing this session’s files for the selected mode. Read `references/modes.md` before any action: it owns mode selection, base, calls, PR body, check polling, SHA-guarded merge, promotion and budgets.
+Running this skill authorizes committing and pushing this session's files for the mode chosen below.
 
-Read the repo’s `AGENTS.md` first: where its working rules on landing, merging or `main` differ from this skill, they win. In layerdbiz/tridentcubed, also read `references/trident.md`: it owns landing on `next` and the next move.
+Read the repo's `AGENTS.md` first: where its rules on landing, merging or `main` differ from this skill, they win. In layerdbiz/tridentcubed, also read `references/trident.md`; it owns landing on `next` and the next move.
 
-- Bare or “this pr”: open for review; wait for all checks; do not merge or delete.
-- A named branch other than `main`: land only into that target when checks are green.
-- Release/both/dev and main: land into dev, then promote main in every ready repo of the release scope (the repos this session landed, else every checkout in the working area); an already-landed branch only needs promotion.
-- Next move (Trident’s `into dev`, “move next to dev”, “next to dev”): `dev` takes `next` by fast-forward once the release’s highlights are current; no PR into `dev`, and `main` is untouched.
-- Release all: list every repo Justin owns with what it would promote, and promote only after his yes.
-- `main` takes only promotions from `dev`, merged as a merge commit through a PR; `dev` then fast-forwards to that merge commit through `scripts/fast-forward-dev.mjs`, or the report says why it was skipped.
+## Modes
 
-Before calling a dependency, read `references/capabilities/contract.md`, then the adapter for this host. Load its actual instructions and discover its tools; a name or mention does not execute it.
+Pick the mode from Justin's words. Match the rows top to bottom; the first that fits wins.
 
-Keep other sessions’ worktrees and files untouched. No text between steps; an action failure gets one line and stops, and the release all plan waits for his yes. Run `/oneezy-status` exactly once at the end; its report is the only final message. Do not invoke a user-only dependency without authorization or bypass host policy.
+| Mode | His words | What it does | Base |
+|---|---|---|---|
+| release all | `release all` | Promotion only, over every repo Justin's account reaches, after his yes. | none |
+| release | `release`, `both`, `dev and main`, `into dev and main`, `to dev and main`, or `main` as the target (`into main`, `to main`, `main`) | Steps 1 to 4 into `dev` when there is a branch to land, then step 5 for every repo in the release scope. From `dev` itself, or with nothing of this session's left to land, it is promotion only. | `dev` |
+| next move | in layerdbiz/tridentcubed only: `into dev`, `to dev`, `dev`, `move next to dev`, `next to dev` | `dev` takes `origin/next` by fast-forward once the release's highlights are current. No pull request into `dev`; `main` is untouched. `references/trident.md` owns its steps and budget. | `next` |
+| land | one branch other than `main` (`into dev`, `to dev`, `dev`) | Steps 1 to 4 into that branch and only that branch. | the named branch |
+| open | nothing, or words that name no branch (`this pr`, `pr`, `branch`) | Steps 1 to 3, then the report. Nothing is merged or deleted: Justin checks the branch. | `dev` when origin has it, else origin's default branch |
 
-Package publication, hand tagging and release notes belong to a release skill. Report releases made by the repository’s main workflow. A required manual release goes in Next Up and stops here.
+`main` takes only promotions from `dev`, merged as a merge commit through a pull request. `dev` then fast-forwards to that merge commit through `scripts/fast-forward-dev.mjs`, or the report says why it was skipped.
 
-Done means the selected mode’s checks and containment/tree verification pass, or the failed/skipped action is disclosed in the status report.
+## Quiet
+
+Write no text between steps: the `/oneezy-status` report is the only message. There are two exceptions. An action that fails before a report can be built (a refused push, pull request or promotion) gets one line, and the run stops. The release all plan is a message of its own, because it waits for Justin's yes.
+
+Each step names its calls. Run nothing exploratory between them; one schema load at the start is fine if the harness needs it. Leave other sessions' worktrees and files as they are.
+
+## Steps
+
+1. **Commit and push**, one shell call: stage this session's files, commit with a subject named with `/oneezy-naming` that carries the ticket number, and the harness's attribution trailers, then `git push -u origin <branch>`. Done when the push is accepted.
+2. **Open the pull request**, one call, into the base, titled with `/oneezy-naming`. The **snapshot** is the Summary bullets; `/oneezy-status` reuses them word for word. Done when the pull request number comes back.
+
+   ```markdown
+   ## Summary
+
+   Closes #<n>
+
+   - <what landed, at most five bullets>
+
+   ## Evidence
+
+   - Before: <one line>
+   - After: <one line>
+
+   ## Merge Danger
+
+   - Door: <one-way or two-way>
+   - Blast radius: <one word>, <one line why>
+   ```
+
+3. **Wait for the checks** on the pull request's head commit. Read both its check runs (`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`: every GitHub Actions job and app check, the repo's own CI among them) and its commit statuses (`.../commits/<sha>/status`: Vercel and other status apps). Wait in one shell call, in the background where the harness wakes you when it exits. The loop reads both 15 seconds after the push and every 10 seconds after that. It exits as soon as two reads in a row show no check run queued or in progress and no status pending, and it gives up after 10 minutes (start it once more if it does). The loop is the whole wait: no model turn per read, and nothing else runs meanwhile. Done when every check has finished.
+   - **Green** means every check run concluded success, skipped or neutral, and every status is success.
+   - Anything else is red: a conclusion of failure, cancelled, timed out or action required, or a status of failure or error. Red skips steps 4 and 5.
+   - A head that still has no check run and no status when the loop exits is green with nothing checked, and the report says so.
+4. **Land** (land and release, on green): squash-merge through the API with the expected head SHA, titled with the pull request's title plus ` (#<pr>)`. Where the repo's `AGENTS.md` names another merge method or title for the base (Trident's `next`), use those. Then, in one shell call: fetch, verify that `origin/<base>` contains the squash commit (stop if it does not), check out the base, fast-forward it, and delete the remote and the local branch, once each. A refused delete is left for the report and not retried. Never touch another session's worktree; this session's own worktree cannot remove itself.
+5. **Promote** (release and release all): read `references/release.md`.
+6. **Report**: run `/oneezy-status` exactly once; its report is the whole final message. Hand it each move: the squash into the base, and for a release, per repo, the promotion of `main`, the line the fast-forward script printed, the tag, package version or `release-<n>` a job cut, and each skipped repo with its reason, plus the skill name check's counts and `/oneezy-migrate`'s report.
+
+**Budget**: calls before the report, each wait loop counting as one. Open mode at most four, land mode at most six, release mode at most thirteen plus seven for each extra repo promoted, plus six when a version bump lands first, plus one for the skill name check and six when migrate's pull request into tools lands first. `/oneezy-migrate`'s calls in other repos count apart.
+
+**Releases** are cut by each repo's main workflow; report what it released. Publishing packages by hand, tagging by hand and writing release notes belong to a release skill. A step only a person can do, such as a Codex hook review or a sign-in, goes in Next Up once everything else has run.
+
+Done when the mode's checks and the containment and tree checks pass, or the status report names the action that failed or was skipped.

@@ -1,9 +1,3 @@
-// branches: the branch rules of ADR-0013 against the fake GitHub. One repository carries a branch per rule (main, dev,
-// a -keep branch that is merged, merged, every commit in dev with no pull request, closed without merging, closed and
-// merged, open, the base of an open one, no pull request, moved on after its merge, merged into main); the tests run
-// the built CLI on the pretend machine and assert only what a user sees: --json, the text, exit codes, the requests
-// the fake GitHub recorded and the state it has afterwards. No request ever names main, dev or a -keep branch as its
-// target, in any mode.
 import assert from "node:assert/strict";
 import { afterAll, afterEach, beforeAll, test } from "vite-plus/test";
 import {
@@ -60,30 +54,21 @@ function toolsRepo(): FixtureRepo {
   return {
     branches: {
       ...core,
-      // merged, and all its commits are in dev: kept by its name alone
       "spike-keep": { sha: sha("e"), ahead: 0 },
-      // research and prototype branches are kept by their prefix, merged or not
+      next: { sha: sha("j"), ahead: 0 },
       "research/agent-standards": { sha: sha("h"), ahead: 0 },
       "prototype/ui": { sha: sha("i"), ahead: 0 },
-      // its pull request was squash-merged into dev: deleted although compare says it is ahead
+      // squash-merged into dev: GitHub's compare still says it is ahead
       "feat/merged": { sha: sha("1") },
-      // no pull request, every commit is in dev
       "feat/all-in-dev": { sha: sha("2"), ahead: 0 },
-      // its pull request was closed without merging: tagged, then deleted
       "feat/closed": { sha: sha("3"), ahead: 2 },
-      // one pull request closed without merging, another merged into dev: deleted, no tag
       "feat/both": { sha: sha("4") },
-      // an open pull request: left alone, deleting it would close the pull request
+      // deleting a branch closes its open pull request
       "feat/open": { sha: sha("5") },
-      // no pull request, commits dev lacks
       "feat/none": { sha: sha("6"), ahead: 3 },
-      // merged into dev at an earlier head, then more commits: left alone
       "feat/moved": { sha: sha("7"), ahead: 2 },
-      // merged into main, not dev
       "fix/to-main": { sha: sha("8"), ahead: 1 },
-      // merged into dev at an earlier head, then more commits that a later pull request merged into main
       "feat/moved-twice": { sha: sha("b"), ahead: 3 },
-      // merged into dev at its head, but an open pull request has it as base: left alone, the stack stays whole
       "feat/stack-base": { sha: sha("f") },
       "feat/stack-top": { sha: sha("g"), ahead: 3 },
     },
@@ -156,13 +141,12 @@ test("every rule holds: main, dev and the merged -keep branch are kept; merged a
   assert.equal(j.repos.length, 1);
   const t = j.repos[0];
   assert.equal(t.repo, "oneezy/tools");
-  assert.deepEqual(t.kept, ["dev", "main", "prototype/ui", "research/agent-standards", "spike-keep"]);
+  assert.deepEqual(t.kept, ["dev", "main", "next", "prototype/ui", "research/agent-standards", "spike-keep"]);
   assert.deepEqual(t.deleted, expectedDeleted);
   assert.deepEqual(t.archived, expectedArchived);
   assert.deepEqual(t.left, expectedLeft);
   assert.equal(t.skipped, null);
   assert.deepEqual(t.problems, []);
-  // what GitHub has afterwards
   const repo = gh.fixture.repos["oneezy/tools"];
   assert.deepEqual(Object.keys(repo.branches).sort(), [
     "dev",
@@ -174,12 +158,12 @@ test("every rule holds: main, dev and the merged -keep branch are kept; merged a
     "feat/stack-top",
     "fix/to-main",
     "main",
+    "next",
     "prototype/ui",
     "research/agent-standards",
     "spike-keep",
   ]);
   assert.deepEqual(repo.tags, { "archive/feat/closed": sha("3") });
-  // the writes, in branch order, the tag made before its branch goes
   assert.deepEqual(writes(r.requests), [
     "DELETE /repos/oneezy/tools/git/refs/heads/feat/all-in-dev",
     "DELETE /repos/oneezy/tools/git/refs/heads/feat/both",
@@ -192,12 +176,9 @@ test("every rule holds: main, dev and the merged -keep branch are kept; merged a
     sha: sha("3"),
   });
   const paths = r.requests.map((x) => decodeURIComponent(x.path));
-  // every branch's head is read again right before its first write
   for (const d of expectedDeleted) assert.ok(paths.includes(`/repos/oneezy/tools/git/ref/heads/${d.branch}`), d.branch);
-  // the merged pull request decides before any compare; the base of a stacked pull request is asked about
   assert.ok(!paths.some((p) => p.includes("compare/dev...feat/merged")));
   assert.ok(paths.includes("/repos/oneezy/tools/pulls?state=open&base=feat/stack-base&per_page=100"));
-  // the pull requests themselves are only read
   assert.ok(!r.requests.some((x) => x.method !== "GET" && x.path.includes("/pulls")));
   neverCore(r.requests);
 });
@@ -223,8 +204,8 @@ test("--plan lists every tag and delete without a single write request, and --js
       ". feat/stack-base  left: base of open pull request #11",
       ". feat/stack-top  left: open pull request #11",
       ". fix/to-main  left: pull request #8 merged into main, 1 commit not in dev",
-      "= kept: dev, main, prototype/ui, research/agent-standards, spike-keep",
-      "plan: 4 to delete, 1 to tag, 7 left alone, 5 kept",
+      "= kept: dev, main, next, prototype/ui, research/agent-standards, spike-keep",
+      "plan: 4 to delete, 1 to tag, 7 left alone, 6 kept",
       "",
     ].join("\n"),
   );
@@ -232,12 +213,11 @@ test("--plan lists every tag and delete without a single write request, and --js
   assert.equal(r.status, 0, r.stderr);
   const j = r.json as unknown as BranchesJson;
   assert.equal(j.plan, true);
-  assert.deepEqual(j.repos[0].kept, ["dev", "main", "prototype/ui", "research/agent-standards", "spike-keep"]);
+  assert.deepEqual(j.repos[0].kept, ["dev", "main", "next", "prototype/ui", "research/agent-standards", "spike-keep"]);
   assert.deepEqual(j.repos[0].deleted, expectedDeleted);
   assert.deepEqual(j.repos[0].archived, expectedArchived);
   assert.deepEqual(j.repos[0].left, expectedLeft);
   assert.ok([...text.requests, ...r.requests].every((x) => x.method === "GET"));
-  // planning re-reads no head: it writes nothing
   assert.ok(!r.requests.some((x) => x.path.includes("/git/ref/heads/")));
   assert.equal(JSON.stringify(gh.fixture.repos), before, "the plan changed GitHub");
   neverCore([...text.requests, ...r.requests]);
@@ -283,7 +263,6 @@ test("an archive tag already at the branch head is reused; one at another commit
   assert.deepEqual(t.deleted, []);
   assert.deepEqual(t.left, [{ branch: "feat/stale", why }]);
   assert.deepEqual(t.problems, [`feat/stale: ${why}; left alone`]);
-  // the real run made no tag (both existed) and one delete
   assert.deepEqual(writes(r.requests), ["DELETE /repos/oneezy/tools/git/refs/heads/feat/closed"]);
   const repo = gh.fixture.repos["oneezy/tools"];
   assert.deepEqual(Object.keys(repo.branches).sort(), ["dev", "feat/stale", "main"]);
@@ -316,7 +295,6 @@ test("a repository the token cannot read or write is reported and skipped (a ref
       "",
     ].join("\n"),
   );
-  // the refused tag was the only write tried on the locked repository: no delete followed it, nothing is recorded
   assert.deepEqual(
     writes(r.requests).filter((w) => w.includes("oneezy/locked")),
     ["POST /repos/oneezy/locked/git/refs"],
@@ -435,7 +413,6 @@ test("with no repository named, the token's own repositories are done (archived 
     ],
   );
   assert.deepEqual(j.repos[1].problems, []);
-  // the list of repositories and the list of branches were read page by page, with the token
   const paths = r.requests.map((x) => x.path);
   assert.deepEqual(
     paths.filter((p) => p.startsWith("/user/repos")),

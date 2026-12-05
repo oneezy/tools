@@ -1,9 +1,3 @@
-// develop setup and remove with the Claude Code adapter switched on, through the built CLI on a pretend machine. The
-// fake claude (fixtures/fake-harness) keeps Claude Code 2.1.302's local scope as it was observed against a temporary
-// home: --scope local writes the project's .claude/settings.local.json, a local install belongs to one project, `plugin
-// list --json` reports each id's enablement in the project it runs in, and `plugin details <name>` names the copy that
-// project loads. Tests assert which copy each project resolves, the project's files, git's view of them, the fake's
-// calls and state, printed output and exit codes. The adapter is unverified, so every run but one names the test switch.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -205,7 +199,7 @@ test("remove keeps settings a person changed since setup, and restores the rest"
   );
   await develop(a, ["setup", "play", "--repo", lib]);
   const s = readSettings(a);
-  s.enabledPlugins["play@oneezy-skills"] = true; // switched back on by hand
+  s.enabledPlugins["play@oneezy-skills"] = true;
   s.model = "opus";
   fs.writeFileSync(settings(a), JSON.stringify(s, null, 2));
 
@@ -262,7 +256,6 @@ test("a failed first build, an identity conflict or a claude without local scope
   assert.deepEqual(writes(old.calls), []);
   assert.deepEqual([snapshot(a), state()], before);
 
-  // a later failure keeps the last successful build, says so, and that build is what the project gets
   fs.writeFileSync(source, "no frontmatter\n");
   const stale = await develop(a, ["setup", "play", "--repo", lib]);
   assert.equal(stale.status, 0, stale.stdout + stale.stderr);
@@ -375,7 +368,6 @@ test("a setup over Claude Code state an interrupted run left without a record co
   const { lib, a, develop, loads } = machine();
   const before = snapshot(a);
   await develop(a, ["setup", "play", "--repo", lib]);
-  // a run that stopped after Claude Code's commands and before the record
   fs.rmSync(path.join(a, ".agents", "skills-sync-project.json"));
 
   const again = await develop(a, ["setup", "play", "--repo", lib]);

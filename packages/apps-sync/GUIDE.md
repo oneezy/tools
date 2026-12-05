@@ -1,9 +1,9 @@
-# App Updater guide
+# App Sync guide
 
 ## Scope and startup
 
 This is a personal software manager, not a plugin or connector manager.
-software-catalog.json is the single catalog: 24 tools and 37 environment recipes. A catalog entry
+`scripts/software-catalog.json` in the `oneezy-apps` skill is the single catalog: 24 tools and 37 environment recipes. A catalog entry
 does not prove that its installer has been exercised. Windows/Ubuntu installations remain separate.
 Windows GUI applications are not installed into WSL. Docker Desktop remains the Windows installation;
 docker-desktop is never used as a workstation distribution.
@@ -60,7 +60,8 @@ They do not claim freshly verified repository or publisher latest. System-wide A
 refreshed automatically. Refresh them as a separate deliberate system action if needed, then use
 Check latest again.
 
-History in logs/release-history-windows.json and logs/release-history-wsl.json is scoped by host,
+History in logs/release-history-windows.json (Windows state folder) and logs/release-history-wsl.json
+(Ubuntu state folder; both folders are in README.md) is scoped by host,
 tool, provider, channel and source. Launch/local refresh leaves latest at not checked and places
 old checks in history. Successful HTTP responses are shared across matching Windows/Ubuntu sources
 within the same explicit check; old disk history is never reused as a freshly fetched response.
@@ -97,7 +98,7 @@ Installers/sudo may present their own prompts; decline any vendor prompt you do 
 Ctrl+C stops subsequent operations and preserves results. A detached installer may still be
 completing; inspect before retrying.
 
-Reports under logs include readable .log summaries and JSON before/rechecked/target/after evidence,
+Reports under each host's state folder's logs include readable .log summaries and JSON before/rechecked/target/after evidence,
 planned commands, exit codes, errors and restart/deferred/cancellation flags. Checkpoints are saved
 before operations and after every result. Windows/Ubuntu have separate operation locks; the parent
 writes a combined final report. The readable log is an operation summary, not a complete capture
@@ -128,39 +129,26 @@ same way. Discovery inspects known/configured roots; cached runtimes are not act
 
 ## Commands
 
-From the project directory in PowerShell:
-
-    & '.\Apps Sync.ps1' -Mode check
-    & '.\Apps Sync.ps1' -Mode check-latest -Only codex,claude -Target all
-    & '.\Apps Sync.ps1' -Mode inventory
-    & '.\Apps Sync.ps1' -Mode update -Only codex -Target windows
-    & '.\Apps Sync.ps1' -Mode install -Only copilot -Target windows
-    .\.venv\Scripts\python.exe -B software_manager.py --mode check --json
-
+`/oneezy-apps` maps Justin's requests to launcher commands, and `scripts/apps.sh --help` lists every flag.
 CLI update/install explicitly select dated saved targets and require terminal confirmation. They
 do not discover releases. The UI uses checks selected during the current session.
+Direct Ubuntu interactive operation uses numbered menus unless `apps.sh setup` has created its environment.
 
-Direct Ubuntu:
+## Location and compatibility
 
-    python3 /mnt/v/dev/tools/packages/apps-sync/software_manager.py --mode check --target wsl
-    python3 /mnt/v/dev/tools/packages/apps-sync/software_manager.py --mode check-latest --only codex
+The engine runs from wherever the skill is: the tools checkout's
+`packages/skills/skills/oneezy/oneezy-apps/scripts/`, or an installed plugin's copy. Nothing is written beside
+it; logs, history, locks and the keyboard environment live in the per-user state folder. The Windows parent
+runs the Ubuntu worker from the same copy through `wslpath`.
 
-Direct Ubuntu interactive operation uses numbered menus unless its optional UI dependency exists.
+The desktop shortcut runs `apps.sh --pause` with Git Bash's `bin\bash.exe` by full path, in a console window,
+so the keyboard interface sees a real terminal. The launcher pauses even after startup failures.
 
-## Relocation and compatibility
-
-The desktop shortcut points through cmd.exe to V:\dev\tools\packages\apps-sync\App Sync.cmd.
-Both .cmd launchers resolve the wrapper relative to themselves; the wrapper resolves Python and
-the application relative to the project. The desktop wrapper pauses even after startup failures.
-
-The previous directory is historical; this implementation did not delete or modify it. It was
-present during initial review but absent at final verification. If another copy exists, do not run
-its old launchers expecting new behavior. The original shortcut was backed up under backups.
-Historical logs and backup contents retain their original paths as evidence.
-
-Update-Tools.ps1 and Update CLI Tools.cmd forward to the same safe manager. The old four-tool
-default-update behavior is retired. Updater.Core.psm1 and tools.json are historical helpers/data,
-not active configuration. No NVM cleanup, PATH changes or connector settings are included.
+The PowerShell and CMD launchers (`App Sync.cmd`, `Apps Sync.ps1`, `Update-Tools.ps1`, `Update CLI Tools.cmd`)
+are gone, with the historical `Updater.Core.psm1` and `tools.json`. `scripts/windows_installer.py` replaced
+`Run-Installer.ps1`: it checks the expected signer with WinVerifyTrust, retries an installer that needs
+elevation through the UAC prompt, and waits for the installer and the processes it starts.
+No NVM cleanup, PATH changes or connector settings are included.
 
 ## Alternatives and validation limits
 

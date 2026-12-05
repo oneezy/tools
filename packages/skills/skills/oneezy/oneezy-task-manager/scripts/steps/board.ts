@@ -53,8 +53,7 @@ export function transition(ticket: Ticket, to: string, from?: string[]): boolean
     (!from || from.includes(ticket.status ?? ""))
   );
 }
-// GitHub's closing keywords followed by a same-repository #n. GitHub fills closing references only for pull requests
-// into the default branch, so a pull request into a staging or integration branch is read from its body instead.
+// GitHub fills closing references only for PRs into the default branch; other PRs are read from their body.
 export function bodyIssues(body: string): number[] {
   const found = body.matchAll(/(?:^|[^A-Za-z0-9_])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+#(\d+)/gi);
   return [...found].map((match) => Number(match[1])).filter((n) => n > 0);
@@ -86,7 +85,6 @@ async function setStatus(ctx: Context, project: Project, item: string, to: strin
     { p: project.id, i: item, f: field.id, o: option },
   );
 }
-// Close an open issue whose work reached the integration branch: drop needs-changes, comment, then close.
 async function closeIssue(ctx: Context, n: number, pr: number | string, integration: string, labels: string[]) {
   ctx.log(`${ctx.plan ? "would close" : "close"} #${n} merged into ${integration} by #${pr}`);
   if (ctx.plan) return;
@@ -111,14 +109,10 @@ export interface Pull {
   head: { ref: string };
   base: { ref: string };
 }
-// The tickets a pull request works on: its branch's number and the issues its body closes. "Refs #n" is not one.
 export function pullTickets(pull: Pull): number[] {
   const branch = branchIssue(pull.head.ref);
   return [...new Set([...(branch ? [branch] : []), ...bodyIssues(pull.body ?? "")])];
 }
-// What git says about one open ticket, strongest first: a merged pull request in the integration branch closes it;
-// one merged into the staging branch but not there yet is Review; an open pull request is Review (ready) or In
-// Progress (draft); a pushed numbered branch is In Progress, only from Todo, Next Up or no Status.
 export type Evidence = { close: number } | { to: string; from?: string[] };
 export async function evidence(
   pulls: Pull[],
@@ -135,7 +129,6 @@ export async function evidence(
   if (branch) return { to: "In Progress", from: ["", "Todo", "Next Up"] };
 }
 
-// Backfill reads git as well as issue state: env carries INTEGRATION_BRANCH (default dev) and STAGING_BRANCH.
 export async function backfill(ctx: Context, project: Project, bootstrap = false, env: Event = {}): Promise<void> {
   const integration = env.INTEGRATION_BRANCH || "dev";
   const staging = env.STAGING_BRANCH || "";
@@ -161,11 +154,8 @@ export async function backfill(ctx: Context, project: Project, bootstrap = false
     }
     return known.get(sha)!;
   };
-  // fromGit <n> <ticket>: the Status git gives an open ticket, after closing it when its work is in integration;
-  // null when git found the ticket's work but it stays where it is; undefined when git knows nothing of it.
   const fromGit = async (n: number, ticket: Ticket): Promise<string | null | undefined> => {
     if (ticket.state.toUpperCase() !== "OPEN" || protectedIssue(ticket.labels)) return;
-    // A reopened ticket sent back with needs-changes waits for new work, not for the pull request already merged.
     const found = await evidence(
       (byTicket.get(n) ?? []).filter((p) => !(ticket.labels.includes("needs-changes") && p.merged_at)),
       branches.has(n),
@@ -203,7 +193,6 @@ export async function backfill(ctx: Context, project: Project, bootstrap = false
 
 export type Event = Record<string, string | undefined>;
 export async function runEvent(ctx: Context, project: Project, event: Event): Promise<void> {
-  // Read items once, then update this snapshot after each successful move.
   const items = (await getItems(ctx, project)).filter((item) => belongs(ctx, item));
   const getIssue = (number: number) =>
     optional(() => ctx.api.rest<Issue>("GET", `repos/${ctx.repo.full_name}/issues/${number}`));
@@ -293,8 +282,6 @@ export async function runEvent(ctx: Context, project: Project, event: Event): Pr
       );
     await move(n, "Done");
   };
-  // A push of PUSH_BEFORE..PUSH_AFTER into the integration branch lands every pull request into the staging branch
-  // whose merge commit it brings; one already in PUSH_BEFORE landed with an earlier push.
   const landStaged = async () => {
     const before = event.PUSH_BEFORE ?? "";
     const head = event.PUSH_AFTER ?? "";
@@ -381,7 +368,6 @@ interface FileContent {
   sha: string;
 }
 const normalize = (text: string) => text.replace(/\r\n/g, "\n");
-// A caller may name its own staging branch; every other line must match the template.
 const stagingLine = /^[ \t]*staging-branch:.*$/m;
 async function branchSha(ctx: Context, branch: string): Promise<string | undefined> {
   return (
@@ -477,14 +463,7 @@ export async function dispatchBackfill(ctx: Context): Promise<void> {
 export async function openBrowser(url: string): Promise<void> {
   if (!url.startsWith("https://github.com/")) throw new Error("Expected a GitHub browser URL");
   if (process.platform === "win32") {
-    // Encoded PowerShell avoids shell interpolation of a project URL.
-    const script = `Start-Process -FilePath '${url.replace(/'/g, "''")}'`;
-    await command("powershell.exe", [
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(script, "utf16le").toString("base64"),
-    ]);
+    await command("rundll32.exe", ["url.dll,FileProtocolHandler", url]);
   } else await command(process.platform === "darwin" ? "open" : "xdg-open", [url]);
 }
 export async function waitAutoAdd(

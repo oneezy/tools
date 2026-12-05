@@ -1,6 +1,3 @@
-// A library is skills/ beside a marker file, and a library command finds one from $SKILLS_REPO or by walking up from the
-// current folder, never through a dot-folder. ~/.skills-sync is no longer looked at: nothing keeps a clone there any
-// more, and a machine command needs no library at all.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -41,15 +38,12 @@ test("a library is skills/ beside skills-sync.json, skills-lock.json or skills-s
 
 test("findLibrary takes $SKILLS_REPO, else walks up past a dot-folder that looks like a library; ~/.skills-sync is never looked at", () => {
   const lib = mk(path.join("dev", "skills"), "skills-sync.json");
-  // the walk-up skips a dot-folder that looks like a library and finds the real one above it
   const dot = mk(path.join("dev", "skills", ".claude"), "skills-sync.json");
   assert.equal(findLibrary(path.join(dot, "skills"), {}), lib);
-  // ~/.skills-sync pointing at another library changes nothing: nothing keeps a clone there any more
   const other = mk("other", "skills-sync.json");
   makeLink(other, path.join(homeDir, ".skills-sync"));
   assert.equal(findLibrary(path.join(lib, "skills"), {}), lib);
   assert.equal(findLibrary(homeDir, {}), null, "from the home, with only ~/.skills-sync: no library");
-  // $SKILLS_REPO beats the walk-up
   const third = mk("third", "skills-lock.json");
   assert.equal(findLibrary(path.join(lib, "skills"), { SKILLS_REPO: third }), path.resolve(third));
   assert.equal(findLibrary(path.join(lib, "skills"), { SKILLS_REPO: path.join(base, "nowhere") }), lib);

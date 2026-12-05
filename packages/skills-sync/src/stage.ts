@@ -1,5 +1,3 @@
-// Staging a source in a temp clone: the tip of a branch or tag, or one commit, with its history and tags (blobs fetched
-// as read) so versions.ts can tell which release it is. Every clone is discarded by the caller.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

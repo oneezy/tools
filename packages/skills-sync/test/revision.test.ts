@@ -6,8 +6,6 @@ import path from "node:path";
 import { test } from "vite-plus/test";
 import { verifyLibraryRevision } from "../src/library.js";
 
-// verifyLibraryRevision guards migrate-aliases (a library command, --expect-revision): the checkout's HEAD, its
-// cleanliness and origin's advertised revision, before any link moves.
 for (const scenario of ["current", "wrong-head", "moved-remote", "dirty-source", "dirty-template"])
   test(`pinned rollout ${scenario}: the checkout is verified against the expected revision before any link moves`, () => {
     const base = fs.mkdtempSync(path.join(os.tmpdir(), "skills-sync-revision-"));

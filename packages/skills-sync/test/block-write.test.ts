@@ -1,7 +1,3 @@
-// How a global file is written, at the unit level (block.ts plans, plan.ts applies): the backup beside it before the
-// file changes, its name when one is already taken that second, the backup checked against the file as planned, no
-// backup left behind when the write fails, the lock two runs at once share, the temp file named per process, and a
-// byte order mark before the start marker.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -63,13 +59,11 @@ test("another run's fresh lock skips the file silently: nothing written, no back
   assert.equal(a.kind, "skip");
   assert.equal(fs.readFileSync(file, "utf8"), "mine\n");
   assert.deepEqual(others(dir, file), ["CLAUDE.md.skills-sync.lock"]);
-  // the other run died two minutes ago: its lock is stale
   const old = new Date(Date.now() - 120_000);
   fs.utimesSync(lock, old, old);
   const b = run(file);
   assert.equal(b.kind, "write", b.note);
   assert.ok(fs.readFileSync(file, "utf8").startsWith("mine\n\n<!-- skills-sync:skills:start built-in"));
-  // the lock went with the write, and no temp file is left
   assert.deepEqual(others(dir, file), ["CLAUDE-backup-20261011-120000.md"]);
 });
 
@@ -90,7 +84,7 @@ test("a write whose rename fails leaves the file as it was, and no backup and no
   const file = path.join(dir, "AGENTS.md");
   fs.writeFileSync(file, "mine\n");
   const backup = path.join(dir, "AGENTS-backup-y.md");
-  // the rename into place fails (Windows answers EBUSY when another program holds the file)
+  // Windows answers EBUSY when another program holds the file
   const rename = fs.renameSync;
   fs.renameSync = () => {
     throw Object.assign(new Error("resource busy or locked"), { code: "EBUSY" });
@@ -122,7 +116,6 @@ test("only the skills and brain ids are the tool's: a user's example markers are
   assert.deepEqual(readBlock(file).ids, []);
   run(file);
   assert.equal(fs.readFileSync(file, "utf8"), `${mine}\n${withBlock("", SOURCE)}`);
-  // the default text is the pointer, stamped built-in
   const fresh = path.join(dir, "AGENTS.md");
   const report = new Report();
   report.add(blockAction(fresh, undefined, NOW));
@@ -161,7 +154,6 @@ test("a stale lock another run moves aside first: this run's rename of it fails,
   fs.writeFileSync(file, "mine\n");
   const lock = staleLock(file);
   let a: ReturnType<typeof run> | undefined;
-  // the other run renames the stale lock away just before this run does
   onLockRename(
     lock,
     (rename) => rename(lock, path.join(dir, "elsewhere.stale")),
@@ -179,7 +171,6 @@ test("a stale lock replaced by another run's fresh one just before this run move
   fs.writeFileSync(file, "mine\n");
   const lock = staleLock(file);
   let a: ReturnType<typeof run> | undefined;
-  // between this run's look at the lock and its rename, the other run took the stale lock over: a fresh one is there
   onLockRename(
     lock,
     () => {
@@ -218,6 +209,5 @@ test("temp files a run left behind beside the file: those older than a minute ar
     "CLAUDE.md.skills-sync.4343.0a1b2c3e.tmp",
     "notes.tmp",
   ]);
-  // no folder, no file: nothing to delete
   assert.deepEqual(leftoverTemps(path.join(dir, "nothere", "CLAUDE.md")), []);
 });

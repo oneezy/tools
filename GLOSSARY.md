@@ -5,7 +5,7 @@ The words every package in `oneezy/tools` shares: what Justin runs, what it runs
 ## Language
 
 **Tool**:
-A program in this workspace that Justin runs by double-clicking its `.cmd` file, which opens a **Picker**. A Tool is not a CLI.
+A program in this workspace that Justin opens from a shortcut to its launcher, which opens a **Picker**. A Tool is not a CLI.
 _Avoid_: app, script, CLI
 
 **CLI**:

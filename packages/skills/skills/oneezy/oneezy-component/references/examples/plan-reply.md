@@ -1,6 +1,6 @@
 # Plan reply: a shared page shell
 
-A filled plan reply, as Justin reads it in the chat before anything is built. It is Trident's, with real paths (layerdbiz/tridentcubed `next` at 7fd283d); in another repo the areas, names and paths are that repo's own. The shape and its rules are in `SKILL.md`, "The plan reply".
+A filled plan reply, as Justin reads it in the chat before anything is built. It is Trident's, with real paths (layerdbiz/tridentcubed `next` at 7fd283d); in another repo the areas, names and paths are that repo's own.
 
 ````markdown
 Ask Matt: `/codebase-design` fits, because one shell has to serve three views behind small props.

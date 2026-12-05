@@ -2,7 +2,7 @@
 
 ## Gather
 
-Read the current goal, ready tasks, unfinished work, known deadlines, dependencies, and available time. Use a named sprint's dates when known. If the user does not provide a planning period, propose the next two weeks and label it a suggestion. Do not pretend that period or its workload is already agreed.
+Read the current goal, ready tasks, unfinished work, known deadlines, dependencies, and available time. Use a named sprint's dates when known. If the user does not provide a planning period, propose the next two weeks and label it a suggestion.
 
 Ask for a missing goal or capacity only when it changes the selection. If no useful information exists, ask what result the user wants next and how much time is available. Distinguish a suggested plan from the user's commitment. State what finishing each chosen item means. Use estimates only when supplied or requested, and label requested estimates as estimates. Do not claim that an unestimated plan fits the user's capacity.
 

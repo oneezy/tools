@@ -1,5 +1,3 @@
-// The committed config (skills-sync.json), the npx skills lock entry (lock.ts has the lock itself) and the skill hash
-// recipe. Reading, hashing and shaping only; refresh.ts moves files.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

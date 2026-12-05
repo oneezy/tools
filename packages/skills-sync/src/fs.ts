@@ -1,4 +1,3 @@
-// Link primitives: directory symlinks everywhere, with a junction on Windows when a symlink is refused or asked for.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";

@@ -1,5 +1,3 @@
-// Graph -> Mermaid flowchart. This module has no runtime imports: the CLI uses it in Node and
-// inlines the compiled file into graph.html so the browser can re-render subgraphs.
 import type { Edge, Flow, Graph, SkillNode } from "./types.js";
 
 export interface MermaidOptions {
@@ -43,10 +41,10 @@ export function toMermaid(graph: Graph, options: MermaidOptions = {}): string {
     : [];
 
   const L: string[] = [];
-  const links: string[] = []; // parallel array of edge kinds for linkStyle
+  const linkKinds: string[] = [];
   const link = (line: string, kind: string) => {
     L.push("  " + line);
-    links.push(kind);
+    linkKinds.push(kind);
   };
 
   L.push(`flowchart ${o.direction}`);
@@ -60,8 +58,6 @@ export function toMermaid(graph: Graph, options: MermaidOptions = {}): string {
   for (const f of flows) {
     hasEdge.add(f.owner);
   }
-  // a node with no visible edge is either truly standalone (no edge of any kind in the data)
-  // or only reached by edges this view hides; group the latter under whoever points at it
   const hiddenSource = (id: string): string | null => {
     const e = graph.edges.find(
       (x) => x.target === id && x.source !== id && included.has(x.source) && !keepType(x.type),
@@ -155,7 +151,6 @@ export function toMermaid(graph: Graph, options: MermaidOptions = {}): string {
     }
   });
 
-  // styles
   L.push("  classDef auto fill:#e6f4ea,stroke:#2e7d32,color:#1b3d20");
   L.push("  classDef manual fill:#fff1e0,stroke:#e65100,color:#4a2600");
   L.push("  classDef background fill:#ede7f6,stroke:#5e35b1,color:#2a1a4d");
@@ -163,7 +158,7 @@ export function toMermaid(graph: Graph, options: MermaidOptions = {}): string {
   L.push("  classDef inst stroke-dasharray:4 3");
   L.push("  classDef result fill:#f5f5f5,stroke:#9e9e9e,color:#424242");
   L.push("  classDef file fill:#fafafa,stroke:#bdbdbd,color:#616161,font-size:11px");
-  links.forEach((kind, i) => {
+  linkKinds.forEach((kind, i) => {
     const style = LINK_STYLES[kind];
     if (style) L.push(`  linkStyle ${i} ${style}`);
   });
@@ -219,7 +214,7 @@ function fileId(skill: string, kind: string, file: string): string {
 }
 
 function nodeLine(n: SkillNode, html: boolean): string {
-  // Mermaid accepts one class after ":::"; extra classes go on a separate "class" statement
+  // Mermaid takes one class after ":::"; more need a separate "class" statement
   const extra = n.entry
     ? `
   class ${nid(n.id)} entry`

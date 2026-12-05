@@ -177,7 +177,6 @@ run('A named-cell update preserves unrelated editable data and refuses a live fo
   assert.throws(() => plan(s, {kind: 'update', id: idea.ID, data: {title: 'No schema'}}), /Schema/);
 });
 
-// Manual forward agenda scenario: consume this synthetic snapshot by the current
 run('Recovery accepts recalculated header-array output but refuses an entered formula', () => {
   const s = state([idea]); const p = plan(s, {kind: 'promote', id: 'B-001', selected: true}); apply(s, p.requests);
   const row = s.tables.Backlog.rows.find(r => r.rowIndex === lookup(s, 'B-001').rowIndex);
@@ -188,8 +187,6 @@ run('Recovery accepts recalculated header-array output but refuses an entered fo
   assert.throws(() => plan(s, {kind: 'recover', id: 'B-001', recovery: p.recovery}), /Backlog changed/);
 });
 
-// SKILL.md -> operations.md -> oneezy-status Brain-mode instructions. This is not
-// a second implementation of the ranking rules or a native transport test.
 const agendaFixture = {
   asOf: '2026-10-07T09:00:00Z', timezone: 'UTC', inboxCount: 2,
   sourceCoverage: {calendar: 'read through 2026-10-07T09:00:00Z', email: 'auth gap; verified only through 2026-10-07T07:00:00Z', github: 'disabled'},

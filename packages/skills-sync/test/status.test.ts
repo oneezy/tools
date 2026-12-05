@@ -1,9 +1,3 @@
-// status: the first machine command. On a machine with no library it reads the latest oneezy/skills release from
-// GitHub (the fake one, through SKILLS_SYNC_GITHUB_API) and shows, per detected harness, its form, each plugin against
-// the latest release, and every skill name listed twice. The CLI runs as a process on the pretend machine
-// (test/machine.ts); the tests assert only output, --json and exit codes, and that nothing was cloned or linked. The
-// hook, block, checkout and manual-step lines (tools#155) have their own file, test/status-done.test.ts; here each
-// harness starts with its hook entry and block in place (doneHarness) so only the plugin lines are under test.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -120,7 +114,6 @@ test("status on a machine with no library reads the latest release and says what
   for (const id of ["claude-code", "codex"])
     assert.deepEqual(red(s.harnesses[id].lines), ["no plugins installed (latest release-17)"], id);
   assert.equal(s.ok, false);
-  // nothing cloned, nothing linked, nothing remembered: the home is as it was and GitHub was only read
   assert.equal(lexists(path.join(m.home, ".skills-sync")), false);
   assert.deepEqual(snapshot(m.home), before);
   assert.ok(r.requests.length > 0 && r.requests.every((q) => q.method === "GET"), JSON.stringify(r.requests));
@@ -162,7 +155,6 @@ test("account plugins are compared with the release: current ones green, one beh
   assert.deepEqual(red(j.harnesses["claude-code"].lines), [
     "matt-pocock@synced 1.3.0 (latest 1.3.1); start a new Claude Code session",
   ]);
-  // the same claude.ai sync brings matt-pocock up: everything green, exit 0
   syncedPlugin(m, "matt-pocock", { files: r17.plugins["matt-pocock"].files });
   const ok = await cli(m, ["status"]);
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
@@ -180,7 +172,6 @@ test("account plugins are compared with the release: current ones green, one beh
       "",
     ].join("\n"),
   );
-  // a plugin at the right version but missing a skill the release carries is behind too
   fs.rmSync(path.join(m.claudeHome, "plugins", "synced", "org-1111_bucket-2222", "oneezy", "skills", "oneezy-merge"), {
     recursive: true,
   });
@@ -218,7 +209,6 @@ test("a skill listed twice on a harness is a red line naming each place: a plugi
     codex.folders.map((f) => f.name),
     ["grilling"],
   );
-  // the plugin itself is current: only the duplicate is red
   assert.deepEqual(red(codex.lines), [
     `grilling listed twice: loose link -> ${linkTarget(codexLink)!}, folder ${folder}`,
   ]);
@@ -231,10 +221,7 @@ test("a skill listed twice on a harness is a red line naming each place: a plugi
     text.stdout.includes(`\n! oneezy-status listed twice: oneezy@synced, loose link -> ${target}\n`),
     text.stdout,
   );
-  // beside the red lines, two manual steps: the account plugins not delivered, and Codex's link and folder (not the
-  // library's) to adopt or delete
   assert.ok(text.stdout.endsWith("status: 2 red lines, 2 manual steps\n"), text.stdout);
-  // a third place counts: the account plugin, a plugin the tool installed and a real folder, all named
   installedPlugin(m, "claude-code", "oneezy", { version: "c69993a67bba", skills: ["oneezy-merge"] });
   const folder3 = skillFolder(m, "claude-code", "oneezy-merge");
   const three = await cli(m, ["status"]);
@@ -249,7 +236,6 @@ test("account plugins from other marketplaces, tool-installed plugins and plugin
   const r17 = gh.fixture.releases.find((r) => r.number === 17)!;
   syncedPlugin(m, "oneezy", { files: r17.plugins.oneezy.files });
   syncedPlugin(m, "data", { version: "1.1.0", skills: ["analyze"], marketplace: "anthropic-plugin-directory" });
-  // the PC today: the tool installed the library's plugins through claude, which now hide the account ones
   installedPlugin(m, "claude-code", "oneezy", { version: "c69993a67bba", skills: ["oneezy-merge", "oneezy-status"] });
   installedPlugin(m, "claude-code", "foo", { version: "1.0.0", skills: ["foo-skill"], marketplace: "elsewhere" });
   installedPlugin(m, "codex", "oneezy", { version: "0.43.0", skills: ["oneezy-merge", "oneezy-status"] });
@@ -288,7 +274,6 @@ test("account plugins from other marketplaces, tool-installed plugins and plugin
       ["play", "0.43.0", "0.43.0", false],
     ],
   );
-  // a disabled plugin loads nothing, whatever its version
   assert.deepEqual(red(codex.lines), [
     "oneezy@oneezy-skills 0.43.0 (latest 0.43.1); run sync",
     "play@oneezy-skills 0.43.0 installed but disabled",
@@ -340,7 +325,6 @@ test("Hermes has the plugin form (plugins from GitHub): with nothing installed i
       [true, "1 loose link, 1 skill folder"],
     ],
   );
-  // Codex's steps (other marketplaces, adopt or delete) are not Hermes's: its form prints its own notes in sync
   assert.deepEqual((r.json as unknown as StatusJson).manualSteps, []);
   assert.deepEqual(r.calls, []);
 });
@@ -358,7 +342,6 @@ test("when Codex cannot render its prompt input, a plugin's skills are not read:
     codex.plugins.installed.map((p) => [p.id, p.version, p.latest, p.current, p.skills]),
     [["oneezy", "0.43.1", "0.43.1", true, null]],
   );
-  // skills nobody could read are no place for a duplicate
   assert.deepEqual(codex.duplicates, []);
   assert.deepEqual(
     codex.lines.map((l) => [l.ok, l.text]),
@@ -369,7 +352,6 @@ test("when Codex cannot render its prompt input, a plugin's skills are not read:
       [true, "1 loose link, 0 skill folders"],
     ],
   );
-  // a version behind the release is red all the same
   installedPlugin(m, "codex", "matt-pocock", { version: "1.3.0", skills: ["grilling", "tdd"] });
   const behind = await cli(m, ["status"], { FAKE_HARNESS_FAIL_PROMPT: "codex" });
   assert.equal(behind.status, 1);
@@ -383,14 +365,12 @@ test("a plugin switched off loads nothing: its skills are no place for a duplica
   const m = machine({ harnesses: ["claude-code"] });
   const r17 = gh.fixture.releases.find((r) => r.number === 17)!;
   syncedPlugin(m, "oneezy", { files: r17.plugins.oneezy.files });
-  // another marketplace's plugin, disabled, carrying a skill of the same name as the library's
   installedPlugin(m, "claude-code", "foo", {
     version: "1.0.0",
     skills: ["oneezy-status"],
     marketplace: "elsewhere",
     enabled: false,
   });
-  // an account plugin switched off at claude.ai, behind the release, carrying grilling, which a loose link also has
   syncedPlugin(m, "matt-pocock", { version: "1.3.0", skills: ["grilling", "tdd"], enabled: false });
   const link = looseLink(m, "claude-code", "grilling");
   const r = await cli(m, ["status", "--json"]);
@@ -420,7 +400,6 @@ test("a plugin switched off loads nothing: its skills are no place for a duplica
   );
   const text = await cli(m, ["status"]);
   assert.ok(text.stdout.includes("\n. matt-pocock@synced 1.3.0 disabled (latest 1.3.1)\n"), text.stdout);
-  // switched back on at claude.ai, the same plugin is judged and its skills count
   syncedPlugin(m, "matt-pocock", { version: "1.3.0", skills: ["grilling", "tdd"], enabled: true });
   const on = await cli(m, ["status", "--json"]);
   assert.equal(on.status, 1);
@@ -504,7 +483,6 @@ test("when GitHub cannot be reached, or the latest release has no release.json, 
       "Claude Code  form: account plugins",
       ". oneezy@synced 0.43.1 (latest unknown)",
       `= session hook in ${hooksFile(m, "claude-code")}`,
-      // the block's text is the tool's own: judged without the release
       `= global block in ${globalFile(m, "claude-code")} current`,
       NO_CHECKOUT,
       "status: 1 red line",

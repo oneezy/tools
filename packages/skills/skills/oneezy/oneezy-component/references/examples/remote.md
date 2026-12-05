@@ -1,26 +1,19 @@
 # Remote function: the Activity
 
-A remote file is the server data layer for a feature: SvelteKit `query`, `command`, `form` or `prerender` functions, each a public endpoint that checks the request itself. This is Trident's `apps/app/src/lib/activity/activity.remote.ts`, copied as it is from layerdbiz/tridentcubed `next` at 7fd283d, the file the app's rules name as the one to copy.
+A remote file is the server data layer for a feature: SvelteKit `query`, `command`, `form` or `prerender` functions, each a public endpoint that checks the request itself. This is Trident's `apps/app/src/lib/activity/activity.remote.ts` from layerdbiz/tridentcubed `next` at 7fd283d, the file the app's rules name as the one to copy, with its comments cut to the doc comments.
 
 ## What to copy
 
 - **Guard first.** Every exported function opens with the repo's check (`await requireStaff()`, or `requireSignedIn()` when a Guest may ask) from `#lib/server/server.js`, before any read or write.
-- **Arguments are validated** by a schema (`import * as v from 'valibot'`, the one namespace import by design), declared above the function it checks, with a comment saying what it accepts.
+- **Arguments are validated** by a schema (`import * as v from 'valibot'`, the one namespace import by design), declared above the function it checks, with a doc comment saying what it accepts.
 - **The function is thin; the work is behind it.** Each one checks, then calls one server function (`readActivity`) where the permission check and the database work live. The remote file stays a seam: a later source plugs in behind `readActivity` without changing a caller.
 - **Names say what it does**: `fetchActivity` and `fetchNotifications` for a `query`; a `command` named for its act (`recordActivity`).
 - **A remote file sits in `src/lib/<feature>/`** or beside its route, never under `src/lib/server/`, and it may import `#lib/server/...`.
 - **One save for rows.** In Trident's app every change to a row goes through the one save command, `saveRows`, and the lists load through `fetchLists`. A new remote function is only for an operation that is not a row: an upload address, a place lookup, a PDF export.
-- **The header comment** says what the data layer is for, who may ask, and the ticket that made it.
 
 ## `apps/app/src/lib/activity/activity.remote.ts`
 
 ```ts
-// The Activity's data layer (#306): one query, read whole each time the Activity opens, and again for each Show Older
-// with the time to read before. It is a public endpoint, so it checks the request's User itself: signed out or a Guest
-// gets nothing, and anyone but an Admin reads only what they are privy to (the one permission check, inside
-// `readActivity`). The live updates research (#282) decides how it later stays up to date; that source plugs in behind
-// `readActivity`, and this query becomes its live form. The one command records a project opened and a report's PDF
-// downloaded, for anyone signed in to an organization: what they did shows in an Admin's Activity, and their own.
 import { command, query } from '$app/server';
 import * as v from 'valibot';
 import { readActivity, readNotifications, recordProjectActivity } from '#lib/server/activity.js';

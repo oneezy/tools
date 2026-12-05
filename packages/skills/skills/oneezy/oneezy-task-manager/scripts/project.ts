@@ -1,4 +1,4 @@
-import type { Connection, Context, Field, Item, Option, Project, View } from "./types.ts";
+import type { Api, Connection, Context, Field, Item, Option, Project, Repo, View } from "./types.ts";
 
 export const statuses: Option[] = [
   { name: "Todo", color: "GRAY", description: "Opened, unassigned" },
@@ -296,4 +296,75 @@ export async function status(
     drift,
     url: project.url,
   };
+}
+
+export interface RepoState {
+  repo: string;
+  state: string;
+  drift: string[];
+  url?: string;
+  hidden: boolean;
+}
+interface OwnerRepo {
+  id: string;
+  name: string;
+  nameWithOwner: string;
+  isPrivate: boolean;
+  isArchived: boolean;
+  isFork: boolean;
+  defaultBranchRef: { name: string } | null;
+}
+export async function ownerStatus(api: Api, owner: string, all = false): Promise<RepoState[]> {
+  const rows: RepoState[] = [];
+  let after: string | null = null;
+  do {
+    const data: {
+      repositoryOwner: {
+        __typename: string;
+        id: string;
+        login: string;
+        repositories: Connection<OwnerRepo>;
+      } | null;
+    } = await api.graphql(
+      `query($login:String!,$after:String) { repositoryOwner(login:$login) { __typename id login
+        repositories(first:100,after:$after,ownerAffiliations:OWNER,orderBy:{field:NAME,direction:ASC}) {
+          pageInfo { hasNextPage endCursor }
+          nodes { id name nameWithOwner isPrivate isArchived isFork defaultBranchRef { name } } } } }`,
+      { login: owner, after },
+    );
+    const account = data.repositoryOwner;
+    if (!account) throw new Error(`No GitHub account or organization named ${owner}`);
+    for (const node of account.repositories.nodes) {
+      const hidden = node.isArchived || node.isFork;
+      if (hidden && !all) continue;
+      const repo: Repo = {
+        full_name: node.nameWithOwner,
+        name: node.name,
+        node_id: node.id,
+        private: node.isPrivate,
+        default_branch: node.defaultBranchRef?.name ?? "main",
+        owner: { login: account.login, type: account.__typename, node_id: account.id },
+      };
+      const ctx: Context = { api, repo, plan: true, log: () => {} };
+      rows.push({ repo: repo.full_name, hidden, ...(await status(ctx, await findProject(ctx))) });
+    }
+    after = account.repositories.pageInfo?.hasNextPage ? account.repositories.pageInfo.endCursor : null;
+  } while (after);
+  return rows;
+}
+export function formatRow(row: RepoState): string {
+  const detail =
+    row.state === "ok"
+      ? row.url
+      : row.state === "needs clicks"
+        ? `${row.url}/workflows`
+        : row.state === "drifted"
+          ? row.drift.slice(0, 4).join(", ") + (row.drift.length > 4 ? `, +${row.drift.length - 4}` : "")
+          : row.hidden
+            ? "archived or fork"
+            : "";
+  return formatLine(row.repo, row.state, detail ?? "");
+}
+export function formatLine(name: string, state: string, detail: string): string {
+  return `  ${name.padEnd(40)} ${state.padEnd(13)}${detail}`.trimEnd();
 }

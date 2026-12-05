@@ -39,7 +39,15 @@ Each run rewrites only Plugins whose output differs. It stages them whole and sw
 
 ## Development projects
 
-Connect another local project to this Library with the launcher, from that project's folder:
+A project beside the tools checkout turns skills dev mode on with its own `pnpm dev`: one more task there runs, from the project's root and through Git Bash by its full path on Windows,
+
+```bash
+bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/dev.sh [<plugin id>...]   # default: oneezy
+```
+
+It brings tools' main folder up to date on `dev`, builds Skills Sync from it, runs `develop setup` for the named Plugins in the project and then hands over to the Library's one watcher. The project's pre-push hook runs `push-skills.sh` from the same folder: the skill edits waiting in tools go to tools `dev` as one pull request per machine, which automerge lands, and the next session start fast-forwards tools over them. Both scripts do nothing in the cloud or without a tools checkout.
+
+By hand, connect another local project to this Library with the launcher, from that project's folder:
 
 ```powershell
 pnpm skills:dev:launcher                                   # once, from the tools root: a global skills-sync linked to this checkout
@@ -110,6 +118,8 @@ vp run --filter @oneezy/skills test
 pnpm --filter @oneezy/skills check
 pnpm --filter @oneezy/skills build
 ```
+
+The package `check` runs `scripts/check-skills.mjs` (ADR-0022); each error line says what to fix. `node scripts/check-skills.mjs --sizes` prints every skill's file count and bytes, for a before and after.
 
 `pnpm build` uses Vite Plus's content-aware task cache to skip unchanged builds. On a cache miss, Skills Sync compares generated files with disk and writes only changed output. Development does not generate plugins on each save: local links and the viewer read the source directly. Build generates plugin packages/catalogs for review; it does not publish or install them globally. The standalone library's release metadata remains for compatibility. Moving its release automation waits on the release-destination decision (`docs/agents/imported-automation.md`).
 

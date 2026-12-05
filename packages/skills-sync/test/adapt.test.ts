@@ -1,7 +1,3 @@
-// adapt: a source's find/replace rules, applied in order to the text files of its skills when build copies them into
-// plugins/<id>/ (and so into every rendering made from the package), never to a script, never to the snapshot or the
-// working set. What a forbid pattern still finds after the rules fails check and build --check; a rule that matches
-// nothing is reported; update warns when new upstream text holds a forbidden term. Plain string rules, no model.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -98,7 +94,7 @@ const SCRIPT = "#!/bin/sh\n# Cursor only: AskQuestion\necho .cursor/skills/\n";
 
 const RULES = [
   { find: "the `Task` tool", replace: "your subagent tool" },
-  // runs after the rule above: it sees that rule's output, so order is part of the meaning
+  // after the rule above, on its output: order matters
   { find: "your subagent tool", replace: "your harness's subagent tool" },
   { find: "AskQuestion", replace: "your question tool" },
   { find: "\\.cursor/skills/([a-z-]+)/", replace: "your skills folder ($1)/" },
@@ -147,7 +143,7 @@ beforeEach(() => {
   up.commit("one");
   library = new Repo(root);
   write(".gitignore", ".agents/skills/\nupstream/\nskills-sync.local.json\n");
-  write("skills/.gitkeep", ""); // a library has a skills/ folder, here with no own skill
+  write("skills/.gitkeep", "");
   config({ rules: RULES });
   const r = cli("update", "--quiet");
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -211,7 +207,7 @@ test("a forbid match left after the rules fails check and build --check, naming 
   assert.equal(cli("update", "--quiet").status, 0);
   const rebuilt = cli("build", "--quiet");
   assert.equal(rebuilt.status, 0, rebuilt.stdout);
-  // line 7 upstream is line 9 in the package, whose SKILL.md gained metadata.internal: lines count in the file named
+  // line 7 upstream is line 9 here: SKILL.md gained metadata.internal
   assert.match(rebuilt.stdout, /forbidden +plugins\/up\/skills\/a\/SKILL\.md:9: "Cursor"/);
   const check = cli("check");
   assert.equal(check.status, 1, check.stdout);
@@ -226,7 +222,6 @@ test("a forbid match left after the rules fails check and build --check, naming 
     asJson.forbidden.some((f: any) => f.path === "plugins/up/skills/a/SKILL.md" && f.line === 9 && f.term === "Cursor"),
   );
 
-  // an allow pattern accepts the factual line as a whole
   config({
     rules: RULES,
     forbid: ["Cursor", "\\bTask\\b", "\\.cursor/", "AskQuestion"],
@@ -276,7 +271,6 @@ test("the build is deterministic: the same input gives byte-identical output, so
   assert.equal(cli("build", "--check").status, 0);
   const check = cli("check");
   assert.equal(check.status, 0, check.stdout);
-  // the pure transform gives the same bytes every time, rule counts included
   const files = new Map([["SKILL.md", Buffer.from(SKILL_A)]]);
   const c = compileAdapt({ rules: RULES });
   assert.ok(c.ok);
@@ -338,7 +332,6 @@ test("the schema takes adapt on a source (rules of find, replace and flags; forb
   assert.equal(built.status, 1);
   assert.match(built.stdout, /sources\.up\.adapt\.rules\[0\]\.find: not a regular expression/);
 
-  // forbiddenIn on its own: line numbers from 1, every match, the allow list by line
   const c = compileAdapt({ forbid: ["Cursor"], allow: ["^ok:"] });
   assert.ok(c.ok);
   assert.deepEqual(forbiddenIn("one\nCursor and Cursor\nok: Cursor\n", c.compiled), [

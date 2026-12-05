@@ -1,15 +1,3 @@
-// Codex's form: the library's plugins from the GitHub marketplace oneezy/skills (ADR-0007). The marketplace is added
-// from GitHub (an old registration of the same name from a local folder, the ~/.skills-sync form, is replaced), every
-// plugin the release's skills-sync.json gives Codex (desired.ts's pluginsFor) is installed through `codex plugin add`, a plugin behind the release is brought up with one
-// `codex plugin marketplace upgrade` (it refreshes the snapshot and reinstalls every plugin from it), and each plugin is
-// verified through Codex's own listing and the skills it loads. Only then do the copies of its skills go: loose links to
-// a library copy (a checkout, ~/.skills-sync, or a target that is gone) in ~/.agents/skills and the deprecated
-// ~/.codex/skills, and a real folder there whose SKILL.md is byte for byte the release's. `.system` is Codex's and is
-// never listed; every other real folder, and every link to something that is not a library copy, is a line for Justin:
-// adopt it into the library or delete it by hand. A plugin of the same name from another marketplace lists every skill
-// twice; it is never removed here, the line says how. The ChatGPT account's own copies (created-by-me-remote,
-// workspace-*) are the ChatGPT destination (chatgpt.ts): their line says they stay. Shapes: notes/skills-66.md and
-// docs/research/codex-hook-trust-and-account-plugins.md in oneezy/skills.
 import fs from "node:fs";
 import path from "node:path";
 import { CHATGPT_LINE, isAccountMarketplace } from "../chatgpt.js";
@@ -47,15 +35,12 @@ export const codex: FormFn = (release, state, _machine, options) => {
     return [{ kind: "note", path: where(form), note: "latest release not read; nothing installed, nothing removed" }];
   if (!state.cli)
     return [{ kind: "note", path: where(form), note: "no codex on PATH; nothing installed, nothing removed" }];
-  // the probe could not list codex's plugins; its other note (the prompt input) leaves the listing usable, and shows per
-  // plugin at verification
   if (!state.listed) {
     conflict(form, `${state.note ?? "codex cannot list its plugins"}; nothing installed, nothing removed`);
     return out;
   }
   const run = runner(state.cli);
 
-  // 1. the marketplace: oneezy-skills from GitHub, the release repo
   const existing = state.marketplaces.find((m) => m.name === mkt);
   let marketplaceChanged = false;
   if (existing && existing.sourceType === "git" && existing.source && sameRepo(existing.source, release.repo))
@@ -69,7 +54,6 @@ export const codex: FormFn = (release, state, _machine, options) => {
         );
         return out;
       }
-      // the old tool registered the library folder itself (~/.skills-sync); Codex keeps the plugins installed from it
       out.push({ kind: "uninstall", path: where(`marketplace ${mkt}`), note: `was the local folder ${existing.root}` });
       if (!plan && !removeMarketplace(h, run, mkt)) {
         conflict(
@@ -99,7 +83,6 @@ export const codex: FormFn = (release, state, _machine, options) => {
         );
         return out;
       }
-      // registered already, from this source (the probe's listing failed, or said nothing of it): nothing changed
       if (added.alreadyAdded) {
         add.kind = "skip";
         add.note = `from GitHub ${release.repo} (already registered)`;
@@ -107,7 +90,6 @@ export const codex: FormFn = (release, state, _machine, options) => {
     } else marketplaceChanged = true;
   }
 
-  // 2. the plugins: the release's, narrowed to what its skills-sync.json names for Codex (ADR-0012)
   const wanted = pluginsFor(release, h.id);
   const have = marketplaceChanged && !plan ? inventory(h, run) : state.installed;
   if (!have) {
@@ -126,8 +108,6 @@ export const codex: FormFn = (release, state, _machine, options) => {
   for (const p of wanted) {
     const id = `${p.id}@${mkt}`;
     for (const other of have.filter((x) => x.id === p.id && x.marketplace !== mkt))
-      // the development copy `develop setup` added (develop-codex.ts): never removed or switched here; off for the
-      // user, on only in the projects set up for it, so on for the user it doubles the released copy everywhere
       if (other.marketplace === dev)
         out.push(
           other.enabled
@@ -172,7 +152,7 @@ export const codex: FormFn = (release, state, _machine, options) => {
     }
     const gap = versionGap(current, p);
     if (gap === "ahead")
-      // the marketplace snapshot is main, which runs ahead of releases/latest after every push: nothing to upgrade to
+      // Codex's marketplace snapshot is main, which runs ahead of releases/latest
       out.push({
         kind: "note",
         path: where(`plugin ${id}`),
@@ -183,8 +163,7 @@ export const codex: FormFn = (release, state, _machine, options) => {
     else out.push({ kind: "skip", path: where(`plugin ${id}`), note: `installed ${shown(current.version)}` });
   }
 
-  // 3. one upgrade for the harness when any plugin is behind, or right after the marketplace moved from a folder to
-  // GitHub: Codex kept those plugins, so their caches are reinstalled from the GitHub snapshot
+  // Codex keeps the plugins of a replaced marketplace: one upgrade reinstalls their caches from GitHub
   const replaced = marketplaceChanged && !!existing && have.some((x) => x.marketplace === mkt);
   if (behind.length || replaced) {
     const what = behind.length
@@ -209,15 +188,12 @@ export const codex: FormFn = (release, state, _machine, options) => {
         for (const { p } of behind) skipped.add(p.id);
       } else {
         wrote = true;
-        // a plugin it could not reinstall fails verification below, and keeps its copies
         if (upgraded.errors.length)
           conflict(`marketplace ${mkt}`, `codex plugin marketplace upgrade reported: ${upgraded.errors.join("; ")}`);
       }
     }
   }
 
-  // 4. verify: listed from the library's marketplace, enabled, at the release's version, loading every skill the
-  // release gives it. Nothing of a plugin that fails this is removed (ADR-0007)
   const after = wrote ? inventory(h, run) : have;
   if (!after) {
     conflict(form, "codex could not list its plugins after installing; nothing removed");
@@ -249,8 +225,6 @@ export const codex: FormFn = (release, state, _machine, options) => {
     verified.add(p.id);
   }
 
-  // 5. the copies: links to a library copy and real folders holding exactly the release's files for the skill go once
-  // their plugin verified; everything else in Codex's skill folders is Justin's to adopt or delete
   const carrier = (skill: string) => wanted.find((p) => p.skills.includes(skill));
   for (const l of state.loose) {
     if (!l.target) {

@@ -8,7 +8,7 @@ The 2026-10-10 audit found 32 of 41 branches merged or duplicated. Cloud threads
 
 ## Decision
 
-- `main` and `dev` are never deleted, by anyone or anything.
+- `main` and `dev` are never deleted, by anyone or anything; nor is `next`, where a repository integrates there (amended 2026-12-05).
 - A branch whose name ends in `-keep` is never deleted, nor any branch whose name starts with `research/` or `prototype/` (Justin, 2026-10-11: research and prototype work is kept, merged or not). The suffix and the two prefixes are the only keep markers, matched exactly.
 - A branch merged into dev is deleted. A branch closed without merging is tagged `archive/<name>`, then deleted. Pull requests are never deleted.
 - The logic is `npx @oneezy/skills-sync branches` (with `--plan`), so it runs anywhere without adding files to each repository. One scheduled workflow in oneezy/tools runs it daily across Justin's repositories, using a token stored as an encrypted repository secret, never committed.

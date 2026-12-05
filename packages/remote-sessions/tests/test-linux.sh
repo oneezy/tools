@@ -1,10 +1,11 @@
-#!/usr/bin/env sh
-# Copy source to a native Linux temporary directory; Git fixtures also use /tmp.
-set -eu
-source_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+#!/usr/bin/env bash
+# For a checkout on a Windows drive seen from WSL: runs the suite from a copy on the native Linux filesystem.
+set -euo pipefail
+repo=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 test_dir=$(mktemp -d /tmp/remote-portable.XXXXXX)
-cp -R "$source_dir/." "$test_dir/"
-cd "$test_dir"
-python3 -m unittest discover -s tests -p test_portable.py -v
-# Leave the test source directory for inspection. Fixtures clean up themselves.
+for part in scripts packages/remote-sessions/tests packages/skills/skills/oneezy/oneezy-remote/scripts; do
+  mkdir -p "$test_dir/$part"
+  cp -R "$repo/$part/." "$test_dir/$part/"
+done
+python3 -B -m unittest discover -s "$test_dir/packages/remote-sessions/tests" -p 'test_*.py' -v
 printf 'Linux test source: %s\n' "$test_dir"

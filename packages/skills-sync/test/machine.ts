@@ -1,12 +1,3 @@
-// The pretend machine the machine-command tests run the built CLI on: a temp home with the harness folders a test
-// asks for, the fake claude and codex CLIs on PATH (fixtures/fake-harness), the fake GitHub named through
-// SKILLS_SYNC_GITHUB_API, and nothing of the session's own (no CLAUDE_CODE_REMOTE, no real harness folders). The
-// helpers lay down what a machine may have before a run: account plugins, tool-installed plugins, loose links, real
-// skill folders, an old ~/.skills-sync link and its answers file, a hook entry, a Codex trust record, a global block,
-// and git checkouts of the tended repositories with a bare origin each. The fake wsl.exe (fixtures/fake-wsl) stands in
-// for the real one on every pretend machine, so a sync never reaches the WSL distros of the machine running the tests;
-// a test names the distros it should list. Tests assert only what a user sees: files and links, the fake CLIs' calls,
-// the fake wsl's calls, the fake GitHub's requests, printed output, --json, exit codes, the checkouts' heads.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -16,8 +7,9 @@ import YAML from "yaml";
 import { BLOCK_SOURCE, withBlock } from "../src/block.js";
 import { HERMES_PATH, renderHermes } from "../src/build.js";
 import { isLink, lexists, linkTarget, makeLink, samePath } from "../src/fs.js";
+import { harnessTable } from "../src/harnesses.js";
 import type { HermesActivation } from "../src/hermes.js";
-import { HOOK_COMMAND } from "../src/hooks.js";
+import { HOOK_MATCHER, HOOK_STATUS_MESSAGE, HOOK_TIMEOUT, hookCommand } from "../src/hooks.js";
 import { fixtureRelease, type FakeGithub, type FixtureRelease } from "./fixtures/fake-github/fake-github.mjs";
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
@@ -113,12 +105,10 @@ export function pretendMachine(options: MachineOptions = {}): PretendMachine {
     HERMES_HOME: hermesHome,
     XDG_CONFIG_HOME: path.join(home, ".config"),
     FAKE_HARNESS_LOG: path.join(base, "calls.log"),
-    // the pretend GitHub checkouts the fake hermes clones from: <owner>/<repo>/<commit>/<subdir> (see hermesSource);
-    // apart from the fake codex's FAKE_HARNESS_GITHUB, whose checkouts are <owner>/<repo> at one revision
     FAKE_HERMES_GITHUB: path.join(base, "github-hermes"),
-    // a machine with no GitHub reachable points at a port nothing listens on
+    // port 9: nothing listens there
     SKILLS_SYNC_GITHUB_API: github?.url ?? "http://127.0.0.1:9",
-    // the fake wsl.exe always: the real one, on a Windows host, would run the sync inside the host's own distros
+    // the real wsl.exe on a Windows host would sync the host's own distros
     SKILLS_SYNC_WSL_EXE: FAKE_WSL,
     FAKE_WSL_DISTROS: (options.wsl ?? []).join(","),
     FAKE_WSL_LOG: path.join(base, "wsl.log"),
@@ -189,7 +179,7 @@ export function cliEnv(m: PretendMachine, extra: Record<string, string> = {}): N
     "no_proxy",
   ])
     delete env[k];
-  // only the fake CLIs (and git when asked); on Windows the .cmd shims still run, because the shell comes from ComSpec
+  // on Windows the .cmd shims still run: the shell comes from ComSpec
   env[pathKey] = [m.bin, ...m.extraPath].join(path.delimiter);
   Object.assign(env, m.env, extra);
   return env;
@@ -265,7 +255,7 @@ export function snapshot(dir: string): string[] {
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const full = path.join(d, e.name);
       const rel = path.relative(dir, full).replace(/\\/g, "/");
-      // a junction on Windows is a directory to readdir; isLink knows better
+      // a junction on Windows reads as a directory to readdir
       if (isLink(full)) out.push(`${rel} -> ${linkTarget(full) ?? "?"}`);
       else if (e.isDirectory()) {
         out.push(`${rel}/`);
@@ -395,7 +385,7 @@ export function installedPlugin(
     enabled: p.enabled ?? true,
     dir,
     skills,
-    // false: listed (a ChatGPT account plugin Codex knows of) but not installed in this Codex
+    // Codex lists a ChatGPT account plugin it has not installed
     ...(p.installed === false ? { installed: false } : {}),
   };
   write(file, JSON.stringify(state, null, 2));
@@ -825,15 +815,42 @@ export function currentBlock(m: PretendMachine, harness: "claude-code" | "codex"
 }
 
 /**
+ * The command of the tool's entry for `harness` as the built CLI works it out on this pretend machine: the same harness
+ * table, environment and platform the run gets (`extra` as given to `cli`).
+ */
+export function ownCommand(
+  m: PretendMachine,
+  harness: "claude-code" | "codex",
+  extra: Record<string, string> = {},
+): string {
+  const env = cliEnv(m, extra);
+  const table = harnessTable(m.home, env);
+  return hookCommand(
+    table.find((h) => h.id === harness)!,
+    table,
+    { env },
+  );
+}
+
+/** The tool's SessionStart group for `harness`, exactly as sync appends it on this pretend machine. */
+export function ownGroup(m: PretendMachine, harness: "claude-code" | "codex"): Record<string, unknown> {
+  const handler: Record<string, unknown> = { type: "command", command: ownCommand(m, harness) };
+  if (harness === "codex") handler.statusMessage = HOOK_STATUS_MESSAGE;
+  handler.timeout = HOOK_TIMEOUT;
+  return { matcher: HOOK_MATCHER, hooks: [handler] };
+}
+
+/**
  * The tool's own session hook entry in the harness's user hooks file, as sync writes it (appended). Returns the index
  * of its SessionStart group, which is what Codex's trust record names.
  */
 export function ownHook(m: PretendMachine, harness: "claude-code" | "codex"): number {
-  const file = hookEntry(m, harness, HOOK_COMMAND);
+  const command = ownCommand(m, harness);
+  const file = hookEntry(m, harness, command, ownGroup(m, harness));
   const groups = JSON.parse(fs.readFileSync(file, "utf8")).hooks.SessionStart as Array<{
     hooks: Array<{ command: string }>;
   }>;
-  return groups.findIndex((g) => g.hooks.some((h) => h.command === HOOK_COMMAND));
+  return groups.findIndex((g) => g.hooks.some((h) => h.command === command));
 }
 
 /**
@@ -859,7 +876,6 @@ export function hermesSource(
   rendering = HERMES_PATH,
 ): string {
   const checkout = path.join(m.env.FAKE_HERMES_GITHUB, ...repo.split("/"), release.commit);
-  // the fake GitHub's contents API answers for the same commit: the tool asks it whether the rendering is there at all
   const contents = m.github ? ((m.github.fixture.contents ??= {})[release.commit] ??= {}) : null;
   for (const [id, p] of Object.entries(release.plugins))
     for (const [rel, bytes] of renderHermes(p.files)) {

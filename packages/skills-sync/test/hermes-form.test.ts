@@ -1,9 +1,3 @@
-// Hermes's form, the library's plugins from GitHub (ADR-0007, tools#153; oneezy/skills#68 said go): sync installs every
-// plugin the release lists through `hermes plugins install oneezy/skills/dist/hermes/<id> --no-enable --ref <release
-// commit>`, enables it, and only after hermes lists it enabled with the release's package takes the loose links the
-// plugin makes redundant. The CLI runs as a process on the pretend machine (test/machine.ts) against the fake GitHub
-// and the fake hermes, which keeps Hermes's own files (plugins/<id>, .install-metadata.json, config.yaml); the tests
-// assert what a user sees: those files, the links, the fake hermes's calls, printed lines, --json, exit codes, status.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -153,7 +147,6 @@ test("one sync gives Hermes the release's plugins from GitHub at the release com
   const links = migrating(m);
   const r = await cli(m, []);
   assert.equal(r.status, 0, r.stderr + r.stdout);
-  // the plugins, as hermes installs them: pinned to the release commit, from dist/hermes/<id>, enabled in config.yaml
   assert.deepEqual(fs.readdirSync(path.join(m.hermesHome, "plugins")).sort(), [
     ".install-metadata.json",
     "matt-pocock",
@@ -170,17 +163,14 @@ test("one sync gives Hermes the release's plugins from GitHub at the release com
     play: { pinned: true, revision: r17.commit, source: `https://github.com/${REPO}.git#dist/hermes/play` },
   });
   assert.deepEqual(config(m), { enabled: ["matt-pocock", "oneezy", "play"], disabled: [] });
-  // the installed copy is the Hermes rendering: no Claude or Codex manifest, SKILL.md without metadata.internal
   assert.ok(!lexists(path.join(pluginDir(m, "oneezy"), ".claude-plugin")));
   assert.equal(
     fs.readFileSync(path.join(pluginDir(m, "oneezy"), "skills", "oneezy-status", "SKILL.md"), "utf8"),
     "---\nname: oneezy-status\ndescription: oneezy-status skill\n---\noneezy-status body (0.43.1)\n",
   );
   assert.equal(JSON.parse(fs.readFileSync(path.join(pluginDir(m, "oneezy"), "plugin.json"), "utf8")).version, "0.43.1");
-  // every loose link went; the skills folder is empty
   for (const link of Object.values(links)) assert.equal(lexists(link), false, link);
   assert.deepEqual(fs.readdirSync(hermesSkills(m)), []);
-  // through hermes's own commands, in id order, each install before its enable, one listing to verify at the end
   assert.deepEqual(r.calls.filter(pluginWrite), [
     installCall("matt-pocock", r17.commit),
     enableCall("matt-pocock"),
@@ -193,12 +183,10 @@ test("one sync gives Hermes the release's plugins from GitHub at the release com
     r.calls.filter((c) => c.includes("list")),
     [["hermes", "plugins", "list", "--json", "--no-bundled"]],
   );
-  // GitHub was asked once, before the first install, whether the release commit carries the rendering at all
   assert.deepEqual(
     r.requests.filter((q) => q.path.includes("/contents/dist/")).map((q) => q.path),
     [`/repos/${REPO}/contents/dist/hermes?ref=${r17.commit}`],
   );
-  // what a user reads
   const out = lines(r);
   const at = (part: string) => {
     const i = out.findIndex((l) => l.includes(part));
@@ -241,7 +229,6 @@ test("one sync gives Hermes the release's plugins from GitHub at the release com
     r.stdout,
   );
   assert.equal(out.at(-1), "11 changed, 0 already right, 0 left alone");
-  // status agrees: the plugin form, each plugin current, nothing listed twice
   const s = await cli(m, ["status", "--json"]);
   assert.equal(s.status, 0, s.stdout);
   const hermes = (s.json as unknown as StatusJson).harnesses.hermes;
@@ -277,12 +264,10 @@ test("a second sync changes nothing: every plugin is a skip, no hermes command t
   assert.equal(lines(r).at(-1), "0 changed, 3 already right, 0 left alone");
   assert.deepEqual(snapshot(m.home), before);
   assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
-  // steady state asks hermes nothing but its --help probe: the probe reads Hermes's files
   assert.ok(
     r.calls.every((c) => c.includes("--help")),
     JSON.stringify(r.calls),
   );
-  // and GitHub nothing beyond the release (and its skills-sync.json): the rendering question is for a run that installs
   assert.deepEqual(
     r.requests.filter((q) => q.path.includes("/contents/dist/")).map((q) => q.path),
     [],
@@ -297,7 +282,7 @@ test("a second sync changes nothing: every plugin is a skip, no hermes command t
   assert.equal(quiet.status, 0, quiet.stderr);
   assert.equal(quiet.stdout, "");
   assert.deepEqual(snapshot(m.home), before);
-  // a git with core.autocrlf=true (Git for Windows' default) hands the clone over with CRLF: still the release's NOTICE
+  // core.autocrlf=true (Git for Windows' default) checks the clone out with CRLF
   for (const id of ["matt-pocock", "oneezy", "play"]) {
     const file = path.join(pluginDir(m, id), "NOTICE.md");
     fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/\n/g, "\r\n"));
@@ -333,14 +318,12 @@ test("a failed install is a conflict with hermes's stderr and that plugin's loos
   assert.ok(conflict, JSON.stringify(actions(r)));
   assert.equal(conflict.path, "Hermes: plugin oneezy");
   assert.equal(conflict.note, "hermes could not install it; loose links kept");
-  // the diagnostic names the command as run: the fake's path, then the arguments
   assert.deepEqual(conflict.diagnostic?.command.slice(1), installCall("oneezy", r17.commit).slice(1));
   assert.match(conflict.diagnostic?.stderr ?? "", /fixture install denied: oneezy/);
   assert.ok(
     !actions(r).some((a) => a.kind === "remove" && /oneezy-(merge|status)/.test(a.path)),
     "no removal for oneezy's skills",
   );
-  // the failed install is the conflict alone: no install action counted as changed, no namespace for it
   assert.deepEqual(
     actions(r)
       .filter((a) => a.kind === "install" && a.target)
@@ -349,7 +332,6 @@ test("a failed install is a conflict with hermes's stderr and that plugin's loos
   );
   const namespaces = actions(r).find((a) => a.kind === "note" && a.note?.includes("namespaces:"));
   assert.ok(namespaces && !namespaces.note?.includes("agent-plugin-oneezy"), namespaces?.note);
-  // the next sync, with hermes willing, finishes the job
   const again = await cli(m, []);
   assert.equal(again.status, 0, again.stderr + again.stdout);
   assert.deepEqual(again.calls.filter(pluginWrite), [installCall("oneezy", r17.commit), enableCall("oneezy")]);
@@ -366,7 +348,6 @@ test("a caution verdict from hermes's security scan does not stop a library plug
   assert.deepEqual(config(m), { enabled: ["matt-pocock", "oneezy", "play"], disabled: [] });
   assert.equal(installs(m).play.revision, r17.commit);
   for (const link of Object.values(links)) assert.equal(lexists(link), false, link);
-  // matt-pocock's scan is clean: one plain install; oneezy and play: the plain one Hermes aborts, then --force once
   assert.deepEqual(r.calls.filter(pluginWrite), [
     installCall("matt-pocock", r17.commit),
     enableCall("matt-pocock"),
@@ -377,7 +358,6 @@ test("a caution verdict from hermes's security scan does not stop a library plug
     installCall("play", r17.commit, true),
     enableCall("play"),
   ]);
-  // one line per plugin whose scan was not clean, a note, not a red line; none for matt-pocock, whose scan was
   const out = lines(r);
   assert.deepEqual(
     out.filter((l) => l.includes("Hermes scan")),
@@ -387,11 +367,10 @@ test("a caution verdict from hermes's security scan does not stop a library plug
     ],
   );
   assert.ok(!out.some((l) => l.startsWith("!")), r.stdout);
-  // --json: the note carries what Hermes printed for the plain install, its findings with it
   const json = await (async () => {
     const j = machine();
     hermesSource(j, r17);
-    // COLUMNS=80 in the user's environment: every hermes command still gets COLUMNS=1000, so Rich does not wrap
+    // Rich wraps Hermes's output at COLUMNS; the tool runs hermes with COLUMNS=1000
     return cli(j, ["--json"], { FAKE_HARNESS_CAUTION: "play", COLUMNS: "80" });
   })();
   const evidence = actions(json).find((a) => a.kind === "note" && a.note?.startsWith("Hermes scan"));
@@ -400,14 +379,12 @@ test("a caution verdict from hermes's security scan does not stop a library plug
   const said = (evidence?.diagnostic as { stdout?: string } | undefined)?.stdout ?? "";
   assert.match(said, /Scan: play \(oneezy\/skills\/dist\/hermes\/play\/community\) {2}Verdict: CAUTION/);
   assert.match(said, /HIGH {5}injection/);
-  // one line, though longer than 80 columns: Hermes ran with COLUMNS=1000
   assert.ok(
     said
       .split("\n")
       .includes("Blocked: Security scan blocked plugin install: Requires confirmation (caution verdict, 1 findings)"),
     said,
   );
-  // --quiet keeps it: the run changed things, and the note is loud besides
   const quiet = machine();
   hermesSource(quiet, r17);
   const q = await cli(quiet, ["--quiet"], { FAKE_HARNESS_CAUTION: "play" });
@@ -418,11 +395,9 @@ test("a caution verdict from hermes's security scan does not stop a library plug
     ),
     q.stdout,
   );
-  // status reads Hermes's own files, which record no scan verdict: it says nothing of the scan, and is green
   const status = await cli(m, ["status", "--json"]);
   assert.equal(status.status, 0, status.stderr + status.stdout);
   assert.ok(!status.stdout.includes("scan"), status.stdout);
-  // the next sync has nothing to install, so hermes scans nothing and nothing is said
   const again = await cli(m, [], { FAKE_HARNESS_CAUTION: "oneezy,play" });
   assert.equal(again.status, 0, again.stderr + again.stdout);
   assert.equal(again.calls.filter(pluginWrite).length, 0, JSON.stringify(again.calls));
@@ -434,7 +409,7 @@ test("the scan verdict is read from what Hermes prints: the report's Verdict lin
     "Warning: custom (unreviewed) source — not from the Hermes catalog.",
     "Cloning https://github.com/oneezy/skills.git (subdir: dist/hermes/pstack)...",
   ];
-  // hermes_cli/plugins_cmd_install.py with no TTY: the flagged report, then the refusal, exit 1
+  // as hermes_cli/plugins_cmd_install.py prints it with no TTY
   const caution = [
     ...head,
     "",
@@ -446,7 +421,7 @@ test("the scan verdict is read from what Hermes prints: the report's Verdict lin
     "Blocked: Security scan blocked plugin install: Requires confirmation (caution verdict, 9 findings)",
   ].join("\n");
   assert.equal(scanVerdict(caution), "caution");
-  // Rich wraps at 80 columns off a terminal: a long name puts the verdict on the next line
+  // Rich wraps at 80 columns off a terminal
   assert.equal(
     scanVerdict("Scan: diagram-design (oneezy/skills/dist/hermes/diagram-design/community)  Verdict:\nCAUTION"),
     "caution",
@@ -462,7 +437,6 @@ test("the scan verdict is read from what Hermes prints: the report's Verdict lin
     "dangerous",
   );
   assert.equal(scanVerdict("\x1b[31mBlocked:\x1b[0m Security scan ... Verdict: \x1b[1mDANGEROUS\x1b[0m"), "dangerous");
-  // a clean install, and a --force install whose caution passed in silence: nothing to read
   assert.equal(scanVerdict([...head, "✓ Installed pstack", "Plugin installed but not enabled."].join("\n")), null);
   assert.equal(scanVerdict("Scan: x (o/r/x/community)  Verdict: SAFE"), null);
   assert.equal(scanVerdict("Warning: something else about a scan of the cache"), null);
@@ -497,14 +471,13 @@ test("a dangerous verdict is one --force does not get past: that plugin is a red
     conflict?.note,
     "hermes could not install it; loose links kept. Hermes's security scan said dangerous, which this tool never overrides",
   );
-  // Hermes prints the refusal on stdout (its Rich console), the report with it
+  // Hermes prints the refusal and the report on stdout (its Rich console)
   const said = (conflict?.diagnostic as { stdout?: string } | undefined)?.stdout ?? "";
   assert.match(
     said,
     /Blocked: Security scan blocked plugin install: Blocked \(dangerous verdict, .*\)\. --force does not override a dangerous verdict\./,
   );
   assert.match(said, /Verdict: DANGEROUS/);
-  // never retried with --force
   assert.deepEqual(
     r.calls.filter((c) => c.includes(IDENTIFIER("play"))),
     [installCall("play", r17.commit)],
@@ -535,7 +508,6 @@ test("the read-back after install is red when hermes did not pin the plugin to t
   );
   assert.ok(isLink(links["play-unslop"]), "play's link stays");
   assert.equal(lexists(links["oneezy-status"]), false);
-  // the plugin is current by its files, so the next sync installs nothing: the pin is checked on the run that installs
   const again = await cli(m, []);
   assert.equal(again.status, 0, again.stderr + again.stdout);
   assert.equal(again.calls.filter(pluginWrite).length, 0, JSON.stringify(again.calls));
@@ -576,9 +548,7 @@ test("a plugin behind a newer release is re-installed at the new commit, as is o
     const r18 = release18();
     github.addRelease(r18);
     hermesSource(m, r18);
-    // play's scan now says caution (release-18 brought it): the plain re-install is where Hermes says so, so it is
-    // answered and noted as on a fresh install; oneezy's scan is clean, so Hermes refuses the plain call only because
-    // the plugin is there, and the --force retry says nothing
+    // Hermes refuses a plain install over an installed plugin; the --force retry is silent
     const r = await cli(m, ["--json"], { FAKE_HARNESS_CAUTION: "play", COLUMNS: "80" });
     assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.deepEqual(r.calls.filter(pluginWrite), [
@@ -678,7 +648,6 @@ test("a re-install whose plain call fails for any other reason (a refusal, a clo
     assert.equal(first.status, 0, first.stderr);
     const r18 = release18();
     github.addRelease(r18);
-    // Hermes refuses oneezy for a reason of its own; play moves as usual
     hermesSource(m, r18);
     const refused = await cli(m, ["--json"], { FAKE_HARNESS_FAIL_INSTALL: "oneezy" });
     assert.equal(refused.status, 1, refused.stderr + refused.stdout);
@@ -696,7 +665,6 @@ test("a re-install whose plain call fails for any other reason (a refusal, a clo
     assert.equal(installs(m).oneezy.revision, r17.commit);
     assert.equal(installs(m).play.revision, r18.commit);
 
-    // release-19's commit cannot be cloned (a network failure looks the same): one plain call, and the red line
     const r19 = fixtureRelease({
       number: 19,
       previous: "release-18",
@@ -709,7 +677,6 @@ test("a re-install whose plain call fails for any other reason (a refusal, a clo
       },
     });
     github.addRelease(r19);
-    // GitHub's contents API says the rendering is there; the clone hermes makes of it fails
     fs.rmSync(hermesSource(m, r19), { recursive: true, force: true });
     const offline = await cli(m, ["--json"]);
     assert.equal(offline.status, 1, offline.stderr + offline.stdout);
@@ -880,7 +847,6 @@ test("a plugin folder hermes did not install for this library is left alone with
       ],
     ],
   );
-  // status: the unrecorded copy and the foreign one are other plugins; the disabled one is red
   const status = (await cli(m, ["status", "--json"])).json as unknown as StatusJson;
   assert.deepEqual(
     status.harnesses.hermes.plugins.other.map((o) => [o.id, o.marketplace]),
@@ -895,7 +861,7 @@ test("a plugin folder hermes did not install for this library is left alone with
     ),
     JSON.stringify(status.harnesses.hermes.lines),
   );
-  // plugins/<id> as a link: hermes would refuse it, so the tool does not ask
+  // hermes refuses a link at plugins/<id>
   const m2 = machine();
   hermesSource(m2, r17);
   fs.mkdirSync(path.join(m2.hermesHome, "plugins"), { recursive: true });
@@ -918,8 +884,7 @@ test("a plugin folder hermes did not install for this library is left alone with
     installCall("play", r17.commit),
     enableCall("play"),
   ]);
-  // plugins/<id> as a folder without a plugin.json (a plugin.yaml package, a copy of something else): the install's
-  // --force would replace it, so the tool never runs one there
+  // hermes install --force would replace a folder without plugin.json
   const m3 = machine();
   hermesSource(m3, r17);
   fs.mkdirSync(pluginDir(m3, "oneezy"), { recursive: true });
@@ -941,7 +906,6 @@ test("a plugin folder hermes did not install for this library is left alone with
 });
 
 test("verification happens through hermes itself: when it lists the plugin as not enabled after the install, the plugin stays and its links stay, with one red line; when its listing fails, the same", async () => {
-  // enable that does not take: the fake writes nothing when FAKE_HARNESS_FAIL_ENABLE names the plugin
   const m = machine();
   const r17 = latest();
   hermesSource(m, r17);
@@ -959,7 +923,6 @@ test("verification happens through hermes itself: when it lists the plugin as no
     ),
     JSON.stringify(actions(r)),
   );
-  // the listing fails: installed, not verified, nothing removed
   const m2 = machine();
   hermesSource(m2, r17);
   const links2 = migrating(m2);
@@ -1043,7 +1006,6 @@ test("a release whose commit carries no Hermes rendering yet (the library before
   try {
     const m = machine({}, github);
     const r17 = latest(github);
-    // no hermesSource(): the fake GitHub has no dist/hermes at the release commit, like oneezy/skills main before #79
     const links = migrating(m);
     const before = snapshot(m.home);
     const r = await cli(m, []);
@@ -1064,7 +1026,6 @@ test("a release whose commit carries no Hermes rendering yet (the library before
       notes[0],
     );
     assert.equal(lines(r).at(-1), "0 changed, 0 already right, 0 left alone");
-    // the same under --plan: a plan asks the same question and records no install
     const plan = await cli(m, ["--plan", "--json"]);
     assert.equal(plan.status, 0, plan.stderr);
     assert.ok(!actions(plan).some((a) => a.kind === "install"), JSON.stringify(actions(plan)));
@@ -1083,7 +1044,6 @@ test("a release whose config names another rendering folder (renderings.hermes: 
       renderings: { hermes: folder },
     });
     hermesSource(m, r17, REPO, folder);
-    // oneezy, current and enabled, but installed from dist/hermes/oneezy (the default folder) at the release commit
     hermesPlugin(m, "oneezy", { files: r17.plugins.oneezy.files, revision: r17.commit });
     const identifier = (id: string) => `${REPO}/${folder}/${id}`;
     const install = (id: string, force = false) => [
@@ -1098,7 +1058,6 @@ test("a release whose config names another rendering folder (renderings.hermes: 
     ];
     const r = await cli(m, []);
     assert.equal(r.status, 0, r.stderr + r.stdout);
-    // the rendering question names the config's folder, once
     assert.deepEqual(
       r.requests
         .filter(
@@ -1126,7 +1085,6 @@ test("a release whose config names another rendering folder (renderings.hermes: 
       ),
       r.stdout,
     );
-    // and the next sync finds every plugin where the config says: nothing to do
     const again = await cli(m, []);
     assert.equal(again.status, 0, again.stderr + again.stdout);
     assert.equal(lines(again).at(-1), "0 changed, 3 already right, 0 left alone");
@@ -1216,8 +1174,6 @@ test("what no plugin of the release carries is reported, one line each, and left
   const status = (await cli(m, ["status", "--json"])).json as unknown as StatusJson;
   assert.deepEqual(status.harnesses.hermes.loose.map((l) => l.name).sort(), ["gone-skill", "mine-skill", "old-skill"]);
 
-  // a link whose target the probe could not read (target ""): the form itself, in plan mode, with such a state; the
-  // fake hermes runs from this process's environment, so the machine's goes there for the call
   const env = { ...process.env, ...m.env, PATH: [m.bin, ...m.extraPath, process.env.PATH].join(path.delimiter) };
   const machineNow = probe(harnessTable(m.home, env, process.platform), env, m.home);
   const state = machineNow.harnesses.find((h) => h.harness.id === "hermes")!;
@@ -1252,7 +1208,7 @@ test("Hermes's home resolves as Hermes does: HERMES_HOME first, else %LOCALAPPDA
     hermesHomeDir(home, { LOCALAPPDATA: local, HERMES_HOME: path.join("E:", "h") }, "win32"),
     path.join("E:", "h"),
   );
-  // path.join writes the host's separator, so the expectations are joined too (this runs on Windows CI as well)
+  // path.join uses the host's separator: this runs on Windows CI too
   const posixHome = path.join("/home", "justin");
   assert.equal(hermesHomeDir(posixHome, { LOCALAPPDATA: local }, "linux"), path.join(posixHome, ".hermes"));
   assert.equal(hermesHomeDir(posixHome, { HERMES_DATA_DIR_SUFFIX: "2" }, "darwin"), path.join(posixHome, ".hermes2"));
@@ -1265,13 +1221,12 @@ test("Hermes's home resolves as Hermes does: HERMES_HOME first, else %LOCALAPPDA
   assert.equal(row.configDir, path.join(local, "hermes"));
   assert.equal(row.userSkills, path.join(local, "hermes", "skills"));
   assert.equal(row.userInstructions, undefined, "no global instructions file, so no block");
-  // up to 0.7.x the tool linked into ~/.hermes/skills on Windows too: still probed there, so its links come out
   assert.deepEqual(row.legacyUserSkills, [path.join(home, ".hermes", "skills")]);
   const set = harnessTable(home, { LOCALAPPDATA: local, HERMES_HOME: path.join("E:", "h") }, "win32");
   assert.equal(set.find((h) => h.id === "hermes")!.legacyUserSkills, undefined, "HERMES_HOME was the old home too");
   const posix = harnessTable(posixHome, {}, "linux").find((h) => h.id === "hermes")!;
   assert.equal(posix.legacyUserSkills, undefined, "~/.hermes is Hermes's home there");
-  // the namespace Hermes gives a plugin's skills, from its name: agent-plugin-<slug>-<sha256(name)[:8]>
+  // Hermes's namespace: agent-plugin-<slug>-<sha256(name)[:8]>
   assert.equal(hermesNamespace("oneezy"), "agent-plugin-oneezy-80c7eb0f");
   assert.equal(hermesNamespace("matt-pocock"), "agent-plugin-matt-pocock-c0b71e82");
   assert.equal(hermesNamespace("play"), "agent-plugin-play-aba4cc9b");

@@ -40,7 +40,7 @@ const STOP = new Set([
 
 /** Ordered: earlier detectors consume their span so later ones cannot double-count it. */
 const DETECTORS: Array<{ pattern: string; re: RegExp; group: number }> = [
-  { pattern: "skill-tool", re: /Skill tool[^.\n]{0,160}/gi, group: 0 }, // handled specially: all "quoted" names inside
+  { pattern: "skill-tool", re: /Skill tool[^.\n]{0,160}/gi, group: 0 },
   { pattern: "link", re: new RegExp(`\\]\\([^)]*?(${NAME})/SKILL\\.md[^)]*\\)`, "gi"), group: 1 },
   { pattern: "skill-uri", re: new RegExp(`skill://(${NAME})`, "gi"), group: 1 },
   {
@@ -66,6 +66,12 @@ const SUGGEST =
 const DESCRIBES =
   /^\W{0,6}(?:is|are|was|does|sharpens|works|comes|runs|moves|builds|turns|helps|handles|takes|learns|delegates|answers|makes|gives|lets|reads|writes|records|keeps|finds|sets|guides|walks|reviews|plans|charts|resolves|investigates|generates|creates|produces|migrates|scaffolds|grills|renders|drives|covers|reports|for\b|when\b|if\b|to\b|:)/i;
 const ROUTES = /(?:→|->|=>|⇒)\s*\W{0,4}$/;
+const BOLD_TITLED_MENU_ENTRY = /^\s*(?:[-*+]|\d+[.)])\s*\*\*[^*]{1,60}\*\*\s*[(:—–-]?\s*\*{0,2}`?$/;
+const MENU_ENTRY_DESCRIBING_SKILL =
+  /^\s*(?:[-*+]|\d+[.)])\s*\*\*[^*]{1,60}\*\*\s*[(:—–-]?\s*\*{0,2}`?[a-z][a-z0-9-]*`?\*{0,2}\)?\./;
+const LINE_OR_ITEM_START = /^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*)?\s*$/;
+const QUOTED_EXAMPLES = /"[^"\n]*"|“[^”\n]*”/g;
+const CUE_WINDOW_CHARS = 160;
 const VERB_NEAR =
   /\b(call|calls|calling|invoke|invokes|invoking|run|runs|running|use|uses|using|dispatch|delegate|delegates|spin up|launch|launches|start|trigger|apply|follow|load|loads|execute|switch to|go to|enter|drive|driving|via|with|through)\b(?:\W{1,3}(?:the|a|an))?\W{0,25}$/i;
 
@@ -121,7 +127,6 @@ export function detect(skills: Doc[], modes: Map<string, Mode>): DetectResult {
     flows.push(...flowsIn(s, ms));
   }
 
-  // merge mentions into edges keyed by source|target|type
   const edgeMap = new Map<string, Edge>();
   const unresolvedMap = new Map<string, UnresolvedMention>();
   for (const m of mentions) {
@@ -216,14 +221,12 @@ function mentionsIn(s: Doc, byName: Map<string, string>, hyphenated: Array<[stri
         const end = start + raw.length;
         if (!free(start, end)) continue;
         const target = byName.get(raw.toLowerCase()) ?? null;
-        // backticks only count when they name a known skill
         if (d.pattern === "backtick" && !target) continue;
         consumed.push([start, end]);
         const type = target ? classify(text, start, end, d.pattern) : "reference";
         out.push({ source: s.id, target, rawName: raw, line: lineNo, col: start, end, pattern: d.pattern, type });
       }
     }
-    // bare hyphenated names (e.g. "grill-with-docs" without a slash) count as references
     for (const [name, id] of hyphenated) {
       if (id === s.id) continue;
       const re = new RegExp(`(?<![\\w/.$@\`-])${escape(name)}(?![\\w/.-])`, "g");
@@ -269,24 +272,20 @@ export function classify(text: string, start: number, end: number, pattern: stri
   const near = text.slice(Math.max(0, start - 45), start);
   const after = text.slice(end, end + 60);
   if (pattern === "link") return "reference";
-  // menu / routing lines: "→ /x", "- **`/x`** sharpens the idea", "/x is for ..."
   if (PREREQ.test(before + " " + after) || PREREQ_AFTER.test(after)) return "prerequisite";
   if (pattern !== "backtick" && pattern !== "bare" && (ROUTES.test(near) || DESCRIBES.test(after))) return "suggests";
   if (/^\s*(?:[-*+]|\d+[.)])\s*\*\*\W{0,3}$/.test(before)) return "suggests";
-  // a menu entry with a bold title first: "- **Fix Root Causes** (**principle-fix-root-causes**). Debugging."
-  if (/^\s*(?:[-*+]|\d+[.)])\s*\*\*[^*]{1,60}\*\*\s*[(:—–-]?\s*\*{0,2}`?$/.test(before)) return "suggests";
+  if (BOLD_TITLED_MENU_ENTRY.test(before)) return "suggests";
   if (SUGGEST.test(before)) return "suggests";
   if (pattern === "backtick" || pattern === "bare") return VERB_NEAR.test(near) ? "calls" : "reference";
   if (VERB_NEAR.test(near)) return "calls";
-  if (/^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*)?\s*$/.test(before)) return "calls"; // imperative at the start of a line or list item
+  if (LINE_OR_ITEM_START.test(before)) return "calls";
   return "reference";
 }
 
 function escape(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-
-/* ---------------- flows: sequential / parallel / loop ---------------- */
 
 interface Block {
   start: number;
@@ -341,7 +340,6 @@ function blocksOf(s: Doc): Block[] {
       return;
     }
     if (blank) {
-      // a blank line ends a paragraph but not a list, if the next non-blank line is indented or another item
       const next = s.body.slice(i + 1).find((l) => l.trim() !== "") ?? "";
       const continues = inList && (/^\s{2,}/.test(next) || /^\s{0,3}\d+[.)]\s+/.test(next));
       if (!continues) {
@@ -392,7 +390,6 @@ function flowsIn(s: Doc, mentions: Mention[]): Flow[] {
     return ev;
   };
 
-  // sequential: an ordered list whose items call skills, in order
   const lists = new Map<number, Block[]>();
   for (const b of blocks) if (b.item > 0) lists.set(b.listId, [...(lists.get(b.listId) ?? []), b]);
   for (const items of lists.values()) {
@@ -406,7 +403,6 @@ function flowsIn(s: Doc, mentions: Mention[]): Flow[] {
     }
     if (new Set(steps).size >= 2) add("sequential", steps, `${s.name}: steps in order`, ev);
   }
-  // sequential inside one paragraph: "A ... then B"
   for (const b of blocks) {
     const ms = inBlock(b);
     if (ms.length < 2) continue;
@@ -418,30 +414,24 @@ function flowsIn(s: Doc, mentions: Mention[]): Flow[] {
       add("sequential", distinct, `${s.name}: then`, evidence(b, ms));
     }
   }
-  // parallel and loop: a block that says so and calls at least one skill
   for (const b of blocks) {
     const ms = inBlock(b);
     if (ms.length === 0) continue;
-    // a menu entry ("- **Title** (**skill**). When to use it.") describes the skill, not a flow
-    if (/^\s*(?:[-*+]|\d+[.)])\s*\*\*[^*]{1,60}\*\*\s*[(:—–-]?\s*\*{0,2}`?[a-z][a-z0-9-]*`?\*{0,2}\)?\./.test(b.text))
-      continue;
-    // only mentions within ~160 chars of the cue word belong to the flow
+    if (MENU_ENTRY_DESCRIBING_SKILL.test(b.text)) continue;
     const lines = b.text.split("\n");
     const offsetOf = (x: Mention) => lines.slice(0, x.line - b.start).reduce((n, l) => n + l.length + 1, 0) + x.col;
-    // cue words inside quotes are examples ("/loop until X"), not the skill's own flow
-    const cueText = b.text.replace(/"[^"\n]*"|“[^”\n]*”/g, (q) => " ".repeat(q.length));
+    const cueText = b.text.replace(QUOTED_EXAMPLES, (q) => " ".repeat(q.length));
     const nearCue = (re: RegExp): Mention[] => {
       const m = re.exec(cueText);
       if (!m) return [];
-      return ms.filter((x) => Math.abs(offsetOf(x) - m.index) <= 160);
+      return ms.filter((x) => Math.abs(offsetOf(x) - m.index) <= CUE_WINDOW_CHARS);
     };
-    // "X ... until <condition>": the skill that loops is the nearest one named before the cue
     const subjectOf = (re: RegExp): Mention[] => {
       const m = re.exec(cueText);
       if (!m) return [];
       const before = ms.filter((x) => offsetOf(x) < m.index);
       if (before.length) return [before[before.length - 1]];
-      return ms.filter((x) => offsetOf(x) - m.index <= 160).slice(0, 1);
+      return ms.filter((x) => offsetOf(x) - m.index <= CUE_WINDOW_CHARS).slice(0, 1);
     };
     const par = nearCue(PARALLEL);
     if (par.length)

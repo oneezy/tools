@@ -1,0 +1,5 @@
+interface:
+  display_name: "Ask Oneezy"
+  short_description: "Find which of Justin's skills or flows fits"
+policy:
+  allow_implicit_invocation: false

@@ -4,52 +4,25 @@ description: Set up, inspect or repair a repository's GitHub backlog, board and 
 disable-model-invocation: true
 ---
 
-Run the TypeScript bundled with this skill. It needs **Node 24.12+** and GitHub
-credentials. No build, npm install, Tools checkout, or other skill is needed.
-
-Resolve `scripts/main.ts` relative to this installed `SKILL.md`. Use its absolute
-path and the verified target repository:
+Everything runs through `scripts/main.ts`, beside this file. Call it by its absolute path, with the target repository you have confirmed. Setup and repair are:
 
 ```text
 node <skill>/scripts/main.ts run --repo owner/name --plan
 node <skill>/scripts/main.ts run --repo owner/name
-node <skill>/scripts/main.ts run --repo owner/name --source roadmap.md
 ```
 
-`main.ts` runs **Backlog → Board → Roadmap** sequentially, then imports issues,
-backfills status, and prepares the caller workflow. The three modules live
-together in `scripts/steps/`. It stops if a step fails.
+- **Preview** with `--plan` whenever Justin asks to see what would happen: it makes no GitHub writes, opens no browser and dispatches no workflow. Drop `--plan` only for a setup or repair he asked for.
+- **Repair** replaces any extra project views with Backlog, Board and Roadmap. Existing estimates, matching field-option IDs, dates and milestone assignments survive. A project with more than 100 fields, views or workflows is refused before any repair.
+- For any other command, an option, or authentication, run `main.ts --help`.
+- For the `event` or `backfill` command, read `references/events.md`.
+- Setup sizes nothing: `/oneezy-estimate` sizes tickets.
+- Keep the skill folder outside `node_modules`: Node refuses to strip TypeScript types there.
+- Never print a token.
 
-Use `--plan` for preview requests: it makes no GitHub writes, opens no browser,
-and dispatches no workflow. For an authorized setup or repair, omit `--plan`.
-Repair replaces extra views with Backlog, Board and Roadmap; existing estimates,
-matching field-option IDs, dates and milestone assignments survive.
+`run` stops at the first failed step, and its writes are sequential, not transactional. Report which steps finished and which failed. Check the board before running again after a write whose result is unknown; nothing retries a write on its own.
 
-Other commands: `status`, `backlog` (JSONL), `roadmap --source <file-or-URL>`,
-`backfill`, and `event`. `--help` lists options; `references/runtime.md` describes
-event inputs. `--no-automation` skips caller PR creation and dispatch.
+If the host blocks GitHub's Projects GraphQL API, report that and stop there.
 
-Setup does not estimate tickets. `oneezy-estimate` remains the estimation workflow.
-The bundled `estimate` command can apply an explicitly supplied decision:
+**Hand-off.** Some settings only a person can finish: Auto-add's repository and filter, and the Roadmap's date fields and markers. Auto-add polling checks only that it is enabled. Print the settings that remain. Add `--open-browser --wait-seconds 600` only when Justin is at the screen to finish them. The caller workflow needs the `PROJECT_PAT` and `CLAUDE_CODE_OAUTH_TOKEN` secrets to exist already, and every event trigger works only once the caller file reaches the default branch.
 
-```text
-node <skill>/scripts/main.ts estimate --repo owner/name --issue 42 --estimate 3 --priority High --comment "Reason" --plan
-```
-
-It enforces write-once Fibonacci estimates, Priority changes only in Todo/Next Up
-(unless unset), one Type on open tickets, no sizing maps/phases, and a reasoning
-comment. A refusal exits 2 before writing. Do not choose estimates during setup.
-
-Authentication uses GH_TOKEN, GITHUB_TOKEN or PROJECT_PAT. Otherwise it reads and
-verifies `gh`'s owner token without switching the active account. With a token and
-`--repo`, gh and git are unnecessary. Never print credentials.
-
-Auto-add and Roadmap date/marker settings may need a person. Print remaining
-settings; use `--open-browser --wait-seconds 600` only for an interactive handoff.
-Caller workflows need existing PROJECT_PAT and CLAUDE_CODE_OAUTH_TOKEN secrets,
-and must reach the default branch before all event triggers work.
-
-Respect host API restrictions: setup needs GitHub Projects GraphQL access. If
-blocked, report that limitation. Do not bypass it. Writes are sequential, not
-transactional; report completed steps and failures, and never blindly retry an
-uncertain write. Finish with what changed, remaining settings and caller PR status.
+Done when you have reported what changed, which settings remain for a person, and the caller pull request's status.

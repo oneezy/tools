@@ -1,8 +1,3 @@
-// The harnesses' plugin CLIs (claude, codex): one driver per harness with the read-only listings the probe asks for
-// (plugins, marketplaces, Codex's loaded skills) and the plugin commands the forms and unlink run (install, uninstall,
-// marketplace add, remove and upgrade), each through the harness's own command, never a settings edit by this tool.
-// pluginDependency serves migrate-aliases, which still verifies a plugin's copy of a skill from a checkout before it
-// retires an alias.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

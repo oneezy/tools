@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sync Justin's skills from the library: one call to the latest published tool (ADR-0008), the skill's words mapped to its commands.
+# Sync Justin's skills from the library: one call to the latest published tool, the skill's words mapped to its commands.
 set -euo pipefail
 case "${1:-}" in
   "") set -- --quiet ;;

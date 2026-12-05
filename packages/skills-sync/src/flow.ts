@@ -1,6 +1,3 @@
-// flow.yaml: what an own skill does, beside its SKILL.md. The shipped flow.schema.json says its shape; the rules a
-// schema cannot say are here: skill is the folder's name, step ids are unique, and after, parallel and join name steps
-// that exist. Nothing runs a flow; this only says whether one is well formed.
 import YAML from "yaml";
 import { shippedSchema, validate } from "./schema.js";
 
@@ -17,14 +14,12 @@ export function flowProblems(text: string, folder: string): string[] {
   if (typeof doc.skill === "string" && doc.skill !== folder)
     problems.push(`$.skill: ${doc.skill} is not the folder's name, ${folder}`);
   const steps = (Array.isArray(doc.steps) ? doc.steps : []).map((s) => (isObject(s) ? s : {}));
-  // the first step to carry an id owns it; a later one with the same id is the duplicate
   const owner = new Map<string, number>();
   steps.forEach((s, i) => {
     if (typeof s.id !== "string") return;
     if (owner.has(s.id)) problems.push(`$.steps[${i}].id: ${s.id} is already the id of steps[${owner.get(s.id)}]`);
     else owner.set(s.id, i);
   });
-  // every id another step is named by must be a step of this flow
   steps.forEach((s, i) => {
     for (const key of ["after", "parallel", "join"]) {
       for (const [id, at] of named(s[key]))

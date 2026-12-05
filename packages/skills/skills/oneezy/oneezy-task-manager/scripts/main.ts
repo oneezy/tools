@@ -2,7 +2,16 @@
 import { parseArgs } from "node:util";
 import type { Context, Project, Repo } from "./types.ts";
 import { authenticate, command, GitHub } from "./github.ts";
-import { ensureProject, findProject, getProject, pruneViews, status } from "./project.ts";
+import {
+  ensureProject,
+  findProject,
+  formatLine,
+  formatRow,
+  getProject,
+  ownerStatus,
+  pruneViews,
+  status,
+} from "./project.ts";
 import {
   importIssues,
   prepareBacklog,
@@ -32,8 +41,6 @@ export interface RunOptions {
   automation?: boolean;
 }
 
-// Dependency order is explicit: project -> backlog -> board -> roadmap -> import/
-// backfill -> caller/dispatch. Each await completes before the next module runs.
 export async function run(ctx: Context, options: RunOptions): Promise<unknown> {
   const source = options.source ? await readRoadmap(options.source) : undefined;
   if (source) parsePhases(source.text); // Validate before the first possible write.
@@ -105,6 +112,7 @@ export const help = `Task Manager — portable Node runtime (Node 24.12+)
 Commands:
   run / setup / bootstrap / repair  Backlog -> Board -> Roadmap, import/backfill, automation
   status                           Read project drift
+  status --owner login [--all]     Every repository the owner owns, one line each; repeat --owner
   backlog                          Read project + issue JSONL (estimate context)
   roadmap --source <path or URL>    Sync phases and milestones, preserving dates
   backfill                         Recompute board status from issue facts
@@ -118,6 +126,7 @@ Options:
   --no-automation       Skip caller PR creation and workflow dispatch during setup
   --open-browser        Open Auto-add settings (default: print link)
   --wait-seconds N       Poll Auto-add for at most N seconds (default: 0)
+  --all                 With --owner: include archived repositories and forks
   --json                JSON result (backlog always prints JSONL)
   --help                Show help without GitHub or git access
 
@@ -134,6 +143,8 @@ export async function main(args = process.argv.slice(2), env = process.env): Pro
     options: {
       help: { type: "boolean", short: "h" },
       repo: { type: "string" },
+      owner: { type: "string", multiple: true },
+      all: { type: "boolean" },
       source: { type: "string" },
       plan: { type: "boolean" },
       "dry-run": { type: "boolean" },
@@ -163,6 +174,11 @@ export async function main(args = process.argv.slice(2), env = process.env): Pro
   const waitSeconds = Number(values["wait-seconds"] ?? 0);
   if (!Number.isFinite(waitSeconds) || waitSeconds < 0) throw new Error("--wait-seconds must be nonnegative");
   if (action === "roadmap" && !values.source) throw new Error("roadmap requires --source");
+  if (values.owner?.length) {
+    if (action !== "status" || values.repo)
+      throw new Error("--owner lists repositories for status only, without --repo");
+    return ownersStatus(values.owner, !!values.all, !!values.json, env);
+  }
   let full = values.repo || env.REPO;
   if (!full) {
     const remote = await command("git", ["remote", "get-url", "origin"]).catch(() => "");
@@ -198,6 +214,30 @@ export async function main(args = process.argv.slice(2), env = process.env): Pro
   );
   if (action === "backlog") for (const row of result as unknown[]) console.log(JSON.stringify(row));
   else console.log(JSON.stringify(result, null, values.json ? 2 : undefined));
+}
+async function ownersStatus(owners: string[], all: boolean, json: boolean, env: NodeJS.ProcessEnv): Promise<void> {
+  const rows: unknown[] = [];
+  for (const owner of owners
+    .flatMap((o) => o.split(","))
+    .map((o) => o.trim())
+    .filter(Boolean)) {
+    let token: string;
+    try {
+      token = await authenticate(owner, env);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      const row = { owner, state: "login needed", detail: detail.replace(/^Login needed: /, "") };
+      if (json) rows.push(row);
+      else console.log(formatLine(owner, row.state, row.detail));
+      continue;
+    }
+    if (!json) console.log(`\n ${owner}`);
+    for (const row of await ownerStatus(new GitHub(token, true), owner, all)) {
+      if (json) rows.push(row);
+      else console.log(formatRow(row));
+    }
+  }
+  if (json) console.log(JSON.stringify(rows, null, 2));
 }
 if (import.meta.main) {
   main().catch((error) => {

@@ -1,3 +1,3 @@
 interface:
   display_name: "Oneezy Migrate"
-  short_description: "Apply upstream skill migration notes across Justin's repos, or say nothing applies"
+  short_description: "Fix skill names a release dropped or renamed, and apply upstream migration notes, in every repo Justin works in"

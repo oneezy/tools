@@ -1,4 +1,3 @@
-// Every step builds a list of actions first; apply() executes them unless planning.
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -186,7 +185,6 @@ function write(a: Action): void {
       const current = lexists(a.path) ? fs.readFileSync(a.path) : null;
       if ((current ? toHash(current) : null) !== a.expectedHash) return changed();
     }
-    // planned as a new file: never over one that appeared since
     if (a.expectedHash === null && lexists(a.path)) throw new Error(`${a.path}: exists since planning; left alone`);
     const made = writeInstruction(a.path, a.payload as string | Buffer, a.backup ?? null, a.expectedHash);
     if (made && a.backup && made !== a.backup) {

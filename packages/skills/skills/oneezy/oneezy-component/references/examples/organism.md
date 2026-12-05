@@ -29,9 +29,6 @@ An organism does several jobs behind a small set of props, and each job is its o
 	 * @tags views, list, cards
 	 * @layout vertical
 	 */
-	// One Views piece: the same entries shown as a list or as cards, behind four props. Each view is its own file in
-	// this folder, and only the view in use is drawn. Its look is set from outside: `color`, `appearance`, `size` and
-	// `class` land on its box, and `card` sets each card's look, as the Accordion's `deleteButton` sets its Delete.
 	import type { Snippet } from 'svelte';
 	import { Component, ViewsCards, ViewsList, type ComponentProps } from '@layerd/ui';
 
@@ -83,7 +80,6 @@ An organism does several jobs behind a small set of props, and each job is its o
 	 * @tags views, list
 	 * @layout vertical
 	 */
-	// The Views list: one line per entry. Only the Views piece draws it.
 	import { Component, type ComponentProps, type ViewsProps } from '@layerd/ui';
 
 	export interface ViewsListProps extends ComponentProps {
@@ -120,8 +116,6 @@ An organism does several jobs behind a small set of props, and each job is its o
 	 * @tags views, cards
 	 * @layout horizontal
 	 */
-	// The Views cards: one card per entry, as many to a row as fit. Only the Views piece draws it. A card's look is a
-	// prop default (`card`), so the place that shows the cards can change it.
 	import { Component, type ComponentProps, type ViewsProps } from '@layerd/ui';
 
 	export interface ViewsCardsProps extends ComponentProps {
@@ -157,8 +151,6 @@ An organism does several jobs behind a small set of props, and each job is its o
 ## `packages/ui/src/lib/components/organisms/views/views.test.ts`
 
 ```ts
-// The Views piece: one set of entries shown as a list or as cards, through its props alone, and only the view in use
-// drawn.
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vite-plus/test';
 import Views from './views.svelte';

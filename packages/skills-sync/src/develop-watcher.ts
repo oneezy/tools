@@ -1,14 +1,3 @@
-// develop watch: the one Development watcher of a Library. The first terminal that runs it owns it: the watcher runs in
-// that terminal's foreground, prints there, and stops when that terminal closes (a hang-up, Ctrl+C or Ctrl+Break, or
-// its parent process gone). A later launch from any project finds the owner recorded beside projects.json, names it and
-// starts nothing. There is no detached process, no service and no takeover of a running watcher: a record whose owner
-// is gone, or has stopped beating, is simply stopped, and the next launch owns the watcher afresh.
-//
-// The watcher watches the Library's real root once, so an edit through any project's Source alias is one event at the
-// canonical path. After a quiet period it digests the build inputs; when they and the served selection are unchanged,
-// it does nothing. Otherwise it builds the Plugins the connected projects select (buildDevelopment writes only the
-// ones whose output differs, and keeps the last successful output when a build fails). Every start builds once, which
-// catches up on edits made while no watcher ran. Stopping leaves the builds and every project as they are.
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -196,7 +185,6 @@ export function runWatcher(lib: Library, options: WatchOptions): Promise<number>
       }
       const r = buildDevelopment(lib, { plugins });
       if (r.refused) {
-        // another build holds the lock: try again each beat until it ends; any other refusal waits for the next edit
         retry = r.refused.startsWith("another development build");
         if (!waiting) print(`${clock()} build refused: ${r.refused}`);
         waiting = retry;
@@ -229,7 +217,6 @@ export function runWatcher(lib: Library, options: WatchOptions): Promise<number>
       } catch {
         // the next beat tries again
       }
-      // a project set up or removed meanwhile changes what is served; setup writes its record last, so look each beat
       if (retry || servedPlugins(lib).plugins.join(",") !== last?.served) guarded();
     };
     // closing a console window is SIGHUP on Windows too; Ctrl+Break is SIGBREAK there
@@ -253,7 +240,6 @@ export function runWatcher(lib: Library, options: WatchOptions): Promise<number>
     try {
       close = watchSource(lib.root, isBuildInput, guarded, failed, options.delay);
     } catch (error) {
-      // no watch at all (the root gone, no watch handles left): stopped before anything started
       writeRecord(file, {
         ...record,
         state: "stopped",

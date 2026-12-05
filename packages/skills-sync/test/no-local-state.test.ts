@@ -1,9 +1,3 @@
-// A machine command keeps nothing of its own on the machine (ADR-0012): no library clone, no ~/.skills-sync, no
-// skills-sync.local.json, nothing remembered between runs. What an older version left there is reported, never read or
-// touched. The settings a machine takes come from the release's skills-sync.json on GitHub (which harnesses are served,
-// which plugins each gets); machine facts (the harnesses, the WSL distros) are detected on every run. An older flag on
-// a machine command is accepted, does nothing, and is named once on stderr. The CLI runs as a process on the pretend
-// machine (test/machine.ts) against the fake GitHub and the fake wsl.exe; the tests assert what a user sees.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -77,7 +71,6 @@ afterAll(async () => {
 });
 afterEach(() => {
   for (const m of machines.splice(0)) destroy(m);
-  // a test may have narrowed the release's config; every test starts from the fixture's own
   gh.fixture.contents![R17]["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1");
 });
 
@@ -115,7 +108,6 @@ const pluginWrite = (c: string[]) =>
 const notes = (r: { stdout: string }) => r.stdout.split("\n").filter((l) => l.startsWith(". note"));
 
 test("no run creates or changes ~/.skills-sync or a local file: sync, status, unlink and their --plan leave the home as it was but for the global files and what Codex itself writes", async () => {
-  // both CLIs on PATH and the library on the pretend GitHub: the whole sync runs, Codex's plugins included
   const m = machine({ clis: ["claude", "codex"] });
   githubClone(m, r17);
   const before = snapshot(m.home);
@@ -133,8 +125,6 @@ test("no run creates or changes ~/.skills-sync or a local file: sync, status, un
     assert.ok(r.status === 0 || args[0] === "status", `${args.join(" ")}: ${r.stderr}${r.stdout}`);
     assert.equal(r.stderr, "", args.join(" "));
   }
-  // unlink took the blocks and the hook entries away (the files held nothing else) and the plugins out of Codex's
-  // store, which is Codex's to keep as it likes; nothing else of the home moved
   assert.deepEqual(
     snapshot(m.home).filter((e) => !codexStore(e)),
     after.filter((e) => !codexStore(e) && !GLOBALS.some((g) => e.startsWith(g))),
@@ -150,7 +140,6 @@ test("an existing ~/.skills-sync is reported by sync and status as a leftover an
   const m = machine();
   const link = oldLibraryLink(m);
   const target = linkTarget(link)!;
-  // the PC: the old tool pointed ~/.skills-sync at the working checkout, whose answers file update/refresh/add still use
   oldLocalFile(m, { dev: path.join(m.base, "dev"), projects: ["app"] });
   const local = path.join(link, "skills-sync.local.json");
   const CHECKOUT =
@@ -164,9 +153,7 @@ test("an existing ~/.skills-sync is reported by sync and status as a leftover an
     notes(r).some((l) => l.includes(`${link} -> ${target}`) && l.includes(`(${CHECKOUT})`)),
     r.stdout,
   );
-  // the checkout's local file is the library commands' there, not a leftover: no line of its own
   assert.ok(!notes(r).some((l) => l.includes(local)), r.stdout);
-  // the checkout and its file as they were; the home gained only the global files (no link is ever followed into it)
   assert.deepEqual(snapshot(target), libraryBefore);
   assert.deepEqual(added(homeBefore, snapshot(m.home)), GLOBALS);
   assert.equal(linkTarget(link), target);
@@ -180,12 +167,10 @@ test("an existing ~/.skills-sync is reported by sync and status as a leftover an
   const text = await cli(m, ["status"]);
   assert.ok(text.stdout.includes(`. ${link} (link -> ${target}) is ${CHECKOUT}\n`), text.stdout);
   assert.ok(!text.stdout.includes(local), text.stdout);
-  // --quiet: the notes are neither changes nor problems, so a session start prints nothing about them
   const quiet = await cli(m, ["--quiet"]);
   assert.equal(quiet.stdout + quiet.stderr, "");
   assert.deepEqual(snapshot(target), libraryBefore);
 
-  // a link to something that is not a library: the link is the leftover, nothing else
   const m3 = machine();
   const elsewhere = path.join(m3.base, "elsewhere");
   fs.mkdirSync(elsewhere, { recursive: true });
@@ -199,7 +184,6 @@ test("an existing ~/.skills-sync is reported by sync and status as a leftover an
   );
   assert.equal(j3.oldLocalFile, null);
 
-  // the clone itself at ~/.skills-sync, the old answers file inside: two leftovers
   const m2 = machine();
   const clone = path.join(m2.home, ".skills-sync");
   write(path.join(clone, "skills-lock.json"), JSON.stringify({ version: 1, skills: {} }) + "\n");
@@ -268,7 +252,6 @@ for (const [name, line] of [
       "the release was read",
     );
     assert.ok(r.stdout.includes("CLAUDE.md") && r.stdout.includes("AGENTS.md"), r.stdout);
-    // the warning is stderr's alone: --json stays parseable, --quiet stays quiet on stdout
     const j = await cli(m, [...args, "--json"]);
     assert.equal(j.status, 0, j.stderr);
     assert.equal(j.stderr, ignored(...flags));
@@ -294,14 +277,11 @@ test("the ignored line names every older flag once, in the order given, and a li
   ]);
   assert.equal(r.stderr, ignored("-y", "--agents", "--no-wsl", "--watch", "--ask", "--no-remember"));
   assert.ok(r.json, r.stdout);
-  // the Brain block's flags are retired the same way: accepted, a value skipped, named once
   const brain = await cli(m, ["status", "--json", "--no-entrypoints", "--adoption-file", "links.json"]);
   assert.equal(brain.stderr, ignored("--no-entrypoints", "--adoption-file"));
   assert.ok(brain.json, brain.stdout);
-  // --plan, --json, --quiet and --library are the machine commands' own
   const own = await cli(m, ["--plan", "--json", "--quiet", "--library", "oneezy/skills"]);
   assert.equal(own.stderr, "");
-  // a library command keeps its flags and says nothing about them; it looks for a checkout, never clones one
   const library = await cli(m, ["check", "--no-pull", "--json"]);
   assert.notEqual(library.status, 0);
   assert.ok(!library.stderr.includes("ignored:"), library.stderr);
@@ -310,7 +290,6 @@ test("the ignored line names every older flag once, in the order given, and a li
 });
 
 test("the settings come from the release's skills-sync.json at its commit: the catalog name, the harnesses served, the plugins each gets; a harness the config leaves out gets one note and nothing else", async () => {
-  // the fixture's config is the real file's shape and validates against the shipped schema, machines key included
   const narrowed = fixtureConfig("oneezy/skills", "0.43.1", {
     machines: { harnesses: ["claude-code"], plugins: { codex: ["oneezy"], "*": ["oneezy", "play"] } },
   });
@@ -350,7 +329,6 @@ test("the settings come from the release's skills-sync.json at its commit: the c
     JSON.stringify(status.lines),
   );
 
-  // and Codex's form takes that list: with the config naming one plugin for Codex, one is installed and nothing else
   gh.fixture.contents![R17]["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
     machines: { plugins: { codex: ["play"] } },
   });
@@ -370,7 +348,6 @@ test("the settings come from the release's skills-sync.json at its commit: the c
     ["play@oneezy-skills"],
   );
 
-  // what a form sees, through the one function: the release's plugins narrowed per harness, sorted by id
   const release = parseRelease("oneezy/skills", r17.tag, r17.commit, Buffer.from(JSON.stringify(r17.json)));
   const ids = (list: Array<{ id: string }>) => list.map((p) => p.id);
   assert.deepEqual(ids(pluginsFor(release, "codex")), ["matt-pocock", "oneezy", "play"], "no config: every plugin");
@@ -386,7 +363,6 @@ test("the settings come from the release's skills-sync.json at its commit: the c
   );
   assert.equal(catalogOf(release), "other-lib");
   assert.deepEqual(ids(pluginsFor(release, "codex")), ["play"], "an id the release does not ship is nothing");
-  // read leniently: a key of the wrong shape counts as absent, a config that is not an object is none
   assert.deepEqual(parseConfig(JSON.stringify({ machines: { harnesses: "codex", plugins: ["x"] } })), {
     catalog: null,
     harnesses: null,
@@ -437,7 +413,6 @@ test("a release config with keys this version does not know syncs: exit 0, nothi
   const plan = await cli(m, ["--plan"]);
   assert.equal(plan.status, 0, plan.stderr);
   assert.equal(plan.stderr, "");
-  // read as leniently as the rest: a renderings key of another shape is absent, an entry that is not a string dropped
   assert.deepEqual(parseConfig(JSON.stringify({ renderings: ["x"], machines: {} })), {
     catalog: null,
     harnesses: null,
@@ -495,7 +470,6 @@ test("on Windows the machine sync runs itself inside every WSL distro through np
     ),
     r.stdout,
   );
-  // the flags travel: --plan plans there too, --json and --quiet are passed along, and --json carries each run
   const plan = await cli(m, ["--plan", "--json", "--quiet"]);
   assert.equal(plan.status, 0, plan.stderr);
   assert.deepEqual(
@@ -511,18 +485,15 @@ test("on Windows the machine sync runs itself inside every WSL distro through np
     ],
   );
   assert.equal(s.wsl[0].output, JSON.stringify({ plan: true, actions: [] }));
-  // --library travels too: each distro syncs against the release repo the host was given
   const other = await cli(m, ["--quiet", "--library", "acme/skills"]);
   assert.deepEqual(
     other.wsl.map((w) => w[1]),
     [`${command} --quiet --library acme/skills`, `${command} --quiet --library acme/skills`],
   );
-  // SKILLS_SYNC_WSL_BIN names another command inside the distro (a development build)
   const own = await cli(m, ["--quiet"], {
     SKILLS_SYNC_WSL_BIN: "node /mnt/v/dev/tools/packages/skills-sync/dist/src/cli.js",
   });
   assert.deepEqual(own.wsl[0], ["Ubuntu", "node /mnt/v/dev/tools/packages/skills-sync/dist/src/cli.js sync --quiet"]);
-  // a sync that fails in a distro is one red line and exit 1; the machine's own sync still ran
   const failed = await cli(m, [], { FAKE_WSL_FAIL: "Ubuntu" });
   assert.equal(failed.status, 1, failed.stderr);
   assert.ok(
@@ -535,7 +506,6 @@ test("on Windows the machine sync runs itself inside every WSL distro through np
     failed.stdout,
   );
   assert.ok(failed.stdout.includes("0 changed, 4 already right, 1 left alone"), failed.stdout);
-  // not from the cloud (a Linux container), not for status, not for unlink
   for (const [args, env] of [
     [["--quiet"], CLOUD],
     [["status"], {}],
@@ -544,14 +514,13 @@ test("on Windows the machine sync runs itself inside every WSL distro through np
     const other = await cli(m, [...args], env);
     assert.deepEqual(other.wsl, [], args.join(" "));
   }
-  // a line of wsl.exe's that is not a distro name (a message: distro names have no whitespace) is never run as one
+  // wsl.exe may list a message; distro names have no whitespace
   const chatty = machine({ wsl: ["Ubuntu", "Windows Subsystem for Linux has no installed distributions."] });
   const c = await cli(chatty, ["--quiet"]);
   assert.deepEqual(
     c.wsl.map((w) => w[0]),
     ["Ubuntu"],
   );
-  // a machine without WSL (every non-Windows host, a PC without distros) fans out to nothing
   const none = machine();
   const plain = await cli(none, []);
   assert.equal(plain.status, 0, plain.stderr);
@@ -569,6 +538,5 @@ test("in the cloud, the setup line's old flags are named once and the blocks are
   for (const h of ["claude-code", "codex"] as const)
     assert.ok(read(globalFile(m, h)).includes("skills-sync:skills:start"));
   assert.deepEqual(snapshot(library), before);
-  // the cloud reads the release for the block's text alone, and only reads
   assert.ok(r.requests.length > 0 && r.requests.every((q) => q.method === "GET"), JSON.stringify(r.requests));
 });

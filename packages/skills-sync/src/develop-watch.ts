@@ -1,7 +1,3 @@
-// Watching the Library's source: one recursive watch on the Library root, events outside the source folders dropped by
-// path, a quiet period (debounce) before anything runs, and digests of the source that tell an edit apart from a save
-// that changed nothing. Two watchers use it: `develop --watch`, which keeps the loose-skill links in step, and the
-// Development watcher (develop-watcher.ts), which rebuilds the Development builds.
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";

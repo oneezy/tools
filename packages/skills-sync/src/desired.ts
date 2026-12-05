@@ -1,13 +1,3 @@
-// One form per harness (ADR-0007): the plugin form wherever the harness has a plugin route, the loose-skill form only
-// where it has none. Claude Code gets the account plugins claude.ai delivers, Codex the library's marketplace from
-// GitHub, Hermes the library's plugins straight from GitHub (hermes plugins install owner/repo/path, oneezy/skills#68
-// said go). Goose is dropped. desired() turns the release and the probe into the plan sync applies: a note for what an
-// older version left on the machine, then per harness the managed block in its global instructions file (ADR-0011;
-// its text is the tool's pointer to /oneezy-agents, written with or without the release), a cleanup line for every block an older skills-sync left in a
-// repository, and, outside the cloud, the session hook entry in its user hooks file (ADR-0010) and whatever the
-// harness's form module in src/forms/ asks for. The release's
-// skills-sync.json (ADR-0012) says which harnesses are served and which plugins each gets; pluginsFor() is the one place
-// a form reads its plugin list. --plan and apply share this one code path; only apply() differs.
 import { blockAction, leftoverTemps } from "./block.js";
 import type { GitHub } from "./github.js";
 import { hookActions } from "./hooks.js";
@@ -160,7 +150,7 @@ export async function desired(
           `the block lives only in ${state.harness.name}'s global file now`,
       });
     if (machine.cloud) continue;
-    // the session hook is a PC and WSL thing (ADR-0010): a cloud session never reads user hooks
+    // a cloud session never reads user hooks
     if (state.hook) for (const a of hookActions(state.harness, state.hook)) report.add(a);
     const form = forms[id];
     if (!form) continue;

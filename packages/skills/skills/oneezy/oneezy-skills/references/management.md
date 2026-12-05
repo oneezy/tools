@@ -1,9 +1,31 @@
-# Creator and management actions
+# Plugin management per harness
 
-1. **Inventory.** Read the packaged capability contract, catalog and host adapter. Identify the exact destination, source owner, saved release, installed version, existing work and current action help/schema. The canonical sync tool generates packages (library commands) and, on a machine, brings each harness to its one form (Claude Code account plugins, Codex and Hermes plugins from GitHub), the one global skills block and the one session-hook entry, removing only its own leftover links. Reuse those workflows. Resolve duplicate/stale standalone skills independently of bundled plugins.
-2. **Load.** Skill authoring loads actual skill-creator plus writing-for-agents. Plugin authoring/update loads actual Plugin Creator create-plugin/update-plugin when exposed. ChatGPT discovery/connection loads actual Plugin Management plugin-management. On Claude/Codex load those skills only if present; use the verified local CLI for a local install/update instead of inventing a skill or cloud upload command.
-3. **Act.** Follow the host adapter’s ordered native API/CLI route, then another supported route only for absent/technical capability failure. Make the actual structured tool call or shell command. Installing dependencies is limited to this authorized request; a missing connection can be suggested and held while independent destinations proceed. Explicit user-only calls, access denials, acceptance prompts and permission gates stop that destination. No repeated failed attempts or alternate-writer bypass.
-4. **Scope.** Authoring changes repository source; packaging runs canonical build --artifacts after checks; sync applies the harness forms, the global block and the hook entry; CLI installation/update targets only the named local host/plugin/scope; eligible account upload uses exact backend ID and expected release. A review/no-publication request performs source/build/test and holds installation/upload. No default blanket installs, permission changes, duplicate deletion, main promotion or cloud updates.
-5. **Verify.** Source: tests and canonical check. Package: manifest, dependencies, archive hash and file inventory. Local install/update: CLI result, list/details or loaded inventory, version/cache and fresh session. Account update: returned release and get_plugin_files readback, then fresh chat loading/behavior. A mention or loaded instruction satisfies none of these action checks. Report each destination as executed/verified, held, unsupported or failed, with exact blockers.
+For a request to install, update or connect a plugin through a harness's own command, or to check one delivery. A plain sync needs none of this: the tool installs the library's plugins itself.
 
-For a brief capture dependency, call oneezy-brain and its reusable connector workflow. Do not insert an alternate capture writer in a brief prompt. A standalone cloud Meeting refresh or retirement needs its own exact skill identity and supported delivery action; updating the Oneezy plugin alone leaves it stale.
+Before acting, read the CLI's current `--help` and list what is installed; the help wins where it differs from the routes below. Make the actual structured tool call or shell command. Each destination is done when the action ran and its readback agrees: the list or details, the returned version, and a fresh session's loaded skills. Report each one as verified, held, unsupported or failed.
+
+Install or connect only what this request needs. Leave sharing, permissions, schedules and unrelated plugins as they are. Delete a duplicate, promote `main` or update a cloud plugin only when this request asks for it. A stale standalone skill is resolved on its own, apart from the plugin that bundles it. A review-only request holds every install and upload. Packaging for an upload is `build --artifacts --repo packages/skills` after the checks pass; a package is verified by its manifest, dependencies, archive hash and file inventory.
+
+## Claude Code
+
+- Justin's machines take their Claude Code plugins from the claude.ai account, as `<id>@synced`. A CLI install of the same name hides the account copy, so install a library plugin through the CLI only on a machine that does not run Skills Sync.
+- `/plugin` is the panel inside an interactive session. It is not a shell command and does not exist under `claude -p`. In a shell, use `claude plugin`.
+- Inspect: `claude plugin list --json`, `claude plugin details <id>`, `claude plugin marketplace list`.
+- Install: `claude plugin marketplace add <source>` only when the marketplace is missing, then `claude plugin install <plugin>@<marketplace> --scope <scope> --json`.
+- Update: `claude plugin update <id> --scope <its current scope> --json`. Refresh only the marketplace you name; an update with no marketplace name refreshes all of them.
+- Claude Code's command-acceptance and workspace-trust prompts are Justin's to answer: a prompt stops that destination. Never pass `--yes` or an accept flag to skip one.
+
+## Codex CLI
+
+- `/plugins` is the browser inside an interactive session. In a shell, use `codex plugin`.
+- Inspect: `codex plugin list --json`, `codex plugin marketplace list`.
+- Install: `codex plugin marketplace add <source>` only when the marketplace is missing, then `codex plugin add <plugin>@<marketplace> --json`.
+- Update: Codex has no `codex plugin update`. Refresh a Git marketplace with `codex plugin marketplace upgrade <name>` when the help offers it, then run `codex plugin add` for the plugin again.
+- Keep `allow_implicit_invocation: false` wherever a skill's `agents/openai.yaml` sets it.
+
+## ChatGPT account plugins
+
+- Only Plugin Creator, inside ChatGPT or on a Codex host that exposes it, writes an account plugin. No terminal command, `npx` run, Claude Code or Codex CLI, or local link uploads one. Where Plugin Creator is missing, report cloud delivery unavailable.
+- Updating the library's plugins follows `references/chatgpt-update.md`.
+- Discovering or connecting a plugin uses Plugin Management: `search_plugins` (its results are not exhaustive), `get_plugin_dependencies`, and `suggest_plugins` for a required plugin that is missing. Justin completes the connection himself. Change a plugin's permissions only when he asks for that change.
+- A skill uploaded to the account on its own, outside a plugin, is not refreshed by updating the plugin. It needs its own update or removal.

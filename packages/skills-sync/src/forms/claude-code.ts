@@ -1,14 +1,3 @@
-// Claude Code's form: the account plugins claude.ai delivers as <id>@synced (ADR-0007). The tool installs nothing on
-// Claude Code any more; this form takes away what hides or duplicates an account plugin, and only once that plugin is
-// verified present on this machine: listed by claude itself (not read from its folders), switched on, its skills read.
-// Then, per account plugin the release lists: the same-named plugin the tool installed earlier from the library's
-// marketplace goes (a CLI-installed plugin outranks the account one, so it hides it), then every loose link in
-// ~/.claude/skills whose name is one of its skills and that points at a library copy, or at nothing. A link to somewhere
-// else and a real skill folder are the user's: named, never removed. A plugin the release lists that the account does
-// not deliver yet keeps whatever it has today and is a manual step at claude.ai. Plugins from other marketplaces and
-// other account plugins are never touched. The library's marketplace registration goes with the last plugin the tool
-// installed from it. Plugin commands run here through install.ts's drivers, outside --plan, and come back as uninstall
-// actions; the link removals come back as remove actions for apply().
 import os from "node:os";
 import { catalogOf, pluginsFor, type FormFn } from "../desired.js";
 import { lexists } from "../fs.js";
@@ -47,8 +36,6 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
 
   const catalog = catalogOf(release);
   const mine = state.installed.filter((p) => p.marketplace === catalog);
-  // the release plugins this harness gets (the release's config may narrow them), switched on at the account: where
-  // Claude Code loads the library's skills from
   const listed = pluginsFor(release, state.harness.id).map((p) => p.id);
   const delivered = new Map<string, AccountPlugin>();
   for (const p of state.synced) if (listed.includes(p.id) && p.enabled) delivered.set(p.id, p);
@@ -61,7 +48,6 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
       folders: state.folders.filter((f) => account.skills.includes(f.name)),
     }));
 
-  // claude listed nothing (missing, or it cannot list): the account plugins were read from their folders, unverified
   const file = state.cli;
   if (state.note || !file) {
     if (work.some((w) => w.plugin || w.links.length))
@@ -80,7 +66,7 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
     const tag = `${w.account.id}@synced`;
     if (!w.plugin && !w.links.length && !w.folders.length) continue;
     if (!w.account.skills.length) {
-      // listed, but its folder holds no skill (a download still finishing): not verified, nothing goes for it
+      // an account plugin folder with no skill yet is a download still finishing
       if (w.plugin || w.links.length)
         out.push({
           kind: "conflict",
@@ -123,20 +109,18 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
       });
   }
 
-  // the registration goes with the last plugin the tool installed from the marketplace: claude's remove takes the
-  // marketplace's plugins with it, so never while one the account does not deliver yet stays
+  // claude's marketplace remove takes the marketplace's plugins with it
   if (mine.length && mine.every((p) => gone.has(`${p.id}@${p.marketplace}`)))
     out.push(...marketplace(state, run, catalog, plan));
 
-  // claude listed fine and not one account plugin: the sync itself is off, not a plugin (a token or API-key sign-in,
-  // syncClaudeAiPlugins: false, a Claude Code older than 2.1.273), so one line, not one per plugin
+  // no account plugin at all: the sync is off (a token or API-key sign-in, syncClaudeAiPlugins: false,
+  // or a Claude Code older than 2.1.273)
   if (!state.synced.length)
     out.push({
       kind: "note",
       path: state.harness.name,
       note: "claude lists no account plugins; check it is logged in with the claude.ai account and that syncClaudeAiPlugins is not off",
     });
-  // what the account does not deliver yet keeps whatever it has today; switching it on is a click at claude.ai
   else
     for (const id of listed)
       if (!delivered.has(id))

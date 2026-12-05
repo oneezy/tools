@@ -1,10 +1,3 @@
-// Ordinary sync and release packaging beside Development projects (tools#215), through the built CLI on a pretend
-// machine with both Harness adapters switched on for the test. The machine has a Library with the Plugin play, two
-// Development projects (a and b) and an ordinary one (plain); Claude Code gets the released play from the claude.ai
-// account (play@synced), Codex from the library's GitHub marketplace, which sync itself installs. Each test asserts what
-// a chat in each project would load (the fake claude's `plugin details`, the fake codex's `debug prompt-input`), the
-// Harness commands the tool ran, the files on disk and the exit codes. Nothing here is a real Harness or a real
-// release: that proof is #217's runbook (notes/215-sync.md).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -104,7 +97,7 @@ function machine(options: { account?: boolean } = {}) {
   const loads = (cwd: string) => {
     const claude = /Source: (\S+)/.exec(fake("claude", cwd, ["plugin", "details", "play"]))?.[1];
     const codex = [
-      // the inventory is JSON, so read its text before splitting paths: escaped Windows backslashes come doubled
+      // read the JSON before splitting paths: escaped Windows backslashes come doubled
       ...(JSON.parse(fake("codex", cwd, ["-C", cwd, "debug", "prompt-input"])) as { content: { text: string }[] }[])
         .flatMap((x) => x.content.map((c) => c.text))
         .join("\n")
@@ -131,7 +124,6 @@ const writes = (r: Run) =>
 
 test("sync beside two Development projects: they keep the development copies, the ordinary project gets the released ones, and the development copies stay installed and off elsewhere", async () => {
   const { a, b, plain, sync, develop, loads } = machine();
-  // a is set up before sync has installed anything for Codex: the release copy sync adds afterwards must not compete
   const setupA = await develop(a, ["setup", "play", "--repo", path.join(a, "..", "..", "library")]);
   assert.equal(setupA.status, 0, setupA.stdout + setupA.stderr);
 
@@ -165,7 +157,6 @@ test("switch-off after sync gives the project its released copies back, keeps th
   assert.equal((await sync()).status, 0);
   for (const p of [a, b]) assert.equal((await develop(p, ["setup", "play", "--repo", lib])).status, 0);
   const settings = path.join(a, ".claude", "settings.local.json");
-  // a person's own local setting, written after setup: switch-off keeps it
   const s = JSON.parse(fs.readFileSync(settings, "utf8"));
   fs.writeFileSync(settings, JSON.stringify({ ...s, permissions: { allow: ["Bash(ls)"] } }, null, 2) + "\n");
 
@@ -180,7 +171,6 @@ test("switch-off after sync gives the project its released copies back, keeps th
   assert.deepEqual(loads(plain), RELEASED);
   assert.deepEqual(JSON.parse(fs.readFileSync(settings, "utf8")), { permissions: { allow: ["Bash(ls)"] } });
   assert.equal(fs.existsSync(path.join(a, ".codex")), false);
-  // the released Plugins stay installed, and so do b's development copies
   const codexIds = (JSON.parse(fake("codex", m.home, ["plugin", "list", "--json"])).installed as { pluginId: string }[])
     .map((p) => p.pluginId)
     .sort();
@@ -225,7 +215,6 @@ test("a development copy someone switched on for every project: sync names it re
   const { m, lib, a, plain, sync, develop, loads, fake } = machine();
   assert.equal((await sync()).status, 0);
   assert.equal((await develop(a, ["setup", "play", "--repo", lib])).status, 0);
-  // a `codex plugin add` from outside the adapter switches the copy on in the user config
   fake("codex", m.home, ["plugin", "add", `play@${CODEX_DEV}`, "--json"]);
   assert.deepEqual(loads(plain).codex, [`play-hi from ${CODEX_DEV}`, "play-unslop from oneezy-skills"]);
 
@@ -262,7 +251,6 @@ test("failure recovery: a sync that cannot list or install leaves the Developmen
   assert.deepEqual(loads(a), DEVELOPMENT);
   assert.deepEqual(loads(plain), RELEASED);
 
-  // b selects oneezy, whose first build fails: nothing is activated there, and b keeps what sync gave it
   write(path.join(lib, "skills", "oneezy", "hello", "SKILL.md"), "no frontmatter\n");
   const failed = await develop(b, ["setup", "oneezy", "--repo", lib]);
   assert.equal(failed.status, 1, failed.stdout);
@@ -299,7 +287,6 @@ test("release packaging beside Development projects: build --plugins --catalogs 
     before,
     "the development output, both projects and the Harness homes are untouched",
   );
-  // the release catalogs point at plugins/, never at the development builds
   for (const file of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"])
     assert.doesNotMatch(fs.readFileSync(path.join(lib, ...file.split("/")), "utf8"), /dist\/development|development/);
   assert.deepEqual(loads(a), DEVELOPMENT);
@@ -328,7 +315,6 @@ test("the release build refuses a Hermes rendering that overlaps the development
     }
     assert.deepEqual(snapshot(dev), before, hermes);
   }
-  // dist/hermes beside it is fine
   write(
     path.join(lib, "skills-sync.json"),
     JSON.stringify({ ...config, renderings: { hermes: "dist/hermes" } }, null, 2) + "\n",

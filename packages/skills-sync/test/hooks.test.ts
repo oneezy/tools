@@ -1,13 +1,8 @@
-// The session hook (ADR-0010) as sync writes it on the pretend machine: one entry per harness in Claude Code's
-// settings.json and Codex's hooks.json, known by its command; every other entry and key byte for byte as it was; the old
-// sync-dev.sh entry gone only once the new one is in; Codex's trust read from config.toml and the manual step named
-// while it is missing; --plan writes nothing. The CLI runs as a process against the fake GitHub; the assertions are on
-// the files, the printed lines, --json and exit codes.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, test } from "vite-plus/test";
-import { CODEX_RETRUST_STEP, CODEX_TRUST_STEP, HOOK_COMMAND } from "../src/hooks.js";
+import { CODEX_RETRUST_STEP, CODEX_TRUST_STEP, LEGACY_HOOK_COMMAND } from "../src/hooks.js";
 import { startFakeGithub, type FakeGithub } from "./fixtures/fake-github/fake-github.mjs";
 import {
   cli,
@@ -18,6 +13,7 @@ import {
   hookEntry,
   hooksFile,
   names,
+  ownGroup,
   pretendMachine,
   snapshot,
   write,
@@ -31,11 +27,6 @@ interface ActionJson {
 }
 
 const CLOUD = { CLAUDE_CODE_REMOTE: "true" };
-const OWN_CLAUDE = { matcher: "startup|resume", hooks: [{ type: "command", command: HOOK_COMMAND, timeout: 120 }] };
-const OWN_CODEX = {
-  matcher: "startup|resume",
-  hooks: [{ type: "command", command: HOOK_COMMAND, statusMessage: "Skills Sync", timeout: 120 }],
-};
 const OLD = 'bash "$HOME/.claude/hooks/sync-dev.sh"';
 
 let gh: FakeGithub;
@@ -75,9 +66,9 @@ test("sync writes one session hook entry per harness, in the shape each harness 
   const codex = hooksFile(m, "codex");
   const r = await cli(m, []);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(parse(claude).hooks.SessionStart, [OWN_CLAUDE]);
-  assert.deepEqual(parse(codex).hooks.SessionStart, [OWN_CODEX]);
-  // a new file is written the way the harnesses write theirs: two spaces, a trailing newline
+  assert.deepEqual(parse(claude).hooks.SessionStart, [ownGroup(m, "claude-code")]);
+  assert.deepEqual(parse(codex).hooks.SessionStart, [ownGroup(m, "codex")]);
+  // the harnesses write their JSON with two spaces and a trailing newline
   for (const file of [claude, codex]) {
     assert.equal(read(file), JSON.stringify(JSON.parse(read(file)), null, 2) + "\n");
     assert.ok(
@@ -96,19 +87,98 @@ test("sync writes one session hook entry per harness, in the shape each harness 
   ]);
 });
 
-test("the tool knows its entry by its command, whatever the version suffix, the npx flag or its place in the list: no second entry", async () => {
+test("an older form of the tool's entry (the npx line up to 0.17, a pinned version, another timeout, a commandWindows) is rewritten where it stands: no second entry, its other keys and every other entry kept", async () => {
   const m = machine();
-  const claude = hookEntry(m, "claude-code", "npx -y @oneezy/skills-sync@0.8.0 hook");
-  hookEntry(m, "codex", 'echo "first"');
-  const codex = hookEntry(m, "codex", "npx --yes @oneezy/skills-sync hook", {
-    hooks: [{ type: "command", command: "npx --yes @oneezy/skills-sync hook" }],
+  hookEntry(m, "claude-code", "echo first");
+  const claude = hookEntry(m, "claude-code", "npx -y @oneezy/skills-sync@0.8.0 hook", {
+    matcher: "startup|resume",
+    hooks: [
+      { type: "command", command: "echo beside" },
+      { type: "command", command: "npx -y @oneezy/skills-sync@0.8.0 hook", timeout: 30, comment: "mine" },
+    ],
   });
-  const texts = [read(claude), read(codex)];
+  hookEntry(m, "claude-code", "echo last");
+  hookEntry(m, "codex", "echo first");
+  const codex = hookEntry(m, "codex", LEGACY_HOOK_COMMAND, {
+    matcher: "startup|resume",
+    hooks: [
+      {
+        type: "command",
+        command: LEGACY_HOOK_COMMAND,
+        commandWindows: `npx.cmd ${LEGACY_HOOK_COMMAND.slice(4)}`,
+        statusMessage: "Skills Sync",
+        timeout: 120,
+      },
+    ],
+  });
+  const claudeBefore = parse(claude).hooks.SessionStart;
+  const codexBefore = parse(codex).hooks.SessionStart;
   const r = await cli(m, ["--json"]);
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual([read(claude), read(codex)], texts);
-  assert.deepEqual(actions(r.json, claude), [["skip", "session hook current"]]);
-  assert.equal(parse(codex).hooks.SessionStart.length, 2);
+  assert.deepEqual(actions(r.json, claude), [["write", "session hook updated"]]);
+  assert.deepEqual(actions(r.json, codex), [
+    ["write", "session hook updated"],
+    ["note", CODEX_TRUST_STEP],
+  ]);
+  const want = (harness: "claude-code" | "codex") => (ownGroup(m, harness).hooks as unknown[])[0] as object;
+  assert.deepEqual(parse(claude).hooks.SessionStart, [
+    claudeBefore[0],
+    {
+      matcher: "startup|resume",
+      hooks: [
+        { type: "command", command: "echo beside" },
+        { ...want("claude-code"), comment: "mine" },
+      ],
+    },
+    claudeBefore[2],
+  ]);
+  assert.deepEqual(parse(codex).hooks.SessionStart, [codexBefore[0], ownGroup(m, "codex")]);
+  const expected = { hooks: { SessionStart: structuredClone(codexBefore) } };
+  (expected.hooks.SessionStart[1] as { hooks: unknown[] }).hooks[0] = want("codex");
+  assert.equal(read(codex), JSON.stringify(expected, null, 2) + "\n");
+  const again = await cli(m, ["--json"]);
+  assert.deepEqual(actions(again.json, claude), [["skip", "session hook current"]]);
+  assert.deepEqual(actions(again.json, codex), [
+    ["skip", "session hook current"],
+    ["note", CODEX_TRUST_STEP],
+  ]);
+});
+
+test("Codex: a legacy entry the person trusted is rewritten in place, so its trust is for another form now: the review-again step, and status calls the older entry red until then", async () => {
+  const m = machine();
+  const codex = hookEntry(m, "codex", "echo first");
+  hookEntry(m, "codex", LEGACY_HOOK_COMMAND, {
+    matcher: "startup|resume",
+    hooks: [{ type: "command", command: LEGACY_HOOK_COMMAND, statusMessage: "Skills Sync", timeout: 120 }],
+  });
+  const config = codexTrust(m, 1);
+  const toml = read(config);
+  const before = await cli(m, ["status", "--json"]);
+  const hook = (j: Record<string, unknown> | null) =>
+    (j as { harnesses: Record<string, { hook: Record<string, unknown> }> }).harnesses.codex.hook;
+  assert.deepEqual(hook(before.json), { file: codex, present: true, current: false, trusted: true, trust: "trusted" });
+  assert.ok(
+    !((before.json as { manualSteps: Array<{ id: string }> }).manualSteps ?? []).some((s) => s.id === "codex-trust"),
+    before.stdout,
+  );
+  const text = await cli(m, ["status"]);
+  assert.ok(lines(text.stdout).includes(`! older session hook in ${codex}; run sync`), text.stdout);
+  const r = await cli(m, ["--json"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(actions(r.json, codex), [
+    ["write", "session hook updated"],
+    ["note", CODEX_RETRUST_STEP],
+  ]);
+  const groups = parse(codex).hooks.SessionStart;
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups[1], ownGroup(m, "codex"));
+  assert.equal(read(config), toml);
+  const after = await cli(m, ["status", "--json"]);
+  assert.deepEqual(hook(after.json), { file: codex, present: true, current: true, trusted: false, trust: "changed" });
+  assert.ok(
+    (after.json as { manualSteps: Array<{ id: string }> }).manualSteps.some((s) => s.id === "codex-trust"),
+    after.stdout,
+  );
 });
 
 test("every other entry and key stays byte for byte: a foreign SessionStart group, another event, custom keys, the file's own indentation, line endings and missing trailing newline", async () => {
@@ -124,7 +194,6 @@ test("every other entry and key stays byte for byte: a foreign SessionStart grou
     },
     theme: "dark",
   };
-  // four spaces, CRLF, no trailing newline
   write(claude, JSON.stringify(claudeDoc, null, 4).replace(/\n/g, "\r\n"));
   const codexDoc = {
     description: "my hooks",
@@ -133,23 +202,21 @@ test("every other entry and key stays byte for byte: a foreign SessionStart grou
       Stop: [{ hooks: [{ type: "command", command: "echo stop" }] }],
     },
   };
-  // tabs, a trailing newline
   write(codex, JSON.stringify(codexDoc, null, "\t") + "\n");
   const r = await cli(m, []);
   assert.equal(r.status, 0, r.stderr);
-  const expectedClaude = structuredClone(claudeDoc);
-  expectedClaude.hooks.SessionStart.push(OWN_CLAUDE);
+  const expectedClaude = structuredClone(claudeDoc) as { hooks: { SessionStart: unknown[] } };
+  expectedClaude.hooks.SessionStart.push(ownGroup(m, "claude-code"));
   assert.equal(read(claude), JSON.stringify(expectedClaude, null, 4).replace(/\n/g, "\r\n"));
-  const expectedCodex = structuredClone(codexDoc);
-  expectedCodex.hooks.SessionStart.push(OWN_CODEX);
+  const expectedCodex = structuredClone(codexDoc) as { hooks: { SessionStart: unknown[] } };
+  expectedCodex.hooks.SessionStart.push(ownGroup(m, "codex"));
   assert.equal(read(codex), JSON.stringify(expectedCodex, null, "\t") + "\n");
-  // the foreign group kept its place (Codex trusts a hook by its index); ours is last
+  // Codex trusts a hook by its index, so the foreign group keeps its place
   assert.equal((parse(codex).hooks.SessionStart[0] as { hooks: { command: string }[] }).hooks[0].command, "echo codex");
 });
 
 test("the old sync-dev.sh entry goes in the same run, after the new entry was written and read back; a foreign handler in its group stays, a group of its own goes", async () => {
   const m = machine();
-  // Claude Code: the old handler shares a group with another one, and a foreign group follows
   const claude = hookEntry(m, "claude-code", OLD, {
     matcher: "startup|resume",
     hooks: [
@@ -158,7 +225,6 @@ test("the old sync-dev.sh entry goes in the same run, after the new entry was wr
     ],
   });
   hookEntry(m, "claude-code", "echo foreign");
-  // Codex: the old handler alone in its group
   const codex = hookEntry(m, "codex", OLD);
   const r = await cli(m, ["--json"]);
   assert.equal(r.status, 0, r.stderr);
@@ -169,11 +235,10 @@ test("the old sync-dev.sh entry goes in the same run, after the new entry was wr
   assert.deepEqual(parse(claude).hooks.SessionStart, [
     { matcher: "startup|resume", hooks: [{ type: "command", command: "echo keep-me" }] },
     { matcher: "startup|resume", hooks: [{ type: "command", command: "echo foreign", timeout: 30 }] },
-    OWN_CLAUDE,
+    ownGroup(m, "claude-code"),
   ]);
-  assert.deepEqual(parse(codex).hooks.SessionStart, [OWN_CODEX]);
+  assert.deepEqual(parse(codex).hooks.SessionStart, [ownGroup(m, "codex")]);
   assert.ok(!read(claude).includes("sync-dev.sh") && !read(codex).includes("sync-dev.sh"));
-  // the next run has nothing to do
   const again = await cli(m, ["--json"]);
   assert.deepEqual(actions(again.json, claude), [["skip", "session hook current"]]);
 });
@@ -190,11 +255,9 @@ test("a hooks file that is not valid JSON, or whose SessionStart is not a list, 
   const reds = lines(r.stdout).filter((l) => l.startsWith("!"));
   assert.equal(reds.length, 1, r.stdout);
   assert.ok(reds[0].includes("settings.json") && reds[0].includes("not valid JSON; left alone"), reds[0]);
-  assert.deepEqual(parse(codex).hooks.SessionStart, [OWN_CODEX]);
-  // the --json shows the conflict and no write for that file
+  assert.deepEqual(parse(codex).hooks.SessionStart, [ownGroup(m, "codex")]);
   const j = await cli(m, ["--json"]);
   assert.deepEqual(actions(j.json, claude), [["conflict", "not valid JSON; left alone"]]);
-  // a list that is not a list
   write(codex, JSON.stringify({ hooks: { SessionStart: { matcher: "startup" } } }, null, 2) + "\n");
   const text = read(codex);
   const k = await cli(m, ["--json"]);
@@ -215,7 +278,6 @@ test("Codex: an untrusted entry is a note with the manual step; trust recorded i
   assert.ok(note[0].includes("Codex hook needs trust") && note[0].includes("press t"), note[0]);
   assert.ok(!lines(r.stdout).some((l) => l.includes("settings.json") && l.includes("trust")), r.stdout);
   assert.equal(fs.existsSync(config), false);
-  // ours is the second group: trust at index 0 is the first group's, not ours
   codexTrust(m, 0);
   const still = await cli(m, ["--json"]);
   assert.deepEqual(actions(still.json, codex), [
@@ -229,7 +291,6 @@ test("Codex: an untrusted entry is a note with the manual step; trust recorded i
   assert.deepEqual(actions(trusted.json, codex), [["skip", "session hook current, trusted in Codex"]]);
   assert.equal(read(config), toml);
   assert.ok(!trusted.stdout.includes("needs trust"), trusted.stdout);
-  // the other shapes Codex could write the same record in are read too; a record for another position is not
   const key = (group: number) => codexTrustKey(m, group).replace(/\\/g, "\\\\");
   const hash = `"${codexTrustHash(m, 1)}"`;
   const forms = (g: number) => [
@@ -239,9 +300,9 @@ test("Codex: an untrusted entry is a note with the manual step; trust recorded i
     `[hooks]\nstate."${key(g)}" = { trusted_hash = ${hash} }\n`,
     `hooks.state."${key(g)}".trusted_hash = ${hash}\n`,
     `[hooks.state."${key(g)}"]\ntrusted_hash = '${hash.slice(1, -1)}'\n`,
-    // a literal string, as Codex's TOML writer spells a key with backslashes (a Windows path)
+    // Codex's TOML writer spells a key with backslashes (a Windows path) as a literal string
     `[hooks.state.'${codexTrustKey(m, g)}']\ntrusted_hash = ${hash}\n`,
-    // a basic string with an escape, and a key with spaces around it, which Codex trims
+    // Codex trims spaces around a key
     `[hooks.state."\\u${key(g).charCodeAt(0).toString(16).padStart(4, "0")}${key(g).slice(1)}"]\ntrusted_hash = ${hash}\n`,
     `[hooks.state." ${key(g)} "]\ntrusted_hash = ${hash}\n`,
   ];
@@ -260,7 +321,6 @@ test("Codex: an untrusted entry is a note with the manual step; trust recorded i
       const again = await cli(m, ["--json"]);
       assert.deepEqual(actions(again.json, codex), want, form);
     }
-  // a line under another key's hooks.state."<key>" table is that table's, not a record of its own
   write(config, `[hooks.state."elsewhere"]\nhooks.state."${key(1)}".trusted_hash = ${hash}\n`);
   assert.deepEqual(actions((await cli(m, ["--json"])).json, codex), [
     ["skip", "session hook current"],
@@ -273,7 +333,6 @@ test("Codex: trust recorded for an older form of the entry is a changed hook, re
   const codex = hooksFile(m, "codex");
   const config = path.join(m.codexHome, "config.toml");
   assert.equal((await cli(m, [])).status, 0);
-  // what Codex recorded when the person trusted the entry with another timeout: the key is right, the hash is stale
   codexTrust(m, 0, 0, `sha256:${"ab".repeat(32)}`);
   const toml = read(config);
   const r = await cli(m, ["--json"]);
@@ -288,7 +347,6 @@ test("Codex: trust recorded for an older form of the entry is a changed hook, re
   assert.equal(note.length, 1, printed.stdout);
   assert.ok(note[0].includes("review again"), note[0]);
   assert.equal(read(config), toml);
-  // status: a green line saying so and the manual step for the modified row
   const s = await cli(m, ["status", "--json"]);
   const hook = (s.json as { harnesses: Record<string, { hook: Record<string, unknown> }> }).harnesses.codex.hook;
   assert.deepEqual(hook, { file: codex, present: true, current: true, trusted: false, trust: "changed" });
@@ -309,7 +367,6 @@ test("Codex: trust recorded for an older form of the entry is a changed hook, re
     st.stdout,
   );
   assert.equal(read(config), toml);
-  // the record for the entry as it is now: trusted
   write(config, "");
   codexTrust(m, 0);
   const ok = await cli(m, ["--json"]);
@@ -326,7 +383,7 @@ test("Codex: the key is matched exactly, with hooks.json under CODEX_HOME's cano
   const hash = codexTrustHash(m, 0);
   const record = (file: string) =>
     write(config, `[hooks.state."${`${file}:session_start:0:0`.replace(/\\/g, "\\\\")}"]\ntrusted_hash = "${hash}"\n`);
-  // CODEX_HOME as a relative path: Codex keys the hook by the folder's canonical path, not by the path as written
+  // Codex keys the hook by CODEX_HOME's canonical path, not as written
   const relative = { CODEX_HOME: path.relative(m.home, m.codexHome) };
   record(path.join(relative.CODEX_HOME, "hooks.json"));
   const asWritten = await cli(m, ["--json"], relative);

@@ -1,8 +1,6 @@
 import { defineConfig } from "vite-plus";
 
-// `vp test run` (the package's `test` script, after a cached `vp run build` makes dist/: under root
-// `vp run -r test` that is the one build, which @oneezy/skills's test replays): tests import the TypeScript
-// sources and spawn the built CLI. Many start git and the CLI several times, so they get a long timeout.
+// tests spawn git and the built CLI (dist/, from the cached build @oneezy/skills's test also uses) many times: long timeouts
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],

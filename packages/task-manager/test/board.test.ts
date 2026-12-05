@@ -118,7 +118,6 @@ it("research never enters Review; maps/phases stay untouched in promotion and ba
   expect(api.items[0].status?.name).toBe("Todo");
 });
 
-// A staging branch (next): pull requests merge into it, and it reaches dev by a fast-forward push (#251).
 function staged(api: FakeGitHub, compare: string[] | undefined) {
   const list = api.pages.bind(api);
   const read = api.rest.bind(api);
@@ -171,7 +170,6 @@ it("a merge commit already in dev, an unmerged PR, a new branch or no staging br
     staged(api, compare);
     api.pull.headRefName = "feature/1-task";
     await runEvent(ctx, api.project, event);
-    // PR 6 and PR 7 link the same issue 1, so a close here would mean a wrong rule fired.
     expect(api.issues[0].state).toBe("open");
   }
 });
@@ -189,7 +187,6 @@ it("a PR with no closing references links the issues its body closes", async () 
   expect(api.items[0].status?.name).toBe("In Progress");
 });
 
-// Backfill from pull requests and branches (#253): every rule, strongest first.
 const pull = (number: number, head: string, base: string, extra: Partial<Pull> = {}): Pull => ({
   number,
   state: "closed",

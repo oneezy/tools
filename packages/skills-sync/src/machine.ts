@@ -1,11 +1,3 @@
-// The probe: which harnesses this machine has and what each one holds right now, read on every run and never written
-// down (ADR-0012). Per harness: the account plugins claude.ai delivered (<id>@synced), the plugins installed through the
-// harness's own CLI (from the library's catalog, or from anywhere else), the loose links in its user skills folder and
-// where they point, the real skill folders there, the state of the managed block in its global instructions file, the
-// session hook entry in its user hooks file, and the blocks an older skills-sync left in repository files. For the
-// machine: what an older version left behind, the clone or link at ~/.skills-sync and its answers file, detected and
-// reported, never read. The plugin CLIs are asked through install.ts's runner, read-only listings only; when a CLI is
-// missing, the account plugins are read from their folders instead.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -143,7 +135,7 @@ export function probe(
   const local = path.join(hl, LOCAL_NAME);
   return {
     cloud: isCloud(env),
-    harnesses: found.map((h) => probeHarness(h, env, roots, globals, !!options.login)),
+    harnesses: found.map((h) => probeHarness(h, table, env, roots, globals, !!options.login)),
     oldLibrary: oldLibrary(hl),
     oldLocalFile: lexists(local) ? local : null,
   };
@@ -214,6 +206,7 @@ export function libraryCopy(target: string, repo: string, home = os.homedir()): 
 
 function probeHarness(
   h: Harness,
+  table: Harness[],
   env: NodeJS.ProcessEnv,
   roots: string[],
   globals: string[],
@@ -234,13 +227,12 @@ function probeHarness(
       ...repoBlocks(roots, h.projectInstructions ?? [], globals),
       ...repoBlocks([h.configDir], (h.userInstructions ?? []).slice(1), globals),
     ],
-    hook: readHook(h),
+    hook: readHook(h, table, { env }),
   };
   const cli = harnessCli(h, env);
   if (cli) {
     state.cli = cli.file;
-    // Hermes is not asked: its plugins are read below from its files (its list command resolves the plugin catalog
-    // over the network on every call)
+    // hermes plugins list resolves the catalog over the network on every call: its files are read instead
     if (!cli.file) state.note = `no ${cli.bin} on PATH`;
     else if (h.id !== "hermes") {
       const run = runner(cli.file);
@@ -250,8 +242,7 @@ function probeHarness(
       else {
         state.listed = true;
         state.marketplaces = listMarketplaces(h, run) ?? [];
-        // a Codex signed in with ChatGPT lists the account's plugins among its own: the ChatGPT destination (chatgpt.ts);
-        // only status asks, so sync and the session hook spend no extra process on it
+        // a Codex signed in with ChatGPT lists the account's plugins among its own
         if (h.id === "codex" && login) state.login = codexLogin(run);
         if (h.id === "codex")
           state.listedOnly = (all ?? [])
@@ -281,8 +272,7 @@ function probeHarness(
               version: p.version,
               enabled: p.enabled,
               path: p.folder,
-              // no folder and no prompt input: the skills are unknown, not none; an enabled Codex plugin also loads
-              // its user-only skills, which the prompt input never shows
+              // an enabled Codex plugin also loads user-only skills the prompt input never shows: unknown, not none
               skills: p.folder
                 ? skillsIn(p.folder)
                 : codexSkills
@@ -300,9 +290,7 @@ function probeHarness(
       }
     }
   }
-  // the account plugins are folders claude.ai wrote: without the CLI they are read from there
   if (h.id === "claude-code" && state.note) state.synced = scanSynced(h.configDir);
-  // Hermes's plugins are folders under <home>/plugins with hermes's own install rows and activation lists beside them
   if (h.id === "hermes") {
     state.listed = true;
     state.installed = hermesPlugins(h.configDir).map((p) => ({
@@ -319,7 +307,6 @@ function probeHarness(
   for (const dir of [h.userSkills, ...(h.legacyUserSkills ?? [])]) {
     if (!isDir(dir)) continue;
     for (const name of fs.readdirSync(dir).sort()) {
-      // the harness's own entries (.system, synced) and dot names are never a skill, link or folder
       if (RESERVED.has(name) || name.startsWith(".")) continue;
       const p = path.join(dir, name);
       if (isLink(p)) state.loose.push({ name, path: p, target: linkTarget(p) ?? "" });

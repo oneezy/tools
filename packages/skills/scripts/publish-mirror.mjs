@@ -1,8 +1,5 @@
 #!/usr/bin/env node
-// publish-mirror: copies this package (oneezy/tools packages/skills) into a checkout of oneezy/skills, the release
-// mirror (ADR-0021), builds it there with the published @oneezy/skills-sync, commits, and with --push pushes
-// land/mirror-<tools sha>. oneezy/skills' own land.yml then squashes that branch into its dev, promotes main and cuts
-// release-<n>, exactly as before the library moved here.
+// Copies this package into a checkout of oneezy/skills (the release mirror), builds it there and commits.
 //
 //   node packages/skills/scripts/publish-mirror.mjs [--skills <checkout>] [--push] [--no-build] [--source <dir>]
 //
@@ -10,13 +7,8 @@
 // --push     push the commit as land/mirror-<sha>. Without it the commit stays local and the folder is printed.
 // --no-build skip refresh, build and check (tests only: the land run refuses an unbuilt tree).
 // --source   the package folder to copy (default: this script's package). Tracked files only, from a clean tree.
-//
-// What moves: every file git tracks in the package, except the tools-only files below. Files under mirror/ are the
-// mirror's own root files (README.md, AGENTS.md, CLAUDE.md) and land at the mirror's root. A tracked file in the
-// mirror that the package no longer has is deleted, unless the mirror owns it (its .github/, .legacy/, .gitignore)
-// or the build writes it (plugins/, dist/, the two marketplace catalogs).
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,10 +37,67 @@ const MIRROR_KEEPS = [
   /^dist\//,
   /^\.claude-plugin\//,
   /^\.agents\/plugins\//,
+  /^skill-changes\.json$/,
 ];
 
+/** The record each release carries of the skills its plugins dropped or renamed, read by oneezy-migrate's check. */
+export const CHANGES_FILE = "skill-changes.json";
+const BUILT_SKILL = /^plugins\/([^/]+)\/skills\/([^/]+)\/SKILL\.md$/;
+
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+/** Deletes a mirror file, then each parent folder it leaves empty, stopping at the mirror root. A dropped skill or
+ * plugin otherwise leaves its empty folder behind, and skills-sync check refuses a skill folder with no SKILL.md. */
+function removeFile(root, file) {
+  rmSync(join(root, file));
+  for (let dir = dirname(file); dir !== "." && readdirSync(join(root, dir)).length === 0; dir = dirname(dir)) {
+    rmdirSync(join(root, dir));
+  }
+}
 const lines = (text) => (text ? text.split("\n").filter(Boolean) : []);
+
+/** The built skills one `--name-status` listing drops (D) or renames (R), as the record holds them. */
+function droppedSkills(rows) {
+  const change = { removed: [], renamed: [] };
+  for (const row of rows) {
+    const [status, from, to] = row.split("\t");
+    const a = BUILT_SKILL.exec(from ?? "");
+    if (!a) continue;
+    const b = BUILT_SKILL.exec(to ?? "");
+    if (status === "D") change.removed.push({ plugin: a[1], skill: a[2] });
+    else if (status.startsWith("R") && b) change.renamed.push({ plugin: a[1], skill: a[2], toPlugin: b[1], to: b[2] });
+    else if (status.startsWith("R")) change.removed.push({ plugin: a[1], skill: a[2] });
+  }
+  return change;
+}
+
+const versionAt = (skills, commit) => {
+  try {
+    return JSON.parse(git(skills, "show", `${commit}:skills-sync.json`)).library?.version ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Every skill the mirror's built plugins ever dropped or renamed, oldest first: git's rename detection over the
+ * mirror's history, then over what this publish stages. Derived again on every publish, so it is never edited.
+ * @param {string} skills the mirror checkout, with this publish staged
+ * @param {string | null} version the library version this publish carries
+ */
+export function skillChanges(skills, version) {
+  const changes = [];
+  const log = git(skills, "log", "--reverse", "-M", "--diff-filter=DR", "--name-status", "--format=%x00%H %cs", "HEAD", "--", "plugins");
+  for (const block of log.split("\0").filter(Boolean)) {
+    const [head, ...rows] = lines(block);
+    const [commit, date] = head.split(" ");
+    const change = droppedSkills(rows);
+    if (change.removed.length || change.renamed.length) changes.push({ date, library: versionAt(skills, commit), ...change });
+  }
+  const staged = droppedSkills(lines(git(skills, "diff", "--cached", "-M", "--diff-filter=DR", "--name-status", "HEAD", "--", "plugins")));
+  if (staged.removed.length || staged.renamed.length) changes.push({ date: new Date().toISOString().slice(0, 10), library: version, ...staged });
+  return changes;
+}
 
 /**
  * Where each tracked package file lands in the mirror. Returns a Map of mirror path → package path.
@@ -97,7 +146,7 @@ export function publishMirror({ source, skills, build = true, push = false, log 
 
   const plan = mirrorPlan(lines(git(source, "ls-files", "--", ".")));
   const deletions = mirrorDeletions(lines(git(skills, "ls-files")), plan);
-  for (const file of deletions) rmSync(join(skills, file));
+  for (const file of deletions) removeFile(skills, file);
   for (const [to, from] of plan) {
     mkdirSync(dirname(join(skills, to)), { recursive: true });
     cpSync(join(source, from), join(skills, to));
@@ -113,11 +162,13 @@ export function publishMirror({ source, skills, build = true, push = false, log 
   }
 
   git(skills, "add", "-A");
+  const version = JSON.parse(readFileSync(join(source, "skills-sync.json"), "utf8")).library?.version ?? "unversioned";
+  writeFileSync(join(skills, CHANGES_FILE), `${JSON.stringify({ schema: 1, changes: skillChanges(skills, version) }, null, 2)}\n`);
+  git(skills, "add", "--", CHANGES_FILE);
   if (!git(skills, "status", "--porcelain")) {
     log("nothing to mirror: oneezy/skills dev already matches");
     return { skills, branch: null, sha };
   }
-  const version = JSON.parse(readFileSync(join(source, "skills-sync.json"), "utf8")).library?.version ?? "unversioned";
   const branch = `land/mirror-${short}`;
   git(skills, "checkout", "-B", branch);
   git(

@@ -1,14 +1,11 @@
 #!/usr/bin/env bash
-# Print the repo's GitHub project and every issue on its board, open or closed, one JSON object per line.
 # Usage: backlog.sh [owner/repo]   (default: the current clone)
-# Needs: gh, authenticated with a token that can read the project (PROJECT_PAT in CI).
 set -euo pipefail
 
 repo="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"
 owner="${repo%%/*}"
 name="${repo##*/}"
 
-# Line 1: the open project linked to the repo, with the ids set.sh needs.
 project_line=$(gh api graphql -f owner="$owner" -f name="$name" -f query='
 query($owner:String!,$name:String!){
   repository(owner:$owner,name:$name){
@@ -32,7 +29,6 @@ printf '%s\n' "$project_line"
 
 project_id=$(printf '%s' "$project_line" | grep -oE '"id":"PVT_[^"]+"' | head -1 | cut -d'"' -f4)
 
-# Then one line per issue on the board, open or closed (closed ones get sized too, once). Bodies are cut at 2000 characters.
 gh api graphql --paginate -f id="$project_id" -f query='
 query($id:ID!,$endCursor:String){ node(id:$id){ ... on ProjectV2{
   items(first:50, after:$endCursor){ pageInfo{ hasNextPage endCursor }
