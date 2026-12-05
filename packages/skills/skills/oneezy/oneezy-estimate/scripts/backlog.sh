@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Usage: backlog.sh [owner/repo]   (default: the current clone)
 set -euo pipefail
 
 repo="${1:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}"

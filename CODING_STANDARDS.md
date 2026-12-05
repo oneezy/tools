@@ -31,13 +31,13 @@ One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py
 
 ## Comments
 
-Justin's rule, 2026-12-05 (#279): the code tells the story. A name, a type, a named function or a test carries what a comment would say, and code holds three kinds of comment:
+Justin's rule, 2026-12-04 (#279): the code tells the story. A name, a type, a named function or a test carries what a comment would say, and code holds three kinds of comment:
 
-- **Doc comments**: a `/** */` block on a declaration (JSDoc, TSDoc) and a Python docstring. Editors, story and props panels read them.
+- **Docs**: every `/** */` block (JSDoc, TSDoc), a Python docstring, and a script's usage header (its command line, flags and exit codes) when it has no `--help`. Editors, story and props panels, and people running the script read them.
 - **Directives a tool reads**: a shebang, `@ts-expect-error`, an `oxlint-disable` line, `svelte-ignore`, `shellcheck`, a generated-file marker, a license header.
-- **A why the code cannot show**: a fact about the world outside our code, such as a Windows, Git Bash or harness quirk, an external API's behaviour, or a magic number's source. One line where it fits, beside the code it explains.
+- **A why the code cannot show**: a fact about the world outside our code, such as a Windows, Git Bash, browser or library quirk, an external API's behaviour, a magic number's source, or why an empty `catch` may drop its error; and a security or privacy rule a reader must not break. One line where it fits, beside the code it explains.
 
-A surprise in our own code is a reason to reshape the code. History (who decided, when, which ticket) lives in the commit and the issue. A comment inside a fixture, a snapshot or a string is data and stays as it is.
+A surprise in our own code is a reason to reshape the code. History (who decided, when, which ticket) lives in the commit and the issue. A comment inside a fixture, a snapshot, a string, a generated region or a copy kept as it is (`packages/skills/.github/`) stays as it is.
 
 ## Generated output is never edited by hand
 

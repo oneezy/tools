@@ -9,7 +9,6 @@ A state module is a class with rune fields, in a `.svelte.ts` file because it us
 - **The outside world comes in through a seam.** `listen(browser: InstallBrowserType)` takes what it needs of `window` as a type of its own, so the test hands it a fake browser (`createBrowser`) and checks what Install App does, never which device it is on.
 - **One shared instance, made once** (`export const install = new InstallState()`), and only the app's start-up makes it listen.
 - **Types end in `Type`** (`InstallOfferType`, `InstallTapType`), each with a one-line doc comment.
-- **A `//` line only for a why the code cannot show**: what the browser does that the code guards against (an offer is used once; a full-screen installed window stops matching standalone). The ticket lives in the commit.
 - **The test is named for the file** (`install.state.svelte.test.ts`), since it tests runes, and imports from `vite-plus/test`.
 
 ## `apps/app/src/lib/install/install.state.svelte.ts`

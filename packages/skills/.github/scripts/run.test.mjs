@@ -1,3 +1,8 @@
+// node --test .github/scripts/: run.sh, the shell of .github/workflows/run.yml, against a clone whose origin is a bare
+// repository on disk, with a fake @oneezy/skills-sync that changes the lock the way `update` does. It checks the whole
+// caller-to-command-to-artifact chain of a library command: run.yml's environment in, the tool run against the checkout,
+// and out the one artifact run.sh may make, a land/<command>-<args>-<run id> branch carrying run-report.mjs's message.
+// run.sh is Git automation only: it never writes dev or main and never cuts a release; land.yml and library.yml do.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -24,6 +29,8 @@ const REPORT = {
   ],
 };
 
+// The tool as run.sh drives it. FAKE_MODE: move (update rewrites the lock), same (nothing changes), github (the
+// command writes under .github/), check-fail (build --check refuses the tree). FAKE_COMMANDS: what --help lists.
 const FAKE_CLI = `
 const fs = require("node:fs"), path = require("node:path");
 const argv = process.argv.slice(2);
@@ -59,7 +66,7 @@ function runSh(env) {
     "skills-sync.lock.json": JSON.stringify(LOCK, null, 2) + "\n",
     ".github/workflows/land.yml": "name: land\n",
   });
-  // LF endings: a Windows checkout may carry CRLF; the runner never does.
+  // run.sh and the run-report.mjs beside it, copied with LF endings: a Windows checkout may carry CRLF, the runner never does
   const scripts = path.join(r.base, "scripts");
   fs.mkdirSync(scripts);
   for (const f of ["run.sh", "run-report.mjs"]) fs.writeFileSync(path.join(scripts, f), fs.readFileSync(path.join(SCRIPTS, f), "utf8").replace(/\r\n/g, "\n"));

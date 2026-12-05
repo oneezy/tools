@@ -241,7 +241,9 @@ async function check(res: Response, r: RepoRef, ref: string): Promise<void> {
   let detail = "";
   try {
     detail = ((await res.json()) as { message?: string }).message ?? "";
-  } catch {}
+  } catch {
+    /* no body */
+  }
   throw new GitHubError(
     `GitHub answered ${res.status} for ${r.owner}/${r.repo}@${ref}${detail ? `: ${detail}` : ""}`,
     res.status,

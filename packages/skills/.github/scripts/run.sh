@@ -1,4 +1,18 @@
 #!/usr/bin/env bash
+# One library command for .github/workflows/run.yml: run it with the installed @oneezy/skills-sync against the checkout
+# and, when it changed anything, commit the result (message: run-report.mjs) and push it as
+# land/<command>-<args>-<run id>, which land.yml squashes into dev, promotes and releases. Nothing else: an unchanged
+# tree pushes no branch, `versions` only prints, and bad input (an unknown command, a command this tool version does
+# not have, a missing argument, a tool error) fails with one ::error line and pushes nothing.
+#
+# Environment: CLI (the tool's CLI entry, run with node), COMMAND (update | add | remove | versions | rename), ARGS (the command's
+# arguments as one string, split on spaces; may be empty), LIBRARY (the checkout, default library), RUN_ID (the branch
+# suffix, default local), RUN_URL (named in the commit body; optional), TOOL_VERSION (named in messages; optional),
+# HAS_PUSH_TOKEN (true when the checkout pushes with a token whose push starts workflows; a push made with GITHUB_TOKEN
+# starts no land run, so a command that may push refuses to start without one), REMOTE (default origin). With
+# GITHUB_OUTPUT set it writes the step outputs changed (true | false) and branch; with GITHUB_STEP_SUMMARY, a summary.
+#
+# Runs anywhere with bash, git and node: against a clone whose origin is a bare repository on disk, it is its own test.
 set -euo pipefail
 
 : "${CLI:?CLI (the tool CLI entry, a node script) is required}"
@@ -19,7 +33,8 @@ note() { echo "::notice title=run $COMMAND::$*"; }
 output() { if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "$1=$2" >> "$GITHUB_OUTPUT"; fi; }
 summary() { if [[ -n ${GITHUB_STEP_SUMMARY:-} ]]; then printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; fi; }
 
-# An unknown word falls through to the tool's default `sync`, a machine command that must never run here.
+# 1. The command: one of the library commands, and one this tool version has. Its --help lists every command it knows;
+#    a word it does not know falls through to the default `sync`, a machine command that must never run here.
 case $COMMAND in
   update | add | remove | versions | rename) ;;
   *) fail "unknown command '$COMMAND'; the library commands are update, add, remove, versions and rename" ;;
@@ -32,6 +47,7 @@ if ! grep -Eq "^  $COMMAND( |\$)" <<< "$help"; then
   fail "$tool has no '$COMMAND' command (it has ${known:-none of update, add, remove, versions, rename}); nothing run, nothing pushed"
 fi
 
+# 2. The arguments, split on spaces. The checkout and the output form are the workflow's to choose.
 read -r -a argv <<< "$ARGS"
 positional=()
 for a in ${argv[@]+"${argv[@]}"}; do
@@ -49,16 +65,20 @@ case $COMMAND in
   rename) (( ${#positional[@]} >= 2 )) || fail "rename needs the old and the new name; nothing pushed" ;;
 esac
 
+# 3. A command that may push needs a token whose push starts land.yml.
 if [[ $COMMAND != versions && $HAS_PUSH_TOKEN != true ]]; then
   fail "no PROJECT_PAT secret: a push made with GITHUB_TOKEN starts no land run, so a change could never land; add the secret task-manager.yml uses and run again. Nothing run, nothing pushed"
 fi
 
+# 4. A clean checkout, so that whatever differs afterwards is the command's doing.
 [[ -d $LIBRARY/.git ]] || fail "$LIBRARY is not a git checkout"
 [[ -z $(git -C "$LIBRARY" status --porcelain) ]] || fail "$LIBRARY has local changes; the command needs a clean checkout"
 base=$(git -C "$LIBRARY" rev-parse --short HEAD)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
+# 5. Run it. update and add report with --json (the tool's report, which run-report.mjs reads); versions prints and
+#    writes nothing, so it ends here; any other command prints as it is and its diff is the report.
 case $COMMAND in
   update | add)
     echo "::group::$shown --json (the tool's progress; its report is the commit message below)"
@@ -78,7 +98,7 @@ case $COMMAND in
     exit 0
     ;;
   *)
-    # upstream/ is gitignored and remove rebuilds every package, so the other sources need their snapshots.
+    # The checkout has no upstream/ snapshots (gitignored); remove rebuilds every package, so the other sources need theirs.
     if [[ $COMMAND == remove ]]; then
       node "$CLI" refresh --frozen --repo "$LIBRARY" || fail "refresh --frozen failed (exit $?); nothing pushed"
     fi
@@ -87,6 +107,7 @@ case $COMMAND in
     ;;
 esac
 
+# 6. The hold the report asks for, the rebuilt packages, then what changed.
 node "$scripts/run-report.mjs" apply-config "$LIBRARY" "$tmp/report.json"
 node "$CLI" build --plugins --catalogs --quiet --repo "$LIBRARY"
 git -C "$LIBRARY" add -A
@@ -97,10 +118,12 @@ if git -C "$LIBRARY" diff --cached --quiet; then
 fi
 touched=$(git -C "$LIBRARY" diff --cached --name-only -- .github)
 [[ -z $touched ]] || fail "$shown changed .github/ ($touched), which land.yml refuses; nothing pushed"
+# What land.yml would check, checked here first: a tree the checks refuse fails this run and leaves no land/* branch behind.
 node "$CLI" build --check --repo "$LIBRARY" && node "$CLI" check --repo "$LIBRARY" || fail "$shown left a tree check refuses; nothing pushed"
 stat=$(git -C "$LIBRARY" diff --cached --stat --no-color | tail -n 1 | sed 's/^ *//')
 
-# Not to stdout: a changelog line starting with :: would read as a workflow command.
+# 7. The commit, named by the report (the message goes to the step summary, never to stdout, where a changelog line
+#    starting with :: would read as a workflow command), on land/<command>-<args>-<run id>; land.yml takes it from there.
 node "$scripts/run-report.mjs" message "$LIBRARY" "$tmp/report.json" --command "$COMMAND" --args "$ARGS" --tool-version "$TOOL_VERSION" --run "$RUN_URL" --out "$tmp/message" > /dev/null
 slug=$(printf '%s' "${positional[*]:-all}" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9.]+/-/g; s/\.{2,}/./g; s/^[-.]+//; s/[-.]+$//' | cut -c1-40 | sed -E 's/[-.]+$//; s/\.lock$/-lock/')
 branch="land/$COMMAND-${slug:-all}-$RUN_ID"

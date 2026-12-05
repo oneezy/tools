@@ -1,4 +1,18 @@
 #!/usr/bin/env node
+// The release record of one `main` commit, for the release job in .github/workflows/library.yml. It reads what
+// `build --artifacts` wrote (artifacts/releases.json and the archives) and the committed packages under plugins/, and
+// writes artifacts/release.json and artifacts/release-notes.md: the source commit and tree, the digests of
+// skills-sync.json and skills-sync.lock.json, the npm version of the tool that built it, and per plugin its version,
+// archive sha256 and every file with its sha256.
+//
+//   node release.mjs <library> [--previous <release.json>] [--tool-version <semver>] [--repo <owner/repo>]
+//
+// The release number is the previous one plus one (1 when there is none), and its tag is release-<n>. Nothing is
+// released, and the step outputs say so (release=false), when the content is the previous release's: a promotion
+// that changes no package, or a replay of the job. It exits 1, releasing nothing, when a plugin would go backwards:
+// a lower authored version than the previous release, or unchanged authored versions for changed files.
+// Locked upstream versions can remain unchanged across snapshots or move back in an intentional downgrade. With GITHUB_OUTPUT set it
+// writes release, tag, number and reason as step outputs.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

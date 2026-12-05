@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+// Copies this package into a checkout of oneezy/skills (the release mirror), builds it there and commits.
+//
+//   node packages/skills/scripts/publish-mirror.mjs [--skills <checkout>] [--push] [--no-build] [--source <dir>]
+//
+// --skills   an oneezy/skills checkout on dev to write into; without it, a fresh clone of dev in a temporary folder.
+// --push     push the commit as land/mirror-<sha>. Without it the commit stays local and the folder is printed.
+// --no-build skip refresh, build and check (tests only: the land run refuses an unbuilt tree).
+// --source   the package folder to copy (default: this script's package). Tracked files only, from a clean tree.
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";

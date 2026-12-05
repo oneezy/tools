@@ -82,6 +82,7 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
   }
 
   const marketplaces: Marketplace[] = [];
+  const listedPluginDirs = new Map<Marketplace["plugins"][number], string>();
   for (const p of paths) {
     if (basename(p) !== "marketplace.json") continue;
     const d = dirname(p);
@@ -114,7 +115,7 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
           const plugin = pluginAt(normalize(dir));
           plugin.listedName ??= name;
           plugin.listedDescription ??= item.description;
-          item.pluginId = normalize(dir);
+          listedPluginDirs.set(item, normalize(dir));
         }
       }
       market.plugins.push(item);
@@ -140,8 +141,7 @@ export function analyze(fs: FileSet, opts: AnalyzeOptions = {}): Graph {
     const version = str(field("version"));
     if (version) pl.node.version = version;
   }
-  for (const m of marketplaces)
-    for (const item of m.plugins) if (item.pluginId !== undefined) item.pluginId = plugins.get(item.pluginId)?.node?.id;
+  for (const [item, dir] of listedPluginDirs) item.pluginId = plugins.get(dir)?.node?.id;
   const byDepth = [...pluginList].sort((a, b) => b.dir.length - a.dir.length);
   const ownerPlugin = (p: string): Plugin | undefined => byDepth.find((pl) => relativeTo(pl.dir, p) !== null);
 

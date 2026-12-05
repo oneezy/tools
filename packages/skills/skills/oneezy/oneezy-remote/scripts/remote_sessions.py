@@ -141,6 +141,7 @@ class Manager:
                 continue
             cwd, title, auto_title, conflict = None, None, None, False
             updated = datetime.fromtimestamp(file.stat().st_mtime, timezone.utc).isoformat()
+            # Privacy: labels come from metadata, never from prompts or tool results.
             with file.open(encoding='utf-8-sig', errors='replace') as stream:
                 for line in stream:
                     try:

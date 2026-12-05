@@ -23,13 +23,14 @@
   }
   function saveVisibility(next: Visibility) {
     visibility = next;
-    try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch {}
+    try { localStorage.setItem(preferenceKey, JSON.stringify(next)); } catch { /* storage blocked */ }
   }
   function toggleLibrary(key: string) {
     saveVisibility({ ...visibility, hidden: visibility.hidden.includes(key)
       ? visibility.hidden.filter(k => k !== key) : [...visibility.hidden, key] });
   }
 
+  // Canvas must sit inside <SvelteFlowProvider>: useSvelteFlow reads it.
   const flow = useSvelteFlow();
   const nodeTypes = { skill: SkillCard, group: GroupBox };
   const edgeTypes = { float: FloatEdge };
@@ -61,7 +62,7 @@
     try {
       const v = localStorage.getItem(LAYOUT_STORE);
       if (LAYOUTS.some((l) => l.key === v)) return v as LayoutKey;
-    } catch {}
+    } catch { /* storage blocked */ }
     return "libraries";
   }
 
@@ -92,7 +93,7 @@
       });
     try {
       localStorage.setItem(LAYOUT_STORE, key);
-    } catch {}
+    } catch { /* storage blocked */ }
     return () => {
       live = false;
     };
@@ -140,6 +141,9 @@
     layoutKey = LAYOUTS[(i + d + LAYOUTS.length) % LAYOUTS.length].key;
   }
 
+  const SIDE_PANEL_CLEARANCE_PX = 190;
+  const BOTTOM_SHEET_CLEARANCE = 0.22;
+
   function focusOn(id: string) {
     selected = id;
     const n = flow.getInternalNode(id);
@@ -147,8 +151,10 @@
     const x = n.internals.positionAbsolute.x + CARD_W / 2;
     const y = n.internals.positionAbsolute.y + CARD_H / 2;
     const z = Math.max(flow.getZoom(), 0.7);
-    // clear the side panel (desktop) or the bottom sheet (phone)
-    flow.setCenter(x + (narrow ? 0 : 190 / z), y + (narrow ? (height * 0.22) / z : 0), { zoom: z, duration: 450 });
+    flow.setCenter(x + (narrow ? 0 : SIDE_PANEL_CLEARANCE_PX / z), y + (narrow ? (height * BOTTOM_SHEET_CLEARANCE) / z : 0), {
+      zoom: z,
+      duration: 450,
+    });
   }
 
   onMount(() => {

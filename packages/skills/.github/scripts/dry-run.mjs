@@ -1,3 +1,7 @@
+// Dry-run fixtures for the library's automation tests (run.test.mjs, land.test.mjs): a bare repository on disk standing
+// in for GitHub, a clone of it, Git Bash found by full path beside git (as scripts/git-bash.mjs in oneezy/tools does),
+// and a fake `gh` that records what it was asked instead of calling GitHub. Nothing here reaches the network or a real
+// repository.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

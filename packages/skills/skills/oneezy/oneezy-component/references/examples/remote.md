@@ -10,7 +10,6 @@ A remote file is the server data layer for a feature: SvelteKit `query`, `comman
 - **Names say what it does**: `fetchActivity` and `fetchNotifications` for a `query`; a `command` named for its act (`recordActivity`).
 - **A remote file sits in `src/lib/<feature>/`** or beside its route, never under `src/lib/server/`, and it may import `#lib/server/...`.
 - **One save for rows.** In Trident's app every change to a row goes through the one save command, `saveRows`, and the lists load through `fetchLists`. A new remote function is only for an operation that is not a row: an upload address, a place lookup, a PDF export.
-- **Doc comments carry the story.** The guard says who may ask, each doc comment says what a schema accepts or a function returns, and the ticket lives in the commit.
 
 ## `apps/app/src/lib/activity/activity.remote.ts`
 

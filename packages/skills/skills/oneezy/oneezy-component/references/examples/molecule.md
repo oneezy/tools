@@ -11,7 +11,6 @@ A molecule is built from atoms, and every atom inside is a library piece the cal
 - **The look comes from outside.** It names no colour of its own beyond the theme's (`text-danger`); spacing is in em, and a size ladder (`:global(.accordion:where(.sm))`) scales the whole section.
 - **Module state for what instances share.** The open sections of each group live in one module-level `Map` in `<script module>`.
 - **Named functions** for its own work (`toggle`, `shut`, `press`, `isControl`), each name saying what the function does.
-- **A comment only for a why the code cannot show**: why the header is not a `<button>`, why it slides by script, why an empty foot row is drawn. What each prop does is in its doc comment.
 
 ## `packages/ui/src/lib/components/molecules/accordion/accordion.svelte`
 

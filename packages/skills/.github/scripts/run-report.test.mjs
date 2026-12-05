@@ -1,3 +1,5 @@
+// node --test .github/scripts/: the land commit of a run (run-report.mjs) from the report `update` or `add` prints with
+// --json, and the hold it applies to skills-sync.json.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";

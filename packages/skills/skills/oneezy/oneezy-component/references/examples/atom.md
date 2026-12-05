@@ -8,7 +8,6 @@ An atom is one element. It hands its props to the base component, which draws th
 - **The props type** is `<Name>Props extends ComponentProps` and adds only what the piece itself knows (`label`).
 - **The element** is set by `tag` (`span`). The piece's own class (`chip`) comes first and the caller's `class` last.
 - **Size scales it**: a ladder of `:global(.chip:where(.sm))` rules inside `@layer components`, so any class a caller gives beats them.
-- **Doc comments, and a `//` line only for a why.** The JSDoc block holds the story tags (`@tags`) and each prop's doc comment says what it is for. The one `//` line says why the props pass through uncopied; what the piece is and who decided its look live in the names, the ticket and the commit.
 - **The test sits beside it** (`chip.test.ts`, imported from `vite-plus/test`). It checks only through props: the words, a look given from outside, a tap when it is a button.
 
 An atom writes its own markup only when one element cannot do the job: a link, a button, a checkbox with its label. The Button (`atoms/button/button.svelte`) is that case. It takes the root override (`{#snippet component({ props })}`) and spreads `props` on the element that shows, as the molecule in `molecule.md` does.

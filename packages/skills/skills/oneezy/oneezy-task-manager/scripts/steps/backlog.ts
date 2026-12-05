@@ -120,6 +120,7 @@ export async function setEstimate(ctx: Context, project: Project, input: Estimat
   const option = priorityField?.options?.find((o) => o.name === input.priority)?.id;
   if (input.estimate !== undefined && !estimateField) refuse("Missing Estimate field");
   if (input.priority && !option) refuse("Missing Priority option");
+  // GitHub's writes are not transactional, so every check above runs before the first write.
   const write = async (field: string, fieldValue: unknown) =>
     ctx.api.graphql(
       `mutation($p:ID!,$i:ID!,$f:ID!,$v:ProjectV2FieldValue!) { updateProjectV2ItemFieldValue(input:{projectId:$p,itemId:$i,fieldId:$f,value:$v}) { clientMutationId } }`,

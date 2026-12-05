@@ -39,7 +39,7 @@ export function readLocal(roots: string[], maxDepth = 8): FileSet {
       const full = path.join(dir, e.name);
       let stat: fs.Stats;
       try {
-        stat = fs.statSync(full);
+        stat = fs.statSync(full); // follows symlinks
       } catch {
         continue;
       }
@@ -48,7 +48,9 @@ export function readLocal(roots: string[], maxDepth = 8): FileSet {
         let realFile = full;
         try {
           realFile = fs.realpathSync(full);
-        } catch {}
+        } catch {
+          /* keep the link path */
+        }
         if (seenFiles.has(realFile)) continue;
         seenFiles.add(realFile);
         paths.push(toPosix(full));

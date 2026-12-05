@@ -10,7 +10,6 @@ A utility is plain functions with no state, the constants they read, and a test 
 - **A private constant stays unexported** (`REPORT_PATH`).
 - **Named `function` declarations** for every export, each with a one-line doc comment on what it returns.
 - **The test sits beside it** as `<folder>.utils.test.ts`, imported from `vite-plus/test`. It reads as the rules the functions keep, in plain words (`'opens the Preview from its first page when no page, or no real page, is asked for'`), and runs each rule over many inputs in one `for...of` loop.
-- **A `//` line only for a why the code cannot show**: why the link has an address of its own, where a test's limit comes from. What the module is for is in its folder and function names; the ticket lives in the commit.
 
 ## `apps/app/src/lib/report/report.utils.ts`
 

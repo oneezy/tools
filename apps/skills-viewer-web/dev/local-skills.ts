@@ -55,6 +55,7 @@ export function localSkills(root = libraryRoot): Plugin {
           res.end(JSON.stringify({ error: "Only GET is supported." }));
           return;
         }
+        // Security: only the fixed workspace source; never a filesystem path from a request.
         try {
           res.end(JSON.stringify(read()));
         } catch (error) {

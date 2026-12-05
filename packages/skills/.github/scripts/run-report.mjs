@@ -1,4 +1,23 @@
 #!/usr/bin/env node
+// The land commit of one run of .github/workflows/run.yml (run.sh): the report `update` or `add` printed with --json,
+// turned into the commit's subject and body, and the config change a hold needs applied to skills-sync.json.
+//
+//   node run-report.mjs apply-config <library> <report.json>
+//   node run-report.mjs message <library> <report.json> --command <update|add|rename> [--args "<args>"]
+//                               [--tool-version <semver>] [--run <url>] [--out <file>]
+//
+// apply-config: for each entry of the report's `config` (what `update <source> --to <version>` asks the caller to land)
+// sets sources.<id>.version in skills-sync.json, or removes it for null, the way references/changes.md tells an agent
+// to; the tool never writes the config itself. Prints one line per change; a report with no `config` changes nothing.
+//
+// message: the commit message, printed and written to --out. Subject `🔧 chore(repo): <command> <ids>` (the ids
+// the report moved), then per moved source its version, commit and commits past that version before and after, the
+// upstream changelog range the move brings (an upgrade) or undoes (a downgrade), the lines of it that speak of a
+// breaking change, a migration or a deprecation flagged for /oneezy-migrate, the config changes, the tool's version
+// and the run. A report that moved nothing describes a rebuild of the packages alone (the tree still changed, or
+// run.sh would not ask for a message); a report with no `updated` at all (a command the tool prints no report for) names
+// the command and its arguments and leaves the diff as the report. land.yml squashes the branch onto dev with this
+// message, so it is what dev's history and /oneezy-migrate read.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

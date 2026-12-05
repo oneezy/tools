@@ -1,4 +1,12 @@
 #!/usr/bin/env node
+// /oneezy-merge release, step 5: fast-forward origin/dev to the verified promotion merge commit.
+//
+//   node fast-forward-dev.mjs --promoted <dev sha> --merge <merge sha> --checks green|red|pending [--json]
+//
+// dev moves only when every guard holds: origin/main contains the merge, the merge carries the promoted commit with
+// the same tree, the checks are green and origin/dev is still the promoted commit. The push is a plain fast-forward,
+// never a force. Prints one line (or JSON) with outcome `fast-forwarded` or `skipped` and the reason; exit 0 either
+// way, 2 on bad use, 1 when git itself fails.
 import {execFileSync, spawnSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';

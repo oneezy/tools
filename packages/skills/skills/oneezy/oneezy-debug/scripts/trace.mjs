@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+// The /oneezy-debug report for this chat, from the harness's own transcript (Claude Code or Codex).
+//
+//   node trace.mjs                        header, the <<ANSWER>> marker, then the table (this turn)
+//   node trace.mjs --scope chat           every turn of the chat, one parent row per prompt
+//   node trace.mjs --tz America/Chicago   times in this zone (default: ONEEZY_DEBUG_TZ, else the machine's zone)
+//   node trace.mjs --json                 the trace as JSON
+//   node trace.mjs --transcript <file> --harness claude|codex
 import {existsSync, readdirSync, readFileSync, statSync} from 'node:fs';
 import {homedir, hostname, platform} from 'node:os';
 import {basename, dirname, join} from 'node:path';
@@ -51,7 +58,7 @@ export function provenance(skill, base) {
       try {
         const meta = JSON.parse(readFileSync(join(dir, file), 'utf8'));
         if (meta.name) return {name: skill, plugin: meta.name, version: meta.version ?? null, path: base};
-      } catch {}
+      } catch { /* not this level */ }
     }
   }
   return {name: skill, plugin: null, version: null, path: base ?? null};
@@ -170,7 +177,7 @@ function codexOk(output) {
   try {
     const exit = JSON.parse(body)?.metadata?.exit_code;
     if (exit !== undefined) return exit === 0;
-  } catch {}
+  } catch { /* plain text output */ }
   const code = String(body ?? '').match(/(?:Process exited with code|Exit code:?)\s*(-?\d+)/i);
   return code ? Number(code[1]) === 0 : true;
 }

@@ -1,3 +1,5 @@
+// node --test .github/scripts/: the release record (release.mjs) against a library laid out in a temp folder the way
+// `build --artifacts` leaves one: plugins/<id>/, artifacts/<id>-<version>.zip and artifacts/releases.json.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
