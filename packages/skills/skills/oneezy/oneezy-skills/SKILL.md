@@ -8,10 +8,10 @@ Justin's skills live in one library, `packages/skills` in oneezy/tools. Each rel
 
 ## Run the tool
 
-`scripts/sync.sh` runs the latest published Skills Sync. With no arguments it is a quiet sync. On Windows, run it with Git Bash by its full path, because a plain `bash` there can be WSL, which reads Windows files through a slow bridge and sees line endings and permissions differently:
+`scripts/sync.sh` runs the latest published Skills Sync. With no arguments it is a quiet sync. Run it the way `/oneezy-agents` runs a skill script (Git Bash on Windows):
 
 ```
-"C:\Program Files\Git\bin\bash.exe" <skill-folder>/scripts/sync.sh [args]
+bash <skill-folder>/scripts/sync.sh [args]
 ```
 
 Everywhere else:

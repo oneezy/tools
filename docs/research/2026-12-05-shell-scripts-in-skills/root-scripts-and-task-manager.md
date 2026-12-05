@@ -15,7 +15,7 @@ TS = `packages/skills/skills/oneezy/oneezy-task-manager/scripts/`.
 ## scripts/syntax-check.ps1
 
 8. `.sh` checked with `bash -n` (Git Bash on Windows). kept: `scripts/syntax-check.sh` (`"$BASH" -n`, the Git Bash that git-bash.mjs started).
-9. `.py` checked with `python.mjs -m py_compile`. kept: `scripts/syntax-check.sh`.
+9. `.py` checked with `python.mjs -m py_compile`. kept, changed: `scripts/syntax-check.sh` compiles the file in memory through `python.mjs`, because `py_compile` writes `__pycache__` beside the source, which is now a skill folder.
 10. `.ps1` parsed with the PowerShell parser. dropped: no `.ps1` remains after Parts A-C; an unknown extension now fails.
 11. Unknown extension fails (ps1 threw). kept: `scripts/syntax-check.sh` counts it as FAIL, exit 1 (test with `notes.txt`).
 12. Prints `ok   <file>` / `FAIL <file>`, then `<n> file(s) failed` and exit 1. kept: `scripts/syntax-check.sh`.
@@ -28,7 +28,7 @@ TS = `packages/skills/skills/oneezy/oneezy-task-manager/scripts/`.
 
 ## packages/task-manager/task-manager.ps1
 
-16. `menu` (default): interactive picker over every repo of `-Owners`, sectioned by owner; keys up/down/j/k, space, a, enter bootstraps checked, o opens project page, h hidden, r refresh, q/Esc. NOT ported: UNPROVEN (below).
+16. `menu` (default): interactive picker over every repo of `-Owners`, sectioned by owner; keys up/down/j/k, space, a, enter bootstraps checked, o opens project page, h hidden, r refresh, q/Esc. dropped: not ported. `status --owner`, then `run --repo`, do its job without the key loop; whether the picker comes back is Justin's decision in oneezy/tools#277.
 17. `-Owners` default `oneezy`, `layerdbiz`. kept as `status --owner oneezy --owner layerdbiz` (or comma-separated) in TS `main.ts`; no default list (the owners are named in the README).
 18. `-ShowHidden` / `h`: archived repos and forks hidden unless asked or named by `-Repo`. kept: `status --owner ... --all`, `project.ts` `ownerStatus` (test "shows archived repositories and forks only when asked").
 19. `status` with no `-Repo`: one line per repo, state + detail. ported: TS `ownerStatus` + `formatRow` + `main.ts` `ownersStatus` (test `owners.test.ts`).
@@ -82,5 +82,7 @@ TS = `packages/skills/skills/oneezy/oneezy-task-manager/scripts/`.
 
 - 16, 15: the interactive picker is not ported. It is live for Justin at the PC (double-click). A TS port is about 150-200 lines (raw-mode TTY key loop, redraw, multi-select, bootstrap of checked rows) and cannot be exercised here (no TTY, no GitHub GraphQL from this session). What remains: `pnpm task-manager status --owner oneezy --owner layerdbiz`, then `pnpm task-manager run --repo <owner/name>` per repo.
 - 19: `ownerStatus`'s GraphQL query (`repositoryOwner.repositories(ownerAffiliations: OWNER, orderBy: NAME)`) is checked against GitHub's schema docs and a mocked API only; this session blocks GitHub GraphQL, so it never ran against GitHub.
-- 4-6 on Windows: `git-bash.mjs`'s path search is unit-tested with Windows paths on Linux; it has not run on Windows. CI (`windows-latest`, `pnpm check`) would run it once the root `check` calls `node --test scripts/*.test.mjs`.
+- 4-6 on Windows: proven by the Windows check on oneezy/tools#273, whose root `check` runs `scripts/scripts.test.mjs` and every package's `check` through `git-bash.mjs`.
+- Not in the old files, changed with them: `openBrowser` in `oneezy-task-manager/scripts/steps/board.ts` opened a URL on Windows with an encoded `powershell.exe` command and now uses `rundll32 url.dll,FileProtocolHandler`. Not run on Windows.
+- 15: any shortcut on Justin's PC that points at `task-manager.cmd` stops working; nothing here can read or change it.
 - 58: `status.test.sh` under Git Bash on Windows.

@@ -2,7 +2,16 @@
 import { parseArgs } from "node:util";
 import type { Context, Project, Repo } from "./types.ts";
 import { authenticate, command, GitHub } from "./github.ts";
-import { ensureProject, findProject, formatRow, getProject, ownerStatus, pruneViews, status } from "./project.ts";
+import {
+  ensureProject,
+  findProject,
+  formatLine,
+  formatRow,
+  getProject,
+  ownerStatus,
+  pruneViews,
+  status,
+} from "./project.ts";
 import {
   importIssues,
   prepareBacklog,
@@ -221,7 +230,7 @@ async function ownersStatus(owners: string[], all: boolean, json: boolean, env: 
       const detail = error instanceof Error ? error.message : String(error);
       const row = { owner, state: "login needed", detail: detail.replace(/^Login needed: /, "") };
       if (json) rows.push(row);
-      else console.log(`  ${owner.padEnd(40)} ${row.state.padEnd(13)}${row.detail}`);
+      else console.log(formatLine(owner, row.state, row.detail));
       continue;
     }
     if (!json) console.log(`\n ${owner}`);

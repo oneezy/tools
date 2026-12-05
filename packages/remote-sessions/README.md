@@ -20,8 +20,9 @@ shortcut's target is:
 "C:\Program Files\Git\bin\bash.exe" "<scripts folder>\remote-control.sh"
 ```
 
-On Linux: `bash <scripts folder>/remote-control.sh`. When the picker fails, the window
-waits for Enter so the error can be read.
+That opens a console window, which the picker needs: inside the Git Bash (mintty) window Python
+sees no terminal and the picker refuses to start. On Linux: `sh <scripts folder>/remote-control.sh`.
+When the picker fails, the window waits for Enter so the error can be read.
 
 Default project root: `V:\dev` on Windows when it exists, otherwise `~/dev`.
 Override it with `--root` or `REMOTE_PROJECTS_ROOT`. Run each host against its own

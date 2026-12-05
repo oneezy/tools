@@ -364,5 +364,8 @@ export function formatRow(row: RepoState): string {
           : row.hidden
             ? "archived or fork"
             : "";
-  return `  ${row.repo.padEnd(40)} ${row.state.padEnd(13)}${detail ?? ""}`.trimEnd();
+  return formatLine(row.repo, row.state, detail ?? "");
+}
+export function formatLine(name: string, state: string, detail: string): string {
+  return `  ${name.padEnd(40)} ${state.padEnd(13)}${detail}`.trimEnd();
 }

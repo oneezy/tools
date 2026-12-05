@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fails, listing them, when git tracks a PowerShell or CMD file anywhere in the repo: scripts are shell
-# scripts run by Git Bash (CODING_STANDARDS.md, Scripts).
+# scripts run by Git Bash (CODING_STANDARDS.md, Scripts). packages/skills/scripts/check-skills.mjs repeats the
+# extension list on purpose: it is the copy the oneezy/skills mirror runs, where this file does not exist.
 set -euo pipefail
 
 root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)

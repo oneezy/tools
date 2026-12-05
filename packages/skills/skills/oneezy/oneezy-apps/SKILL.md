@@ -7,7 +7,7 @@ argument-hint: "what's installed | check for updates [for X] | update X [on wind
 
 **App Sync** keeps the software in its catalog current, one row per app with a Windows and an Ubuntu installation. It changes software on Justin's machine, so it runs only when he asks, and running this skill authorizes only the preview his request maps to.
 
-The **launcher** is `scripts/apps.sh` beside this file. On Windows run it with Git Bash by full path (`"C:\Program Files\Git\bin\bash.exe" <skill>/scripts/apps.sh ...`), never a bare `bash`, which can be WSL; on Ubuntu run it with `bash`. `apps.sh --help` owns every flag. Name apps by their catalog id (`scripts/software-catalog.json`); `--target` is `windows`, `wsl` or `all`.
+The **launcher** is `scripts/apps.sh` beside this file. Run it the way `/oneezy-agents` runs a skill script (Git Bash on Windows): `bash <skill-folder>/scripts/apps.sh ...`. `apps.sh --help` owns every flag. Name apps by their catalog id (`scripts/software-catalog.json`); `--target` is `windows`, `wsl` or `all`.
 
 | Justin says | Command |
 |---|---|

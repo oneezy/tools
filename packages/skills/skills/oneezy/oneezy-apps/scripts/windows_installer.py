@@ -140,6 +140,8 @@ def start_elevated(program, parameters):
                     ("dwHotKey", wintypes.DWORD), ("hIconOrMonitor", wintypes.HANDLE), ("hProcess", wintypes.HANDLE)]
 
     shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    # ShellExecuteEx can hand the launch to a shell extension, which needs COM on this thread.
+    ctypes.WinDLL("ole32").CoInitializeEx(None, 0x2 | 0x4)
     shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(ExecuteInfo)]
     shell32.ShellExecuteExW.restype = wintypes.BOOL
     # SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI; SW_SHOWNORMAL.
@@ -182,8 +184,10 @@ def wait_tree(handle, close=False):
     held = bool(job) and bool(kernel32.AssignProcessToJobObject(job, handle))
     try:
         # Short waits keep Ctrl+C deliverable to Python.
-        while kernel32.WaitForSingleObject(handle, 250) == 0x102:
+        while (waited := kernel32.WaitForSingleObject(handle, 250)) == 0x102:
             pass
+        if waited != 0:
+            raise OSError("Could not wait for the installer.")
         if held:
             info = Accounting()
             while (kernel32.QueryInformationJobObject(job, 1, ctypes.byref(info), ctypes.sizeof(info), None)

@@ -118,9 +118,14 @@ Paths: E = `packages/skills/skills/oneezy/oneezy-remote/scripts/` (engine + laun
 85. `Manager.claude()` ran a `.ps1` fake executable through `pwsh`. dropped: it served only `tests/fake-claude.ps1`; two lines removed from E/remote_sessions.py.
 86. Legacy PowerShell flag spellings (`-Only`, `-SessionId` ...). kept: engine behaviour, unchanged; still asserted by test_portable.
 
+## remote-control.sh (the old POSIX launcher in the package)
+
+87. `sh remote-control.sh` runs the engine with `python3`, passing every argument, with no Bash dependency and no executable bit. kept: the skill's `scripts/remote-control.sh` is POSIX `sh` (checked with `dash`), and Git Bash runs the same file on Windows.
+
 ## UNPROVEN
 
 - #4 pause-on-failure: not run in a real terminal (only the non-terminal path ran here).
 - #1, #2, #3, #8 Windows branch of remote-control.sh (`uname` MINGW/MSYS, `cygpath -m`, `py -3`/`python`): no Windows host here. The CI job (Git Bash on windows-latest) runs `test_launcher_passes_arguments_and_exit_code_through` through `scripts/git-bash.mjs`, which will exercise it.
 - Picker under Git Bash on Windows: `bin\bash.exe` opens a console window, so `msvcrt` keys should work; under `git-bash.exe` (mintty) Python may see no terminal and refuse. Not run.
 - #26 diverged dev and #28 `update-ref` path: in the engine, covered by no test before or after.
+- Any shortcut, profile function or scheduled task on Justin's PC that points at `remote-control.cmd` or `remote-control.ps1` stops working; nothing here can read or change it.

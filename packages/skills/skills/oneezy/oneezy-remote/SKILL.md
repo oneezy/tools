@@ -13,7 +13,7 @@ The **engine** is `scripts/remote-control.sh`, beside this file. It picks the ho
 bash <skill-folder>/scripts/remote-control.sh <command> --json
 ```
 
-On Windows, `bash` is Git Bash by its full path, `"C:\Program Files\Git\bin\bash.exe"`, because a plain `bash` there can be WSL. The engine's `--help` owns every flag. Pass `--json` on every call. Scope every mutation with `--only`: the repo Justin names, else the current directory's repo. "All" means every repo `status --json` reports.
+Run it the way `/oneezy-agents` runs a skill script (Git Bash on Windows). The engine's `--help` owns every flag. Pass `--json` on every call. Scope every mutation with `--only`: the repo Justin names, else the current directory's repo. "All" means every repo `status --json` reports.
 
 | Justin says | Command |
 |---|---|
