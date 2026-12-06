@@ -38,7 +38,7 @@ A skills library is a folder with `skills/` beside `skills-sync.json`, `skills-s
 
 A library with a config gets its third-party skills through `refresh` (see [Third-party sources](#third-party-sources)). A library with only `skills-lock.json` keeps `npx skills update` as the owner of its copies; `check` still reads it.
 
-A folder directly under `skills/` that holds `SKILL.md` is a flat own skill. One without `SKILL.md` is a **group**: its children are own skills, and the group's name (`oneezy`, `trident`) is the plugin id they will be packaged under. A skill is known everywhere by its folder name alone, so `skills/oneezy/oneezy-status` links as `oneezy-status`, exactly as `skills/oneezy-status` would, and moving a skill into a group retargets its links without dropping any. Groups do not nest: a `SKILL.md` two levels below a group, or a second skill with a name already taken, is reported by `check` and never packaged.
+A folder directly under `skills/` that holds `SKILL.md` is a flat own skill. One without `SKILL.md` is a **group**: its children are own skills, packaged in the plugin whose `group` in the config names it (the oneezy plugin takes `oneezy`, `play` and `dev`; see [Plugins and catalogs](#plugins-and-catalogs)). A skill is known everywhere by its folder name alone, so `skills/oneezy/oneezy-status` links as `oneezy-status`, exactly as `skills/oneezy-status` would, and moving a skill into a group retargets its links without dropping any. Groups do not nest: a `SKILL.md` two levels below a group, or a second skill with a name already taken, is reported by `check` and never packaged.
 
 The group named `play` is the playground: a place to try a skill (your own idea, or one copied from someone else's repo) before promoting it into another group. It is packaged, cataloged and linked exactly like any other group, and every skill in it is named `play-<name>` (`skills/play/play-unslop`, used as `/play-unslop`), so it never clashes with a skill from a source; `check` fails on one that is not. Other groups' skill names are not held to a prefix.
 
@@ -71,7 +71,7 @@ The library's `skills-sync.json` may carry a `machines` key (shape in `schemas/s
 "machines": {
   "harnesses": ["claude-code", "codex"],      // only these get the block and their form; absent: every harness detected
   "plugins": {                                 // the release plugins each harness takes, by harness id, "*" for the rest;
-    "*": ["oneezy", "play"],                   // absent: every plugin the release ships; an id the release lacks is nothing
+    "*": ["oneezy", "pstack"],                 // absent: every plugin the release ships; an id the release lacks is nothing
     "codex": ["oneezy"]
   }
 }
@@ -241,7 +241,7 @@ The reusable release calculator is `node scripts/release-version.mjs <current> <
 
 A package that cannot be built is a conflict: a source that is not in the config, a source with no snapshot under `upstream/` (a clone before `refresh`), a link inside `plugins/<id>` (never followed, never written through). `build` leaves whatever `plugins/<id>` holds and exits 1; `build --check` lists `plugins/<id>` as drift. A link inside a source skill folder is not copied, with a note.
 
-A group the config declares as a plugin but that holds no skill yet (a new, empty `play`) is not a conflict: `build` and `build --check` skip it with one note (`no skills under skills/<group> yet; not built, not cataloged`) and exit 0, and the catalogs leave it out. When a group's last skill goes, `build` removes its `plugins/<id>` with that reason, and until then `check` reports the package as drift.
+A group the config declares as a plugin but that holds no skill yet (a new, empty group) is not a conflict: `build` and `build --check` skip it with one note (`no skills under skills/<group> yet; not built, not cataloged`) and exit 0, and the catalogs leave it out. When a group's last skill goes, `build` removes its `plugins/<id>` with that reason, and until then `check` reports the package as drift.
 
 A plugin's `group` is one group or a list: `"oneezy": { "group": ["oneezy", "play", "dev"] }` packs all three folders into `plugins/oneezy`, so `/dev-loop-1` and `/play-hi` come from `@oneezy`. `NOTICE.md` names every folder and the keywords list every group. A skill in a group named other than its plugin is named `<group>-<name>`, so two groups never ship one name (ADR-0024 in the library).
 
@@ -317,9 +317,9 @@ Checkouts
 = /home/justin/dev/skills on dev, clean
 ! /home/justin/dev/tools on feat/x, dirty (2 files); commit or stash them, then switch it to dev
 Manual steps
-1. Switch on the account plugins claude.ai does not deliver to Claude Code yet: play
+1. Switch on the account plugins claude.ai does not deliver to Claude Code yet: pstack
    1. Open https://claude.ai/customize/plugins (Customize > Plugins) in a browser, signed in to the claude.ai account Claude Code uses.
-   2. Find play and switch it on.
+   2. Find pstack and switch it on.
    3. Start a new Claude Code session so claude.ai syncs it in, then run npx --yes @oneezy/skills-sync@latest status: each should show as <id>@synced.
 status: 6 red lines, 1 manual step
 ```
@@ -386,7 +386,7 @@ The config's optional `releases` section is that record (legacy: since ADR-0015 
 
 **`check`** answers one question: is what is committed consistent? It reads the library and nothing else (no network, no clone, nothing written, no harness folder), prints one line per problem as `<path>: <reason>`, and exits 1 when there is any; a clean library gets one summary line and exit 0. Run it before committing; CI runs it on every push. It is a command, never a git hook. `--json` gives `problems` as `path` and `reason` pairs, and `notes` the same way for what was passed over without failing (a declared group with no skill yet, a group no plugin takes; printed as `note: <path>: <reason>`); `--quiet` says nothing when the library is clean.
 
-1. **Frontmatter of every own skill** (`skills/<name>/SKILL.md` and `skills/<group>/<name>/SKILL.md`): `name` is the folder's name and a valid skill id (lowercase letters, digits and single hyphens, at most 64 characters), and `description` is present. A skill folder under `skills/play/` is named `play-<name>`; one that is not fails as `skills/play/unslop: a skill in the play group is named play-<name>; rename the folder (and its frontmatter name) to play-unslop`. Third-party skills are upstream's and are not checked. A second own skill of a name already taken (`skills/trident/x` beside `skills/oneezy/x`: the first by path wins) and a `SKILL.md` deeper than `skills/<group>/<name>/` are problems too, with the folder and why; nothing else reports them, and a plugin built from the group would carry the wrong one. A group two plugins take is a problem on the group (its skills would ship twice), and so is a skill in a group named other than its plugin without the `<group>-` prefix. A group no plugin takes ships nowhere: a note here, because the publish guard runs a new version against the library's `main`, and a failure in the library's own check (`pnpm --filter @oneezy/skills check`).
+1. **Frontmatter of every own skill** (`skills/<name>/SKILL.md` and `skills/<group>/<name>/SKILL.md`): `name` is the folder's name and a valid skill id (lowercase letters, digits and single hyphens, at most 64 characters), and `description` is present. A skill folder under `skills/play/` is named `play-<name>`; one that is not fails as `skills/play/unslop: a skill in the play group is named play-<name>; rename the folder (and its frontmatter name) to play-unslop`. Third-party skills are upstream's and are not checked. A second own skill of a name already taken (`skills/dev/x` beside `skills/oneezy/x`: the first by path wins) and a `SKILL.md` deeper than `skills/<group>/<name>/` are problems too, with the folder and why; nothing else reports them, and a plugin built from the group would carry the wrong one. A group two plugins take is a problem on the group (its skills would ship twice), and so is a skill in a group named other than its plugin without the `<group>-` prefix. A group no plugin takes ships nowhere: a note here, because the publish guard runs a new version against the library's `main`, and a failure in the library's own check (`pnpm --filter @oneezy/skills check`).
 2. **A `flow.yaml` beside an own `SKILL.md`**, when one exists (the oneezy library's skills have none, ADR-0022), against `schemas/flow.schema.json` and the rules a schema cannot say:
 
    | key | rule |

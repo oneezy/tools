@@ -51,7 +51,7 @@ By hand, connect another local project to this Library with the launcher, from t
 
 ```powershell
 pnpm skills:dev:launcher                                   # once, from the tools root: a global skills-sync linked to this checkout
-skills-sync develop setup play --repo V:\dev\tools\packages\skills   # in the project: name the Plugins it uses, by id
+skills-sync develop setup oneezy --repo V:\dev\tools\packages\skills # in the project: name the Plugins it uses, by id
 skills-sync develop status                                 # what is connected, built and active
 skills-sync develop remove                                 # take back exactly what setup made
 ```
