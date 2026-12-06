@@ -22,7 +22,7 @@ Open the report with one line for the machine, then one green or red line per ha
 Skills Sync: not done (3 red lines, 1 manual step)   (latest oneezy/skills release-17, ae92a54)
 ✅ Codex  plugins from GitHub
 ❌ Claude Code  account plugins: 2 red
-   ! play@synced 0.54.0 (latest 0.54.1)
+   ! oneezy@synced 0.56.0 (latest 0.57.0)
    ! global block in /home/justin/.claude/CLAUDE.md is stale (brain); run sync
 ✅ Hermes  plugins from GitHub
 Checkouts: ✅ /home/justin/dev/skills on dev, clean   ❌ /home/justin/dev/tools on feat/x, dirty (2 files)

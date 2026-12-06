@@ -40,7 +40,7 @@ A skill written in the Library itself, flat or inside a Group.
 _Avoid_: local skill, custom skill
 
 **Group**:
-A folder of own skills under `skills/` whose name is the Plugin they are packaged as (`oneezy`, `trident`).
+A folder of own skills under `skills/` (`oneezy`, `play`, `dev`). A Plugin's `group` in the config names the Groups it packages, one or several; every Group ships in exactly one Plugin, and a skill in a Group named other than its Plugin is named `<group>-<name>`.
 _Avoid_: category, namespace
 
 **Playground**:
@@ -125,6 +125,10 @@ _Avoid_: global folder, home folder
 **Plugin**:
 A Group or a Source's skills packaged for a Harness's plugin system, with its own version and notice, committed under `plugins/<id>/`.
 _Avoid_: package, bundle
+
+**Dropped plugin**:
+A Plugin the Release's skill change record (`skill-changes.json`) names and the Release no longer ships (Trident). Every Form removes the Library's copy of it; a claude.ai Account plugin or an Account copy still holding it is left for Justin, as a note and a Manual step.
+_Avoid_: retired plugin, old plugin
 
 **Form**:
 How a Harness on a Host gets the Library's skills, one per Harness (ADR-0007): `account plugins` (Claude Code: the Plugins enabled on the claude.ai account, delivered as `<id>@synced`) or `plugins from GitHub` (Codex: the Library's marketplace added from GitHub; Hermes: each Plugin's Hermes rendering installed from the Release's commit through `hermes plugins install`). `loose skills` (one link per skill in the User folder) is no Harness's form any more. Never two on one Harness, so no skill name is listed twice. Claude Code, Codex and Hermes are on their forms; the older `plugin` and `links` pair is gone with the library-based run.

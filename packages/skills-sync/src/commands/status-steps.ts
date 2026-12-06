@@ -132,10 +132,14 @@ function chatgptUpdate(machine: Machine, release: Release | null): ManualStep | 
     release,
   );
   const open = state.plugins.filter((p) => !p.current && !p.ahead);
-  if (!state.checked || !release || !open.length) return null;
+  if (!state.checked || !release || (!open.length && !state.dropped.length)) return null;
+  const up = open.length ? `Bring the ChatGPT plugins up to ${release.tag}: ${open.map((p) => p.id).join(", ")}` : "";
+  const gone = state.dropped.length
+    ? `${up ? "; delete" : "Delete"} the ChatGPT plugins the library dropped: ${state.dropped.join(", ")}`
+    : "";
   return {
     id: "chatgpt-update",
-    title: `Bring the ChatGPT plugins up to ${release.tag}: ${open.map((p) => p.id).join(", ")}`,
+    title: up + gone,
     steps: [
       "Open ChatGPT (the website or the desktop app) and start a new chat.",
       ...(needsBootstrap(state)

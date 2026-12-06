@@ -54,7 +54,7 @@ A **flow** is a path through several skills that one kind of work travels.
 | `/oneezy-status` | agent | a read-only report on a branch or pull request, a skills sync, or the Brain agenda |
 | `/oneezy-task-manager` | Justin | set up or repair a repo's GitHub backlog, board and roadmap |
 
-Besides `/play-agents`, the play plugin holds skills he is trying out; route to one only when he names it.
+Besides `/play-agents`, this plugin holds his playground (`play-*`, skills he is trying out) and his dev skills (`dev-*`); route to one only when he names it.
 
 ## Reply
 

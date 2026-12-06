@@ -177,6 +177,21 @@ test('a library checkout is checked as the release it will be: its renames from 
   );
 });
 
+test('a plugin that takes several groups ships the skills of each group', () => {
+  const {flags} = releases();
+  const lib = join(temp(), 'tools');
+  const pkg = join(lib, 'packages/skills');
+  write(join(pkg, 'skills-sync.json'), JSON.stringify({library: {version: '0.3.0'}, plugins: {alpha: {group: ['alpha', 'dev']}, beta: {source: 'up'}}}));
+  write(join(pkg, 'skills-sync.lock.json'), JSON.stringify({sources: {up: {skills: {tdd: {}, shared: {}}}}}));
+  write(join(pkg, 'skills/alpha/alpha-new/SKILL.md'), 'new\n');
+  write(join(pkg, 'skills/dev/dev-loop/SKILL.md'), 'loop\n');
+  git(dirname(lib), 'init', '-q', lib);
+  git(lib, 'add', '-A');
+  git(lib, 'commit', '-q', '-m', 'released');
+  const out = report([...flags, '--cache', temp(), '--library', lib, '--since', git(lib, 'rev-parse', 'HEAD'), project({'README.md': 'x\n'})]);
+  assert.deepEqual(out.plugins, {alpha: ['alpha-new', 'dev-loop'], beta: ['shared', 'tdd']});
+});
+
 test('the release repository comes from the plugin this script was installed with', () => {
   const plugin = temp();
   write(join(plugin, '.claude-plugin/plugin.json'), JSON.stringify({repository: 'https://github.com/owner/library'}));
@@ -286,7 +301,7 @@ test('--owned with no account listing still checks the repositories named, and s
 function libraryNames() {
   const config = JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(join(root, 'skills-sync.lock.json'), 'utf8'));
-  const own = new Set(Object.values(config.plugins).flatMap((p) => (p.group ? [p.group] : [])));
+  const own = new Set(Object.values(config.plugins).flatMap((p) => (p.group ? [p.group].flat() : [])));
   const plugins = Object.keys(config.plugins).filter((id) => !own.has(id));
   const skills = Object.values(lock.sources).flatMap((s) => Object.keys(s.skills));
   return {plugins, skills};

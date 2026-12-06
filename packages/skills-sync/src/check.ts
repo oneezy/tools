@@ -8,7 +8,7 @@ import { Library } from "./library.js";
 import { hasOldLock, LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
 import { snapshotLock } from "./refresh.js";
 import { shippedSchema, validate } from "./schema.js";
-import { cmp, readConfig } from "./sources.js";
+import { cmp, groupsOf, readConfig } from "./sources.js";
 
 /** One thing that is wrong: the file (relative to the library, / separators) and why. */
 export interface Problem {
@@ -18,7 +18,7 @@ export interface Problem {
 
 export interface CheckResult {
   problems: Problem[];
-  /** what was passed over and why, never a failure: a declared group with no skill yet */
+  /** what was passed over and why, never a failure: a declared group with no skill yet, a group no plugin takes */
   notes: Problem[];
   /** own skills whose frontmatter was read */
   skills: number;
@@ -56,6 +56,7 @@ export function check(lib: Library): CheckResult {
   }
   for (const i of scan.ignored) problem(i.path, i.note);
   if (!lib.hasConfig() || !validConfig(lib, problem)) return result;
+  groupProblems(lib, result, problem);
   pluginDrift(lib, result, problem);
   lockDrift(lib, result, problem);
   heldVersions(lib, result, problem);
@@ -63,6 +64,39 @@ export function check(lib: Library): CheckResult {
 }
 
 type AddProblem = (file: string, reason: string) => void;
+
+/**
+ * Every group under skills/ ships in exactly one plugin. One two plugins take would ship twice: a problem. One no
+ * plugin takes ships nowhere (skills/dev did, silently): a note here, because the published guard runs this check
+ * against the release mirror as it is, and a library's own check (oneezy/tools' check-skills.mjs) fails on it. A group
+ * a plugin takes beside the one named after it names its skills <group>-<name>, so the folder a skill sits in is the
+ * first word of its name. Nothing is asked when generate.plugins is off.
+ */
+function groupProblems(lib: Library, result: CheckResult, problem: AddProblem): void {
+  const config = readConfig(lib.configFile);
+  if (!config.generate.plugins) return;
+  const takers = new Map<string, string[]>();
+  for (const [id, p] of Object.entries(config.plugins))
+    for (const g of groupsOf(p)) takers.set(g, [...(takers.get(g) ?? []), id]);
+  const skills = lib.scanOwn().skills;
+  for (const g of [...new Set(skills.map((s) => s.plugin).filter((x): x is string => x !== null))].sort(cmp)) {
+    const dir = path.join(lib.own, g);
+    const ids = takers.get(g) ?? [];
+    if (!ids.length)
+      result.notes.push({
+        path: rel(lib, dir),
+        reason: `no plugin in ${path.basename(lib.configFile)} takes this group, so its skills ship nowhere; add "${g}" to a plugin's group`,
+      });
+    else if (ids.length > 1)
+      problem(dir, `plugins ${ids.join(" and ")} both take this group, so its skills would ship twice; keep it in one`);
+    else if (g !== ids[0] && g !== PLAY)
+      for (const s of skills.filter((x) => x.plugin === g && !x.name.startsWith(`${g}-`)))
+        problem(
+          s.dir,
+          `plugin ${ids[0]} takes the ${g} group beside its own, so its skills are named ${g}-<name>; rename the folder (and its frontmatter name) to ${g}-${s.name}`,
+        );
+  }
+}
 
 /** A path as problems give it: relative to the library, / separators. */
 function rel(lib: Library, p: string): string {

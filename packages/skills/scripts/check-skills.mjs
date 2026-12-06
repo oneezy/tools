@@ -145,6 +145,18 @@ export function routerProblems(repo = root) {
     });
 }
 
+/** Every group under skills/ ships in a plugin: a group no plugin in skills-sync.json takes ships nowhere, as skills/dev once did. */
+export function groupProblems(repo = root) {
+  const config = path.join(repo, "skills-sync.json");
+  if (!fs.existsSync(config)) return [];
+  const taken = new Set(
+    Object.values(JSON.parse(fs.readFileSync(config, "utf8")).plugins ?? {}).flatMap((p) => (p.group === undefined ? [] : [p.group].flat())),
+  );
+  return [...new Set(authoredSkills(repo).map((skill) => skill.group))]
+    .filter((group) => !taken.has(group))
+    .map((group) => `skills/${group}: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add it to a plugin's group`);
+}
+
 export function sizes(repo = root) {
   return authoredSkills(repo).map(({ group, name, dir }) => {
     const files = walk(dir);
@@ -165,6 +177,7 @@ export function problems(repo = root) {
     ...referenceProblems(repo),
     ...invocationProblems(repo),
     ...routerProblems(repo),
+    ...groupProblems(repo),
   ];
 }
 
@@ -178,7 +191,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     } else
       process.stdout.write(
-        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, or skills missing from /ask-oneezy\n",
+        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, skills missing from /ask-oneezy, or groups no plugin ships\n",
       );
   }
 }
