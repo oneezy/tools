@@ -1061,7 +1061,11 @@ test("a release whose config names another rendering folder (renderings.hermes: 
     assert.deepEqual(
       r.requests
         .filter(
-          (q) => q.path.includes("/contents/") && !q.path.includes("skills-sync.json") && !q.path.includes("SHARED.md"),
+          (q) =>
+            q.path.includes("/contents/") &&
+            !q.path.includes("skills-sync.json") &&
+            !q.path.includes("skill-changes.json") &&
+            !q.path.includes("SHARED.md"),
         )
         .map((q) => q.path),
       [`/repos/${REPO}/contents/${folder}?ref=${r17.commit}`],

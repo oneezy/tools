@@ -54,7 +54,9 @@ export interface ChatgptState {
   /** why it was not, when it was not */
   reason?: string;
   plugins: ChatgptPlugin[];
-  /** checked, and every release plugin is on the account at the release (or ahead of it) */
+  /** the account's copies of plugins the library dropped (Release.dropped), each `<id>@<marketplace> <version>`: to delete */
+  dropped: string[];
+  /** checked, every release plugin is on the account at the release (or ahead of it), and no dropped plugin is left */
   current: boolean;
 }
 
@@ -63,7 +65,7 @@ export interface ChatgptState {
  * release's plugin has none. Several account copies of one plugin (personal and workspace): the best one counts.
  */
 export function chatgptState(codex: HarnessState | undefined, release: Release | null): ChatgptState {
-  const not = (reason: string): ChatgptState => ({ checked: false, reason, plugins: [], current: false });
+  const not = (reason: string): ChatgptState => ({ checked: false, reason, plugins: [], dropped: [], current: false });
   if (!codex || !codex.cli) return not("no Codex on this machine to read the ChatGPT account through");
   if (!codex.listed) return not(codex.note ?? "codex cannot list its plugins");
   if (codex.login === null || codex.login === undefined)
@@ -104,5 +106,9 @@ export function chatgptState(codex: HarnessState | undefined, release: Release |
       differ: best?.differ ?? null,
     };
   });
-  return { checked: true, plugins, current: plugins.every((p) => p.current || p.ahead) };
+  const dropped = account
+    .filter((x) => release.dropped.includes(x.id))
+    .map((x) => `${x.id}@${x.marketplace} ${x.version ?? "no version"}`)
+    .sort();
+  return { checked: true, plugins, dropped, current: !dropped.length && plugins.every((p) => p.current || p.ahead) };
 }

@@ -175,6 +175,28 @@ export const codex: FormFn = (release, state, _machine, options) => {
     else out.push({ kind: "skip", path: where(`plugin ${id}`), note: `installed ${shown(current.version)}` });
   }
 
+  // a plugin the library dropped leaves every harness (Justin, 2026-12-05): the record names it, never a list here
+  for (const id of release.dropped)
+    for (const x of have.filter((p) => p.id === id)) {
+      const what = `plugin ${id}@${x.marketplace}`;
+      if (x.marketplace === mkt) {
+        const a: Action = {
+          kind: "uninstall",
+          path: where(what),
+          note: `the library dropped ${id}; ${release.tag} ships no such plugin`,
+        };
+        out.push(a);
+        if (!plan && !uninstallPlugin(h, run, `${id}@${mkt}`))
+          refused(a, run, `codex could not remove it; remove it by hand: codex plugin remove ${id}@${mkt}`);
+      } else if (isAccountMarketplace(x.marketplace))
+        out.push({
+          kind: "note",
+          path: where(what),
+          note: `the ChatGPT account's copy of ${id}, a plugin the library dropped; it goes when Justin types in ChatGPT: ${CHATGPT_LINE}`,
+          loud: true,
+        });
+    }
+
   // Codex keeps the plugins of a replaced marketplace: one upgrade reinstalls their caches from GitHub
   const replaced = marketplaceChanged && !!existing && have.some((x) => x.marketplace === mkt);
   if (behind.length || replaced) {

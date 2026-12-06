@@ -9,7 +9,7 @@ Justin's agent skills and the third-party skills he uses, in one library. Vocabu
 ```
 npx skills add oneezy/skills                 # Justin's own skills, for anyone
 npx --yes @oneezy/skills-sync@latest         # the whole library on one of Justin's machines, from the latest release, no clone
-/plugin marketplace add oneezy/skills        # Claude Code: plugins oneezy, play, matt-pocock, pstack, diagram-design, frontend-design
+/plugin marketplace add oneezy/skills        # Claude Code: every plugin in .claude-plugin/marketplace.json
 codex plugin marketplace add oneezy/skills   # Codex: the same
 ```
 
@@ -21,12 +21,12 @@ Each harness gets the library one way (ADR-0007): Claude Code the plugins switch
 
 | Path | What |
 |---|---|
-| `skills/<plugin>/<skill>/` | own skills, grouped by the plugin that packages them: `oneezy/` holds Justin's own, `play/` the playground (every skill in it named `play-<name>`; empty until Justin tries one) |
+| `skills/<group>/<skill>/` | own skills, grouped by folder: `oneezy/` holds Justin's own, `play/` the playground (every skill named `play-<name>`), `dev/` his dev skills (`dev-<name>`). Each plugin's `group` in `skills-sync.json` names the folders it ships, one or several; a folder no plugin takes fails `check` |
 | `skills/<plugin>/<skill>/SKILL.md` | the skill, in bare Agent Skills form (plus optional `scripts/`, `references/`, `agents/openai.yaml`) |
 | `skills-sync.json` | the config: the library, the two switches (`generate.skills`, `generate.plugins`), third-party sources with their selections, renames, pins, held `version` and attribution files, and the plugins |
 | `skills-sync.lock.json` | what is installed, per source: repo, ref, upstream version (plain semver, or null), commit and date, and each skill's upstream path and content hash (plus a commit where a pin holds it elsewhere) |
 | `upstream/<source>/` | snapshots of each source's selected folders at the lock's commit, never edited; gitignored |
-| `plugins/<id>/` | one built plugin per group and per source: `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `skills/`, `LICENSE`, `NOTICE.md`; committed |
+| `plugins/<id>/` | one built plugin per plugin in `skills-sync.json` (its groups, or its source): `plugin.json`, `.claude-plugin/plugin.json`, `.codex-plugin/plugin.json`, `skills/`, `LICENSE`, `NOTICE.md`; committed |
 | `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` | the catalogs: every plugin with a `./plugins/<id>` source, so the library is its own marketplace; committed |
 | `artifacts/` | ChatGPT upload archives, one per plugin, with `releases.json`; gitignored |
 | `.legacy/` | prompt-era files, no skills |

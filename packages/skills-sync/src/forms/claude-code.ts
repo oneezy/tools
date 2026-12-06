@@ -109,6 +109,29 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
       });
   }
 
+  // a plugin the library dropped leaves every harness (Justin, 2026-12-05): the record names it, never a list here
+  for (const id of release.dropped) {
+    for (const p of mine.filter((x) => x.id === id)) {
+      const cliId = `${p.id}@${p.marketplace}`;
+      const a: Action = {
+        kind: "uninstall",
+        path: where(`plugin ${cliId}`),
+        note: `the library dropped ${id}; ${release.tag} ships no such plugin`,
+      };
+      out.push(a);
+      if (!plan && !uninstallPlugin(state.harness, run, cliId))
+        refused(a, run, `claude could not uninstall it; uninstall it by hand: claude plugin uninstall ${cliId}`);
+      else gone.add(cliId);
+    }
+    if (state.synced.some((p) => p.id === id && p.enabled))
+      out.push({
+        kind: "note",
+        path: where(`plugin ${id}@synced`),
+        note: `the claude.ai account still delivers ${id}, a plugin the library dropped; switch it off at claude.ai (Customize > Plugins)`,
+        loud: true,
+      });
+  }
+
   // claude's marketplace remove takes the marketplace's plugins with it
   if (mine.length && mine.every((p) => gone.has(`${p.id}@${p.marketplace}`)))
     out.push(...marketplace(state, run, catalog, plan));

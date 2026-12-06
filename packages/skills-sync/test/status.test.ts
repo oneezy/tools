@@ -558,6 +558,7 @@ test("--library names another release repo; a token from the environment is sent
         "/repos/someone/library/releases/assets/3001",
         "/_download/3001",
         "/repos/someone/library/contents/skills-sync.json?ref=0303030303030303030303030303030303030303",
+        "/repos/someone/library/contents/skill-changes.json?ref=0303030303030303030303030303030303030303",
       ],
     );
     const viaGh = await cli(m, ["status", "--json", "--library", "someone/library"], { GH_TOKEN: "fixture-token" });

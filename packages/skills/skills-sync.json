@@ -4,7 +4,7 @@
     "name": "skills",
     "owner": "oneezy",
     "homepage": "https://github.com/oneezy/skills",
-    "version": "0.56.0"
+    "version": "0.57.0"
   },
   "generate": {
     "skills": true,
@@ -396,13 +396,12 @@
   "plugins": {
     "oneezy": {
       "displayName": "Oneezy",
-      "description": "Justin's own skills: agents, apps, ask-oneezy, brain, component, debug, estimate, meeting, merge, migrate, naming, remote, skills, status, task-manager.",
-      "group": "oneezy"
-    },
-    "play": {
-      "displayName": "Play",
-      "description": "Justin's playground: skills he is trying out, each named play-<name>, before they move into oneezy.",
-      "group": "play"
+      "description": "Justin's own skills: agents, apps, ask-oneezy, brain, component, debug, estimate, meeting, merge, migrate, naming, remote, skills, status, task-manager; with his playground (play-*) and dev (dev-*) skills.",
+      "group": [
+        "oneezy",
+        "play",
+        "dev"
+      ]
     },
     "matt-pocock": {
       "displayName": "Matt Pocock",

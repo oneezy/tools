@@ -40,6 +40,12 @@ export interface Release {
   plugins: Record<string, ReleasePlugin>;
   /** the library's skills-sync.json at `commit`; null when the commit has none (or the commit is unknown) */
   config: ReleaseConfig | null;
+  /**
+   * The dropped plugins: ids an earlier release shipped and this one does not, sorted. Read from the record the release
+   * carries (skill-changes.json at `commit`): every plugin a removed or renamed skill left, less the plugins this release
+   * ships. Empty when the commit has no record.
+   */
+  dropped: string[];
 }
 
 interface GitHubRelease {
@@ -80,7 +86,35 @@ export async function latestRelease(gh: GitHub, repo = DEFAULT_REPO): Promise<Re
     bytes,
   );
   release.config = await releaseConfig(gh, repo, release.commit);
+  release.dropped = droppedPlugins(await releaseFile(gh, repo, release.commit, CHANGES_FILE), release.plugins);
   return release;
+}
+
+/** The record of dropped and renamed skills each release carries at its commit (packages/skills/scripts/publish-mirror.mjs). */
+export const CHANGES_FILE = "skill-changes.json";
+
+/**
+ * The plugins a release dropped, from its record's text: every plugin a removed or renamed skill names, less the ones
+ * the release ships, sorted. A plugin that came back ships again, so it is not dropped. No record, or one that is not
+ * the record's shape, drops nothing.
+ */
+export function droppedPlugins(record: string | null, shipped: Record<string, unknown>): string[] {
+  if (record === null) return [];
+  let json: unknown;
+  try {
+    json = JSON.parse(record);
+  } catch {
+    return [];
+  }
+  const changes = (json as { changes?: unknown } | null)?.changes;
+  if (!Array.isArray(changes)) return [];
+  const out = new Set<string>();
+  for (const c of changes as Array<{ removed?: unknown; renamed?: unknown }>)
+    for (const list of [c?.removed, c?.renamed])
+      if (Array.isArray(list))
+        for (const e of list as Array<{ plugin?: unknown }>)
+          if (typeof e?.plugin === "string" && e.plugin && !Object.hasOwn(shipped, e.plugin)) out.add(e.plugin);
+  return [...out].sort();
 }
 
 /** release.json as the library's release script writes it, into the plugins a machine is compared with. */
@@ -116,7 +150,7 @@ export function parseRelease(repo: string, tag: string, fallbackCommit: string, 
     };
   }
   const tool = typeof json.tool?.version === "string" && json.tool.version ? json.tool.version : null;
-  return { repo, tag: release, number, commit, tool, plugins, config: null };
+  return { repo, tag: release, number, commit, tool, plugins, config: null, dropped: [] };
 }
 
 /**

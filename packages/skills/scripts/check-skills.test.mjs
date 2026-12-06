@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   descriptionProblems,
   duplicateProblems,
+  groupProblems,
   invocationProblems,
   problems,
   referenceProblems,
@@ -111,6 +112,23 @@ test("an oneezy skill has a row in /ask-oneezy naming who starts it, and its plu
       "skills/oneezy/ask-oneezy/SKILL.md: `/oneezy-b` is started by Justin, not agent",
       "skills/oneezy/ask-oneezy/SKILL.md: no row for `/oneezy-c`; add one so /ask-oneezy can route to it",
     ]),
+  );
+});
+
+test("every group under skills/ ships in a plugin: a group no plugin takes fails, a plugin may take several groups", () => {
+  const library = (plugins) => ({
+    "skills-sync.json": JSON.stringify({ plugins }),
+    "skills/oneezy/oneezy-a/SKILL.md": skill(),
+    "skills/dev/dev-b/SKILL.md": skill(),
+    "skills/play/play-c/SKILL.md": skill(),
+  });
+  withLibrary(library({ oneezy: { group: "oneezy" }, play: { group: "play" } }), (repo) =>
+    assert.deepEqual(groupProblems(repo), [
+      "skills/dev: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add it to a plugin's group",
+    ]),
+  );
+  withLibrary(library({ oneezy: { group: ["oneezy", "play", "dev"] }, theirs: { source: "someone/else" } }), (repo) =>
+    assert.deepEqual(groupProblems(repo), []),
   );
 });
 

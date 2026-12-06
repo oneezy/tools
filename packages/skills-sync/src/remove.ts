@@ -8,6 +8,7 @@ import {
   cmp,
   configText,
   githubSlug,
+  groupsOf,
   lockedUpstream,
   readConfigRaw,
   selection,
@@ -49,7 +50,11 @@ function findSource(
     return { error: `remove: ${spec} matches ${hits.length} sources (${hits.join(", ")}); name one by its id` };
   const p = plugins[spec];
   if (p?.group)
-    return { error: `remove: ${spec} is an authored group (skills/${p.group}), not a source; remove never takes one` };
+    return {
+      error: `remove: ${spec} is an authored group (${groupsOf(p)
+        .map((g) => `skills/${g}`)
+        .join(", ")}), not a source; remove never takes one`,
+    };
   if (p?.source) return { error: `remove: ${spec} is a plugin; its source is ${p.source}: remove ${p.source}` };
   const ids = Object.keys(sources).sort(cmp);
   return { error: `remove: no source ${spec} in ${CONFIG_NAME} (sources: ${ids.join(", ") || "none"})` };

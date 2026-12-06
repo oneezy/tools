@@ -253,6 +253,7 @@ function chatgptReport(codex: HarnessState | undefined, release: Release | null)
     if (p.ahead) return note(`${name} (${latest}; above it, as ChatGPT's updater raises versions itself)`);
     return note(`${name} (${latest}${p.differ ? `; ${p.differ}` : ""}); manual step below`);
   });
+  for (const d of state.dropped) lines.push(note(`${d}: the library dropped it; manual step below deletes it`));
   return { ...state, lines };
 }
 
