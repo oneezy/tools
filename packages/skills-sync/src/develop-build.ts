@@ -5,7 +5,7 @@ import { DEVELOPMENT_PATH, developmentPackage, folderFiles as packageFiles, rend
 import { frontmatterProblems } from "./check.js";
 import { isDir, isLink, lexists, renameRetrying, under } from "./fs.js";
 import { Library } from "./library.js";
-import { cmp, readConfig, type Config } from "./sources.js";
+import { cmp, groupsOf, readConfig, type Config } from "./sources.js";
 
 export { DEVELOPMENT_PATH } from "./build.js";
 
@@ -167,7 +167,16 @@ function buildOne({ lib, config, dirs, plan }: Run, id: string, record: StatusRe
     return failed([`${path.relative(lib.root, dest)} is a link; a development build never writes through one`], []);
   const pkg = developmentPackage(lib, config, id);
   if (!pkg.ok) return failed(pkg.errors, pkg.notes);
-  const errors = validate(id, pkg.files, pkg.own ? config.plugins[id].group! : null);
+  const groups = groupsOf(config.plugins[id]);
+  const groupOf = pkg.own
+    ? new Map(
+        lib
+          .scanOwn()
+          .skills.filter((s) => s.plugin !== null && groups.includes(s.plugin))
+          .map((s) => [s.name, s.plugin!] as const),
+      )
+    : null;
+  const errors = validate(id, pkg.files, groupOf);
   if (errors.length) return failed(errors, pkg.notes);
   const sha256 = digest(pkg.files);
   if (disk && digest(disk) === sha256)
@@ -198,7 +207,7 @@ function buildOne({ lib, config, dirs, plan }: Run, id: string, record: StatusRe
  * What a Harness needs to load the Plugin: the three manifests naming it, at least one skill, and every SKILL.md with
  * the frontmatter check requires (an own skill's name is its folder; a Source's renamed folder keeps upstream's name).
  */
-function validate(id: string, files: Map<string, Buffer>, group: string | null): string[] {
+function validate(id: string, files: Map<string, Buffer>, groupOf: Map<string, string> | null): string[] {
   const errors: string[] = [];
   for (const manifest of ["plugin.json", ".claude-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
     try {
@@ -213,9 +222,9 @@ function validate(id: string, files: Map<string, Buffer>, group: string | null):
     const m = /^skills\/([^/]+)\/SKILL\.md$/.exec(rel);
     if (!m) continue;
     skills++;
-    const where = group ? `skills/${group}/${m[1]}/SKILL.md` : rel;
+    const where = groupOf ? `skills/${groupOf.get(m[1]) ?? "?"}/${m[1]}/SKILL.md` : rel;
     for (const reason of frontmatterProblems(bytes.toString("utf8"), m[1]))
-      if (group || !reason.includes("is not the folder's name")) errors.push(`${where}: ${reason}`);
+      if (groupOf || !reason.includes("is not the folder's name")) errors.push(`${where}: ${reason}`);
   }
   if (!skills) errors.push("no skill to package");
   return errors;

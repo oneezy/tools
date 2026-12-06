@@ -169,6 +169,9 @@ test("the eight real flow.yaml files of oneezy/skills (six under skills/oneezy, 
     }
   }
   assert.equal(copied, 8);
+  const config = CONFIG();
+  const trident = { displayName: "Trident", description: "Trident's skills.", group: "trident" };
+  write("skills-sync.json", JSON.stringify({ ...config, plugins: { ...config.plugins, trident } }, null, 2) + "\n");
   assert.equal(cli("build", "--quiet").status, 0, "the plugin form follows the new skills");
   const r = cli("check");
   assert.deepEqual(problems(r), []);
@@ -385,6 +388,71 @@ test("a skill folder in the play group must be named play-<name>: skills/play/un
   assert.deepEqual(problems(good), []);
   assert.equal(good.status, 0, good.stdout);
   assert.match(good.stdout, /^check: clean, 6 own skills, 1 flow\b/m);
+});
+
+test("every group under skills/ ships in exactly one plugin: a group no plugin takes is a note (the published guard checks the mirror as it is; the library's own check fails on it), one two plugins take fails; adding it to a plugin's group list clears both", () => {
+  write("skills/dev/dev-loop/SKILL.md", skillMd("dev-loop"));
+  const nowhere = cli("check");
+  assert.equal(nowhere.status, 0, nowhere.stdout);
+  assert.ok(
+    nowhere.stdout.includes(
+      `note: skills/dev: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add "dev" to a plugin's group\n`,
+    ),
+    nowhere.stdout,
+  );
+  const config = CONFIG();
+  const twice = {
+    ...config.plugins,
+    dev: { displayName: "Dev", group: "dev" },
+    more: { displayName: "More", group: ["dev"] },
+  };
+  write("skills-sync.json", JSON.stringify({ ...config, plugins: twice }, null, 2) + "\n");
+  assert.deepEqual(
+    problems(cli("check")).filter((l) => l.startsWith("skills/dev:")),
+    ["skills/dev: plugins dev and more both take this group, so its skills would ship twice; keep it in one"],
+  );
+  const oneezy = { ...config.plugins.oneezy, group: ["oneezy", "dev"] };
+  write("skills-sync.json", JSON.stringify({ ...config, plugins: { ...config.plugins, oneezy } }, null, 2) + "\n");
+  assert.equal(cli("build", "--quiet").status, 0);
+  const good = cli("check");
+  assert.deepEqual(problems(good), []);
+  assert.equal(good.status, 0, good.stdout);
+  assert.ok(!good.stdout.includes("note: skills/dev"), good.stdout);
+});
+
+test("one plugin can take several groups: plugins/oneezy holds the skills of skills/oneezy, skills/dev and skills/play, its NOTICE names the three folders, and a skill in a group beside the plugin's own must be named <group>-<name>", () => {
+  const config = CONFIG();
+  const oneezy = { ...config.plugins.oneezy, group: ["oneezy", "dev", "play"] };
+  write("skills-sync.json", JSON.stringify({ ...config, plugins: { ...config.plugins, oneezy } }, null, 2) + "\n");
+  write("skills/dev/loop-1/SKILL.md", skillMd("loop-1"));
+  write("skills/play/play-hi/SKILL.md", skillMd("play-hi"));
+  assert.equal(cli("build", "--quiet").status, 0);
+  const reason =
+    "plugin oneezy takes the dev group beside its own, so its skills are named dev-<name>; rename the folder (and its frontmatter name) to dev-loop-1";
+  const bad = cli("check");
+  assert.equal(bad.status, 1, bad.stdout);
+  assert.deepEqual(problems(bad), [`skills/dev/loop-1: ${reason}`]);
+
+  fs.renameSync(path.join(root, "skills", "dev", "loop-1"), path.join(root, "skills", "dev", "dev-loop-1"));
+  write("skills/dev/dev-loop-1/SKILL.md", skillMd("dev-loop-1"));
+  assert.equal(cli("build", "--quiet").status, 0);
+  const good = cli("check");
+  assert.deepEqual(problems(good), []);
+  assert.equal(good.status, 0, good.stdout);
+  assert.deepEqual(fs.readdirSync(path.join(root, "plugins", "oneezy", "skills")).sort(), [
+    "dev-loop-1",
+    "own-one",
+    "own-two",
+    "play-hi",
+  ]);
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "dev")) && !fs.existsSync(path.join(root, "plugins", "play")));
+  assert.match(read("plugins/oneezy/NOTICE.md"), /`skills\/oneezy`, `skills\/dev`, `skills\/play` of oneezy\/skills/);
+  assert.deepEqual(JSON.parse(read("plugins/oneezy/.claude-plugin/plugin.json")).keywords, [
+    "skills",
+    "oneezy",
+    "dev",
+    "play",
+  ]);
 });
 
 test("two own skills with one folder name: the first by path wins and check fails naming the other; a SKILL.md two levels below a group is not a skill and fails with its path", () => {

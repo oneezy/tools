@@ -11,6 +11,7 @@ import { apply, Report } from "./plan.js";
 import {
   cmp,
   githubSlug,
+  groupsOf,
   isoDate,
   lockedUpstream,
   readConfig,
@@ -168,7 +169,7 @@ export function bump(_diskVersion: unknown, head: Head): string | null {
 
 /** Where a package's skills came from, for its NOTICE. */
 type Origin =
-  | { kind: "own"; group: string }
+  | { kind: "own"; groups: string[] }
   | {
       kind: "source";
       id: string;
@@ -363,8 +364,9 @@ function emptyGroups(lib: Library, config: Config): Map<string, string> {
   const own = lib.scanOwn().skills;
   const out = new Map<string, string>();
   for (const [id, p] of Object.entries(config.plugins)) {
-    if (p.group && !own.some((s) => s.plugin === p.group))
-      out.set(id, `no skills under skills/${p.group} yet; not built, not cataloged`);
+    const groups = groupsOf(p);
+    if (groups.length && !own.some((s) => s.plugin !== null && groups.includes(s.plugin)))
+      out.set(id, `no skills under ${groups.map((g) => `skills/${g}`).join(", ")} yet; not built, not cataloged`);
   }
   return out;
 }
@@ -373,8 +375,9 @@ function emptyGroups(lib: Library, config: Config): Map<string, string> {
 function resolvePackage(lib: Library, config: Config, id: string, report: Report): Package | null {
   const plugin = config.plugins[id];
   const where = path.join(lib.plugins, id);
-  if (plugin.group) {
-    const own = lib.scanOwn().skills.filter((s) => s.plugin === plugin.group);
+  const groups = groupsOf(plugin);
+  if (groups.length) {
+    const own = lib.scanOwn().skills.filter((s) => s.plugin !== null && groups.includes(s.plugin));
     const skills = new Map<string, Map<string, Buffer>>();
     for (const s of own) skills.set(s.name, skillCopy(s.dir, report, null).files);
     const licenseFile = ["LICENSE", "LICENSE.md", "LICENSE.txt"]
@@ -389,7 +392,7 @@ function resolvePackage(lib: Library, config: Config, id: string, report: Report
       skills,
       license,
       spdx: license ? spdx(license.toString("utf8")) : null,
-      origin: { kind: "own", group: plugin.group },
+      origin: { kind: "own", groups },
       forbidden: [],
       unused: [],
     };
@@ -588,7 +591,7 @@ function manifests(
   const description =
     pkg.plugin.description ??
     (o.kind === "own"
-      ? `Skills from skills/${o.group} of ${lib.owner ? `${lib.owner}/` : ""}${lib.name ?? path.basename(pkg.id)}.`
+      ? `Skills from ${o.groups.map((g) => `skills/${g}`).join(", ")} of ${lib.owner ? `${lib.owner}/` : ""}${lib.name ?? path.basename(pkg.id)}.`
       : `Skills from ${slug ?? o.src.repo}, following ${o.src.ref}.`);
   const author =
     o.kind === "own"
@@ -597,7 +600,7 @@ function manifests(
         ? { name: slug.split("/")[0], url: `https://github.com/${slug.split("/")[0]}` }
         : { name: o.id };
   const repository = o.kind === "own" ? homepage : slug ? `https://github.com/${slug}` : o.src.repo;
-  const keywords = [...new Set(["skills", pkg.id, o.kind === "own" ? o.group : o.id])];
+  const keywords = [...new Set(["skills", pkg.id, ...(o.kind === "own" ? o.groups : [o.id])])];
   const iface = {
     displayName: pkg.plugin.displayName,
     shortDescription: short(description, 30),
@@ -653,7 +656,7 @@ function notice(pkg: Package, config: Config, head: Head, commitOverride?: strin
             : "not a git checkout";
   const source =
     o.kind === "own"
-      ? `\`skills/${o.group}\` of ${libraryName}${lib.homepage ? ` (${lib.homepage})` : ""}`
+      ? `${o.groups.map((g) => `\`skills/${g}\``).join(", ")} of ${libraryName}${lib.homepage ? ` (${lib.homepage})` : ""}`
       : `${o.src.repo} (ref \`${o.src.ref}\`${o.src.root ? `, skills under \`${o.src.root}\`` : ""})`;
   const license = pkg.license
     ? `${pkg.spdx ?? "see LICENSE"}${pkg.spdx ? ", see LICENSE" : ""}`

@@ -262,7 +262,7 @@ function latestRelease(repo: string, bases: Bases = basesFor(repo)): Release {
 
 interface LibraryConfig {
   library?: { version?: string };
-  plugins?: Record<string, { group?: string; source?: string }>;
+  plugins?: Record<string, { group?: string | string[]; source?: string }>;
 }
 
 /** The library folder (holding skills-sync.json) of a tools checkout, or the folder itself. */
@@ -282,11 +282,17 @@ function libraryNames(dir: string): { names: Names; version: string | null; grou
   const names: Names = {};
   const groups = new Map<string, string>();
   for (const [id, plugin] of Object.entries(config.plugins)) {
-    if (plugin.group) {
-      groups.set(plugin.group, id);
-      const folder = path.join(lib, "skills", plugin.group);
-      const skills = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
-      names[id] = sorted(skills.filter((s) => fs.existsSync(path.join(folder, s, "SKILL.md"))));
+    // one plugin can take several groups (oneezy takes oneezy, play and dev)
+    const taken = plugin.group === undefined ? [] : [plugin.group].flat();
+    if (taken.length) {
+      names[id] = sorted(
+        taken.flatMap((group) => {
+          groups.set(group, id);
+          const folder = path.join(lib, "skills", group);
+          const skills = fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+          return skills.filter((s) => fs.existsSync(path.join(folder, s, "SKILL.md")));
+        }),
+      );
     } else if (plugin.source) names[id] = sorted(Object.keys(lock?.sources?.[plugin.source]?.skills ?? {}));
   }
   return { names, version: config.library?.version ?? null, groups };

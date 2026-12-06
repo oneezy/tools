@@ -60,8 +60,15 @@ export interface Source {
 export interface Plugin {
   displayName: string;
   description?: string;
-  group?: string;
+  /** the own-skills group under skills/ the plugin packages, or several it packages together */
+  group?: string | string[];
   source?: string;
+}
+
+/** The own-skills groups a plugin packages, in the order its config names them; none for a source's plugin. */
+export function groupsOf(plugin: Plugin | undefined): string[] {
+  const g = plugin?.group;
+  return g === undefined ? [] : Array.isArray(g) ? g : [g];
 }
 
 /**

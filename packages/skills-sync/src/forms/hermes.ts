@@ -5,7 +5,7 @@ import { pluginsFor, type FormFn } from "../desired.js";
 import { isDir, isLink, isSkillDir, lexists, toHash } from "../fs.js";
 import { GitHubError, type GitHub } from "../github.js";
 import { githubRepo, hermesNamespace, hermesPlugins, type HermesPlugin } from "../hermes.js";
-import { hermes as cli, hermesRunner, type HermesListed } from "../install.js";
+import { hermes as cli, hermesRunner, refused, type HermesListed } from "../install.js";
 import { libraryCopy, type CliPlugin } from "../machine.js";
 import type { Action } from "../plan.js";
 import type { Release, ReleasePlugin } from "../release.js";
@@ -72,6 +72,20 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       continue;
     }
     needs.push({ p, have, install: have ? behind(have, p, release, rendering) : "not installed", ahead: false });
+  }
+
+  // a plugin the library dropped leaves every harness (Justin, 2026-12-05); only one installed from the library goes
+  for (const id of release.dropped) {
+    const have = state.installed.find((x) => x.id === id);
+    if (!have?.install || githubRepo(have.install.url) !== release.repo.toLowerCase()) continue;
+    const a: Action = {
+      kind: "uninstall",
+      path: where(`plugin ${id}`),
+      note: `the library dropped ${id}; ${release.tag} ships no such plugin`,
+    };
+    out.push(a);
+    if (!plan && !cli.remove(run, id))
+      refused(a, run, `${cli.bin} could not remove it; remove it by hand: ${cli.bin} plugins remove ${id}`);
   }
 
   if (needs.some((n) => n.install) && !(await hasRendering(github, release, rendering))) {
