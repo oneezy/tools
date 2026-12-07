@@ -4,7 +4,7 @@ import { blockRemoval } from "../block.js";
 import { catalogFor, formOf, sameCatalog } from "../desired.js";
 import { lexists } from "../fs.js";
 import { harnessTable } from "../harnesses.js";
-import { githubRepo } from "../hermes.js";
+import { fromLibrary, githubRepo } from "../hermes.js";
 import { hookRemoval } from "../hooks.js";
 import {
   hermes,
@@ -118,14 +118,14 @@ function plugins(state: HarnessState, repo: string, plan: boolean): Action[] {
 }
 
 /**
- * Hermes's plugins from the library: the ones hermes recorded as installed from the library repository (the probe read
- * its install rows), removed one by one with `hermes plugins remove`, which drops the folder, the row and the config
+ * Hermes's plugins from the library: the ones hermes recorded as installed from the release repository or from the
+ * mirror before it (the probe read its install rows), removed one by one with `hermes plugins remove`, which drops the folder, the row and the config
  * entry. Nothing else under <home>/plugins is the tool's. Without hermes on PATH they are named and stay.
  */
 function hermesPlugins(state: HarnessState, repo: string, plan: boolean): Action[] {
   const out: Action[] = [];
   const mine = state.installed
-    .filter((p) => p.install && githubRepo(p.install.url) === repo.toLowerCase())
+    .filter((p) => p.install && fromLibrary(p.install.url, repo))
     .sort((a, b) => a.id.localeCompare(b.id));
   if (!mine.length) return out;
   const where = (what: string) => `${state.harness.name}: ${what}`;
@@ -149,7 +149,8 @@ function hermesPlugins(state: HarnessState, repo: string, plan: boolean): Action
     return out;
   }
   for (const p of mine) {
-    const a: Action = { kind: "uninstall", path: where(`plugin ${p.id}`), note: `installed by this tool from ${repo}` };
+    const from = githubRepo(p.install!.url) ?? repo;
+    const a: Action = { kind: "uninstall", path: where(`plugin ${p.id}`), note: `installed by this tool from ${from}` };
     out.push(a);
     if (!plan && !hermes.remove(run, p.id)) refused(a, run, `${hermes.bin} could not remove it`);
   }

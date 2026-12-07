@@ -2,10 +2,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { isDir, samePath } from "./fs.js";
-import { DEFAULT_REPO } from "./release.js";
+import { DEFAULT_REPO, MIRROR_REPO } from "./release.js";
 
 /** The repositories whose checkouts `status` judges on dev and clean: the library and the tool's own (ADR-0010). */
-export const CHECKOUT_REPOS = [DEFAULT_REPO, "oneezy/tools"];
+export const CHECKOUT_REPOS = [MIRROR_REPO, DEFAULT_REPO];
 
 /** A git repository in reach of the current folder, whoever owns it. */
 export interface Repository {

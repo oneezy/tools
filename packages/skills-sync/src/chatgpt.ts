@@ -2,10 +2,10 @@
 import { pluginsFor } from "./desired.js";
 import { compareVersions, plainVersion, versionGap } from "./versions.js";
 import type { HarnessState } from "./machine.js";
-import type { Release } from "./release.js";
+import { DEFAULT_REPO, type Release } from "./release.js";
 
 /** What Justin types in ChatGPT to bring its plugins up to the latest release. */
-export const CHATGPT_LINE = "@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release";
+export const CHATGPT_LINE = `@oneezy-skills update my ChatGPT plugins to the latest ${DEFAULT_REPO} release`;
 
 /**
  * The oneezy plugin version whose /oneezy-skills first carries the procedure CHATGPT_LINE runs in its current form
@@ -14,8 +14,7 @@ export const CHATGPT_LINE = "@oneezy-skills update my ChatGPT plugins to the lat
  * which asks Plugin Creator directly.
  */
 export const CHATGPT_PROCEDURE_SINCE = "0.56.0";
-export const CHATGPT_BOOTSTRAP =
-  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report";
+export const CHATGPT_BOOTSTRAP = `@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/${DEFAULT_REPO} release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report`;
 
 /** The account's oneezy copy predates the update procedure (or the account has none): the first run needs CHATGPT_BOOTSTRAP. */
 export function needsBootstrap(state: ChatgptState): boolean {

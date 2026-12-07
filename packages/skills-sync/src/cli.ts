@@ -33,7 +33,7 @@ import { apply, line, Report } from "./plan.js";
 import { byDirection, type Moved, type Position } from "./changelog.js";
 import { refresh, type RefreshResult } from "./refresh.js";
 import { removeSource } from "./remove.js";
-import { DEFAULT_REPO, isRepoName } from "./release.js";
+import { DEFAULT_REPO, isRepoName, MIRROR_REPO } from "./release.js";
 import { lockedSource, readLock } from "./lock.js";
 import { cloneUrl, cmp, configOf, configText, readConfig, renamesOf } from "./sources.js";
 import { discard } from "./stage.js";
@@ -85,7 +85,8 @@ Commands
                    develop status shows the watcher running or stopped and the builds it is behind.
                    Run them from any project through a global install (npm install --global, pnpm skills:dev:launcher).
   sync (default)   bring every detected harness to its one form (ADR-0007): Claude Code the account plugins claude.ai
-                   delivers, Codex the library's plugins from GitHub, Hermes its plugins; and the skills block in each
+                   delivers, Codex the library's plugins from GitHub, Hermes its plugins (a marketplace or plugin
+                   from ${MIRROR_REPO}, the archived mirror, moves to the release repo); and the skills block in each
                    harness's global instructions file (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md): the tool's pointer
                    to the /oneezy-agents skill, which loads Justin's rules, plus the skill invocation table, its start
                    marker stamped with the text's sha256; written with or without GitHub. Before a file's content
@@ -195,7 +196,8 @@ Build
                          in the library: dist/plugins/<id>/, the Hermes rendering under renderings.hermes resolved
                          there (dist/hermes/<id>/), and the catalogs listing ./dist/plugins/<id>. An own package's
                          NOTICE.md then names no library commit, so the same inputs build the same bytes at any HEAD;
-                         a source package keeps its locked commit. --check checks that layout, paths relative to it
+                         a source package keeps its locked commit. --check, and check, check that layout, paths
+                         relative to it
   --artifacts            artifacts/<id>-<version>.zip per plugin for the ChatGPT upload (stored, fixed timestamps, sorted:
                          the same input gives the same bytes), artifacts/releases.json (archive, sha256, version, source
                          commit, files, the release the config records), and artifacts/<id>.changes.md when that
@@ -1118,7 +1120,7 @@ function printAdapt(lib: Library, r: BuildResult, args: Args): void {
  * gets one summary line and exit 0. It writes nothing, in the library or outside it.
  */
 function runCheck(lib: Library, args: Args): void {
-  const r = check(lib);
+  const r = check(lib, buildLayout(lib, args));
   if (r.problems.length) process.exitCode = 1;
   if (args.json) {
     process.stdout.write(

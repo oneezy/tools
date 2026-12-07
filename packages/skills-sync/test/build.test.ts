@@ -589,6 +589,24 @@ test("without renderings.hermes in skills-sync.json the build is what it was: no
   assert.match(cli("build", "--check").stderr, /renderings\.goose: not allowed/);
 });
 
+test("the NOTICE's Hermes install line names the repository library.homepage is on GitHub, which holds the rendering: oneezy/tools once the homepage is https://github.com/oneezy/tools, owner/name for a homepage that is not a GitHub repository", () => {
+  const line = (id: string) => /`hermes plugins install ([^`]+)`/.exec(read(`plugins/${id}/NOTICE.md`))?.[1];
+  const r = cli("build");
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(line("oneezy"), "oneezy/skills/dist/hermes/oneezy", "the homepage oneezy/skills");
+  const tools = CONFIG();
+  tools.library.homepage = "https://github.com/oneezy/tools";
+  config(tools);
+  assert.equal(cli("build").status, 0);
+  assert.equal(line("oneezy"), "oneezy/tools/dist/hermes/oneezy");
+  assert.equal(line("up"), "oneezy/tools/dist/hermes/up");
+  const site = CONFIG();
+  site.library.homepage = "https://oneezy.dev/skills";
+  config(site);
+  assert.equal(cli("build").status, 0);
+  assert.equal(line("oneezy"), "oneezy/skills/dist/hermes/oneezy", "owner and name when the homepage is no repository");
+});
+
 test("generate.plugins: false builds nothing and --check ignores the plugin form; a build with no output named writes packages and catalogs and no archive; a library without git gets version 0.0.0+nogit, its archives too", () => {
   config({ ...CONFIG(), generate: { skills: true, plugins: false } });
   const off = cli("build", "--plugins", "--catalogs");
@@ -1299,6 +1317,19 @@ test("build --root <workspace> writes into the workspace: dist/plugins/<id>, dis
     ["./dist/plugins/oneezy", "./dist/plugins/up"],
   );
   assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")));
+});
+
+test("check --root checks the workspace layout as build --check --root does: a fresh workspace build is clean, a hand edit under dist/plugins is a problem named relative to the workspace, exit 1; the library's own layout is not looked at", () => {
+  const ws = workspace();
+  assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
+  const clean = cli("check", "--root", ws);
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.match(clean.stdout, /^check: clean, 3 own skills, 0 flows, \d+ generated files as built$/m);
+  write("../dist/plugins/up/skills/a/SKILL.md", "hand edited\n");
+  const edited = cli("check", "--root", ws);
+  assert.equal(edited.status, 1, edited.stdout);
+  assert.match(edited.stdout, /^dist\/plugins\/up\/skills\/a\/SKILL\.md: differs from what build would write$/m);
+  assert.match(edited.stdout, /build --plugins --catalogs --root/);
 });
 
 test("in a workspace an own package's NOTICE names no library commit, a source's keeps its locked commit; the packages are the standalone build's apart from that line; two HEADs with the same inputs build the same bytes, and a branch that edits one skill changes only that package", () => {

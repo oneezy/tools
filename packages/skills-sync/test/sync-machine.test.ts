@@ -170,7 +170,7 @@ test("sync on a machine with no library writes the skills block into both global
   );
   assert.equal(lexists(path.join(m.home, ".skills-sync")), false);
   assert.ok(r.requests.length > 0 && r.requests.every((q) => q.method === "GET"), JSON.stringify(r.requests));
-  assert.ok(r.requests.some((q) => q.path === "/repos/oneezy/skills/releases/latest"));
+  assert.ok(r.requests.some((q) => q.path === "/repos/oneezy/tools/releases/latest"));
   assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
 });
 
@@ -194,7 +194,7 @@ test("a second sync changes nothing and says so; --quiet then prints nothing; --
   assert.equal(s.plan, false);
   assert.equal(s.cloud, false);
   assert.deepEqual(s.release, {
-    repo: "oneezy/skills",
+    repo: "oneezy/tools",
     tag: "release-17",
     number: 17,
     commit: "1717171717171717171717171717171717171717",
@@ -381,7 +381,7 @@ test("in the cloud with no GitHub reachable the plain line still exits 0 and pri
   assert.ok(!lines.some((l) => l.startsWith("!")), r.stdout);
   assert.match(
     lines.find((l) => l.includes("latest release not read")) ?? "",
-    /^\. note\s+oneezy\/skills {2}\(latest release not read: .*; the global block needs none\)$/,
+    /^\. note\s+oneezy\/tools {2}\(latest release not read: .*; the global block needs none\)$/,
   );
   for (const h of ["claude-code", "codex"] as const) assert.ok(read(globalFile(m, h)).startsWith(BUILT_IN_START));
   const j = await cli(m, ["--json"], CLOUD);
@@ -448,7 +448,7 @@ test("GitHub unreachable: both blocks get the pointer all the same beside the on
   const out = r.stdout.trimEnd().split("\n");
   const reds = out.filter((l) => l.startsWith("!"));
   assert.equal(reds.length, 1, r.stdout);
-  assert.ok(reds[0].includes("oneezy/skills") && reds[0].includes("latest release not read"), reds[0]);
+  assert.ok(reds[0].includes("oneezy/tools") && reds[0].includes("latest release not read"), reds[0]);
   assert.equal(out.filter((l) => l.includes("skills block (the pointer to /oneezy-agents)")).length, 2, r.stdout);
   assert.equal(out.at(-1), "4 changed, 0 already right, 1 left alone");
   const j = await cli(m, ["--json"]);

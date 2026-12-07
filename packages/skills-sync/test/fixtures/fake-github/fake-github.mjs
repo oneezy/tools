@@ -18,7 +18,7 @@ const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
  * `toolVersion` (release-18 on) is the skills-sync version the release was built with, written as tool.version; left
  * undefined, the release carries the older tool.commit shape of release-17 and before.
  */
-export function fixtureRelease({ repo = "oneezy/skills", number, previous = null, commit, plugins, toolVersion }) {
+export function fixtureRelease({ repo = RELEASE_REPO, number, previous = null, commit, plugins, toolVersion }) {
   const tag = `release-${number}`;
   const out = {};
   const built = {};
@@ -108,12 +108,20 @@ export function fixtureConfig(repo = "oneezy/skills", version = "0.43.1", extra 
   return JSON.stringify(config, null, 2) + "\n";
 }
 
+/** The release repository every machine reads by default, as Skills Sync's DEFAULT_REPO names it. */
+export const RELEASE_REPO = "oneezy/tools";
+
+/** The mirror machines read before oneezy/tools: its library sits at the repository root. */
+export const MIRROR_REPO = "oneezy/skills";
+
 /**
  * The default fixture library: three plugins with a couple of skills each, released twice. release-16 is the older
  * cut; release-17 bumps oneezy and matt-pocock and leaves play as it was, so a machine on release-16 is behind. Each
- * release's commit carries the library's skills-sync.json (fixtureConfig) at that version.
+ * release's commit carries the library's skills-sync.json (fixtureConfig, naming the library oneezy/skills) at that
+ * version, where `repo` keeps it: packages/skills/ on oneezy/tools, the root on the mirror.
  */
-export function fixtureLibrary(repo = "oneezy/skills") {
+export function fixtureLibrary(repo = RELEASE_REPO) {
+  const config = repo.toLowerCase() === MIRROR_REPO ? "skills-sync.json" : "packages/skills/skills-sync.json";
   const r16 = fixtureRelease({
     repo,
     number: 16,
@@ -137,8 +145,8 @@ export function fixtureLibrary(repo = "oneezy/skills") {
     },
   });
   const contents = {
-    [r16.commit]: { "skills-sync.json": fixtureConfig(repo, "0.43.0") },
-    [r17.commit]: { "skills-sync.json": fixtureConfig(repo, "0.43.1") },
+    [r16.commit]: { [config]: fixtureConfig(MIRROR_REPO, "0.43.0") },
+    [r17.commit]: { [config]: fixtureConfig(MIRROR_REPO, "0.43.1") },
   };
   return { repo, releases: [r16, r17], contents, repos: {} };
 }
@@ -159,7 +167,8 @@ const readBody = (req) =>
  * path with files below it and none at it is a directory: the listing GitHub gives, one entry per child);
  * `fixture.token`, when set, is the only bearer token accepted; `fixture.failures[<path>]`, a status every request for
  * that path (without its query) is answered with. A release with `noReleaseJson: true` is cut without
- * its release.json asset.
+ * its release.json asset; one with `changes` (text) carries it as its skill-changes.json asset, as releases on
+ * oneezy/tools do.
  *
  * `fixture.repos["owner/name"]` is a repository `branches` works on: { branches: { <name>: { sha, protected?, ahead?,
  * movedTo? } }, pulls: [{ number, head, base?, state, merged?, sha? }], tags: { "archive/<name>": sha }, writable?,
@@ -177,6 +186,7 @@ export async function startFakeGithub(fixture = fixtureLibrary()) {
     const list = [];
     if (!rel.noReleaseJson) list.push({ name: "release.json", type: "application/json", bytes: Buffer.from(JSON.stringify(rel.json, null, 2) + "\n") });
     for (const [id, p] of Object.entries(rel.json.plugins)) list.push({ name: p.archive, type: "application/zip", bytes: Buffer.from(`zip:${id}`) });
+    if (rel.changes !== undefined) list.push({ name: "skill-changes.json", type: "application/json", bytes: Buffer.from(rel.changes) });
     return list.map((a, i) => ({ ...a, id: rel.number * 1000 + i + 1 }));
   };
   const releaseJson = (rel, base) => ({

@@ -1,7 +1,22 @@
 // release.json is schema 3, written by .github/scripts/release.mjs in the library
 import { GitHubError, type GitHub } from "./github.js";
 
-export const DEFAULT_REPO = "oneezy/skills";
+/** The repository every machine installs from: oneezy/tools, which builds the plugins into dist/ and releases them. */
+export const DEFAULT_REPO = "oneezy/tools";
+
+/**
+ * The release repository machines installed from before oneezy/tools: the mirror oneezy/skills, archived. A sync moves
+ * what it finds registered or installed from the mirror (the Codex and Claude Code marketplaces, Hermes's plugins) to the
+ * release repo it reads.
+ */
+export const MIRROR_REPO = "oneezy/skills";
+
+/**
+ * The folders a release repository keeps its library in, the first holding skills-sync.json at the release commit
+ * winning: packages/skills (the oneezy/tools workspace, the default repo, so asked first) or the repository root (a
+ * library on its own, as the mirror is).
+ */
+export const LIBRARY_FOLDERS = ["packages/skills", ""];
 
 export interface ReleasePlugin {
   id: string;
@@ -86,12 +101,47 @@ export async function latestRelease(gh: GitHub, repo = DEFAULT_REPO): Promise<Re
     bytes,
   );
   release.config = await releaseConfig(gh, repo, release.commit);
-  release.dropped = droppedPlugins(await releaseFile(gh, repo, release.commit, CHANGES_FILE), release.plugins);
+  const changes = assets.find((a) => a?.name === CHANGES_FILE);
+  const record =
+    changes && typeof changes.id === "number"
+      ? (await gh.download(`/repos/${repo}/releases/assets/${changes.id}`)).toString("utf8")
+      : await releaseFile(gh, repo, release.commit, CHANGES_FILE);
+  release.dropped = droppedPlugins(record, release.plugins);
   return release;
 }
 
-/** The record of dropped and renamed skills each release carries at its commit (packages/skills/scripts/publish-mirror.mjs). */
+/**
+ * The record of dropped and renamed skills each release carries: on oneezy/tools an asset of the release
+ * (releases/download/<tag>/skill-changes.json), on the mirror a file at the release commit.
+ */
 export const CHANGES_FILE = "skill-changes.json";
+
+/**
+ * The library a release repo carries, owner/name as its skills-sync.json names it: oneezy/tools carries the library
+ * oneezy/skills (its catalogs keep the name oneezy-skills), any other repo the library of its own name.
+ */
+export function libraryOf(repo: string): string {
+  return sameRepo(repo, DEFAULT_REPO) ? MIRROR_REPO : repo;
+}
+
+/**
+ * Does `source`, where a harness registered or installed something from, name the mirror while `repo`, the release
+ * repo read, is another: a registration or install a sync moves to `repo`.
+ */
+export function movesFromMirror(source: string | null | undefined, repo: string): boolean {
+  return !!source && sameRepo(source, MIRROR_REPO) && !sameRepo(repo, MIRROR_REPO);
+}
+
+/**
+ * `https://github.com/oneezy/skills.git`, `git@github.com:oneezy/skills.git`, `ssh://git@github.com/oneezy/skills` or
+ * `oneezy/skills` name the same repo; another host never does.
+ */
+export function sameRepo(source: string, repo: string): boolean {
+  const m = /^(?:(?:https?:\/\/|ssh:\/\/(?:git@)?|git@)github\.com[/:])?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(
+    source.trim(),
+  );
+  return !!m && m[1].toLowerCase() === repo.toLowerCase();
+}
 
 /**
  * The plugins a release dropped, from its record's text: every plugin a removed or renamed skill names, less the ones
@@ -154,12 +204,16 @@ export function parseRelease(repo: string, tag: string, fallbackCommit: string, 
 }
 
 /**
- * The library's skills-sync.json at `commit`, through the contents API (base64 in a JSON envelope); null when the
- * commit has no such file, or no commit is known. Any other failure is the release's: it propagates.
+ * The library's skills-sync.json at `commit`, from the first of LIBRARY_FOLDERS that holds one, through the contents
+ * API (base64 in a JSON envelope); null when none does, or no commit is known. Any other failure is the release's: it
+ * propagates.
  */
 export async function releaseConfig(gh: GitHub, repo: string, commit: string): Promise<ReleaseConfig | null> {
-  const text = await releaseFile(gh, repo, commit, "skills-sync.json");
-  return text === null ? null : parseConfig(text);
+  for (const folder of LIBRARY_FOLDERS) {
+    const text = await releaseFile(gh, repo, commit, folder ? `${folder}/skills-sync.json` : "skills-sync.json");
+    if (text !== null) return parseConfig(text);
+  }
+  return null;
 }
 
 /**
