@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Load Justin's global rules first: run the `oneezy-agents` skill once per session (`/oneezy:oneezy-agents` in Claude, `$oneezy:oneezy-agents` in Codex, `@Oneezy` with `oneezy-agents` in ChatGPT, or `/oneezy-agents` where this repo links its local copy). Everything below is this project's own rules: they add to the global rules and win where the two disagree, inside this project only.
+
 ## Workspace
 
 `oneezy/tools` is one pnpm workspace (`pnpm-workspace.yaml`: `packages/*` and `apps/*`). Vite Plus's global `vp` picks the runtime and the package manager, so there is no nvm and no corepack:

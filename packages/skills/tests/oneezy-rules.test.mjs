@@ -24,7 +24,9 @@ test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLO
   assert.match(entry, /^description: .*"reload my instructions" or "reload my agents"/m);
   assert.match(entry, /`Loaded Justin's rules from his Google Doc \(<Doc title>, <line count> lines\)`/);
   assert.match(entry, /`Loaded AGENTS-GLOBAL\.md from the installed plugin \(oneezy <version>\); Doc not read: <reason>`/);
-  assert.match(entry, /A Doc that still tells you to load Oneezy Agents is the older, shorter one: read the snapshot as step 2 says/);
+  assert.match(steps, /its first tab, \*\*AGENTS v2\*\* \(tab id `t\.0`\), in full, and no other tab/, "only the AGENTS v2 tab is read (ADR-0027)");
+  assert.match(steps, /keep the text from the \*\*AGENTS v2\*\* heading up to the next tab's heading/, "a Drive read is cut at the next tab");
+  assert.doesNotMatch(entry, /older, shorter one|step 3 sends you here/, "the older-Doc fallback is gone (ADR-0027)");
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /^# How Justin works/);
   assert.match(rules, /\*\*Refused route\*\*: an access denial, a declined approval or a step only Justin can run stops that destination/);
@@ -34,11 +36,27 @@ test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLO
 test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy Agents again", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /^## Every reply\n\nUse Oneezy Debug/m);
-  for (const harness of ["Claude (Claude Code, claude.ai, Claude Desktop)", "ChatGPT", "Codex", "Hermes", "Any other"])
-    assert.ok(rules.includes(`| ${harness} |`), harness);
+  const skills = rules.slice(rules.indexOf("## Skills"));
+  let last = -1;
+  for (const harness of ["If you are Claude (Claude Code, claude.ai, Claude Desktop)", "Else if you are ChatGPT", "Else if you are Codex", "Else if you are Hermes", "Else: the harness's own skill or plugin mechanism"]) {
+    const at = skills.indexOf(harness);
+    assert.ok(at > last, harness);
+    last = at;
+  }
   assert.match(rules, /\*\*Local development\*\*: in a folder where `pnpm dev` or `pnpm skills:dev` linked the skills/);
   assert.match(rules, /otherwise hand him its line to type, written for this harness/);
   assert.doesNotMatch(rules, /[Ll]oad Oneezy Agents|report the limitation instead of bypassing it/);
+});
+
+test("the Doc's AGENTS v2 tab owns every global rule, and each AGENTS.md opens by loading it (ADR-0027)", () => {
+  const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
+  assert.match(rules, /This tab, \*\*AGENTS v2\*\*, is the one source of truth/);
+  assert.match(rules, /^## When Justin's words conflict with a rule$/m);
+  assert.match(rules, /\*\*Agent memory holds no rules\.\*\*/);
+  const template = /A new repo's `AGENTS\.md` opens like this:\n\n```md\n# AGENTS\.md\n\n(.+)\n```/.exec(rules)?.[1];
+  assert.ok(template?.startsWith("Load Justin's global rules first: run the `oneezy-agents` skill"), "the Doc holds the opening template");
+  for (const file of ["../../AGENTS.md", "mirror/AGENTS.md"])
+    assert.ok(read(file).startsWith(`# AGENTS.md\n\n${template}\n\n`), `${file} opens with the template`);
 });
 
 test("the play group is retired: the oneezy plugin ships oneezy and dev, dev is the playground, and no own skill names a play skill (ADR-0025, ADR-0026)", () => {

@@ -1,6 +1,6 @@
 # ADR-0025: /oneezy-agents reads Justin's Google Doc first, and its AGENTS-GLOBAL.md snapshot only when the Doc can't be read
 
-Date: 2026-12-07. Status: accepted. Decided by Justin in the Tools thread "Load rules from Google Doc first": he switches to `oneezy-agents` "no matter what", it tries his Google Doc first, and it reads the packaged file only when the Doc fails ("I don't want to load anything unnecessary"). Amends ADR-0017 (Google Drive was rejected there), ADR-0018 (the installed copy was the only source) and ADR-0019 (the file was the one place the rules live). Retires `play-agents`, the playground test of the Doc route (oneezy/skills#91, #100), with the rest of the `play` group (ADR-0026).
+Date: 2026-12-07. Status: accepted; amended by ADR-0027 (only the Doc's **AGENTS v2** tab is read, and the fallback for the older Doc is gone). Decided by Justin in the Tools thread "Load rules from Google Doc first": he switches to `oneezy-agents` "no matter what", it tries his Google Doc first, and it reads the packaged file only when the Doc fails ("I don't want to load anything unnecessary"). Amends ADR-0017 (Google Drive was rejected there), ADR-0018 (the installed copy was the only source) and ADR-0019 (the file was the one place the rules live). Retires `play-agents`, the playground test of the Doc route (oneezy/skills#91, #100), with the rest of the `play` group (ADR-0026).
 
 ## Context
 
