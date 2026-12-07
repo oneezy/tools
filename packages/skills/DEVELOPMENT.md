@@ -111,7 +111,7 @@ skills-sync develop status    # elsewhere: "Development watcher: running (pid ..
 
 ## Generated output and validation
 
-Never commit `.git` from another repository, `.agents`, `.claude-plugin`, `plugins`, `dist`, `upstream`, `artifacts`, or local install receipts/configuration. Skills Sync recreates those outputs. The imported nested `.github` files are inactive in tools; their live copies run in `oneezy/skills`. Before moving, deleting or activating any of them, read `docs/agents/imported-automation.md`.
+Inside this package, never commit `.git` from another repository, `.agents`, `.claude-plugin`, `plugins`, `dist`, `upstream`, `artifacts`, or local install receipts/configuration. Skills Sync recreates those outputs. The built plugins are committed at the repo root instead (`dist/plugins`, `dist/hermes`, `.claude-plugin/marketplace.json`), rebuilt with the change that alters them: the root `AGENTS.md` has the rule. The imported nested `.github` files are inactive in tools; their live copies run in `oneezy/skills`. Before moving, deleting or activating any of them, read `docs/agents/imported-automation.md`.
 
 ```powershell
 vp run --filter @oneezy/skills test
@@ -121,7 +121,7 @@ pnpm --filter @oneezy/skills build
 
 The package `check` runs `scripts/check-skills.mjs` (ADR-0022); each error line says what to fix. `node scripts/check-skills.mjs --sizes` prints every skill's file count and bytes, for a before and after.
 
-`pnpm build` uses Vite Plus's content-aware task cache to skip unchanged builds. On a cache miss, Skills Sync compares generated files with disk and writes only changed output. Development does not generate plugins on each save: local links and the viewer read the source directly. Build generates plugin packages/catalogs for review; it does not publish or install them globally. The standalone library's release metadata remains for compatibility. Moving its release automation waits on the release-destination decision (`docs/agents/imported-automation.md`).
+`pnpm build` uses Vite Plus's content-aware task cache to skip unchanged builds. On a cache miss, Skills Sync compares generated files with disk and writes only changed output. Development does not generate plugins on each save: local links and the viewer read the source directly. Build writes the plugin packages and the Claude Code catalog at the repo root; it does not publish or install them globally. The standalone library's release metadata remains for compatibility. Moving its release automation waits on the release-destination decision (`docs/agents/imported-automation.md`).
 
 Validation on the Windows checkout: 107 installed skills, 214 live links, no nested `.git`, and a repeated `pnpm skills:dev` reports zero changes. All 145 authored files were copied; the debug script has two Windows path fixes. The package's 21 Node tests and capability check pass. Skills Sync's full run passed 315 tests with one skipped; its sole failure was the command-list expectation, then corrected and verified with the focused 9-test rerun. `pnpm check` passes with 14 existing warnings in other code. Plugin generation passes.
 

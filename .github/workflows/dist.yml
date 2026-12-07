@@ -1,0 +1,53 @@
+# dist: the built plugins committed at the root (dist/plugins, dist/hermes, .claude-plugin/marketplace.json) are what a
+# fresh build of this commit writes. Every harness installs those files straight from this repository, so a stale or
+# hand-edited copy would ship. On Linux, about two minutes, beside the other checks.
+#
+#   - A pull request into dev: automerge.yml calls this workflow when the pull request touches the skills, Skills Sync
+#     or the built files, and merges nothing while it is red.
+#   - A pull request into main (a release): run here, since a push to dev needs no pull request and so no check.
+#
+# The fix for a red run is always the same: `pnpm --filter @oneezy/skills build` at the root, then commit dist/ and
+# .claude-plugin/ with the change.
+name: dist
+
+on:
+  workflow_call:
+  pull_request:
+    branches: [main]
+    paths:
+      - packages/skills/**
+      - packages/skills-sync/**
+      - dist/**
+      - .claude-plugin/**
+      - .github/workflows/dist.yml
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Vite Plus, then Node from .node-version and pnpm from packageManager (as vp env does on a PC)
+      - uses: voidzero-dev/setup-vp@v1.9.0
+        with:
+          version: 1.0.0
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+
+      # the workspace's own Skills Sync, the one a PC builds with; build:check restores the locked third-party skills
+      # and writes nothing under dist/
+      - name: The committed plugins are a fresh build
+        run: |
+          vp install --frozen-lockfile
+          pnpm --filter @oneezy/skills-sync build
+          if ! pnpm --filter @oneezy/skills build:check; then
+            echo "::error title=dist is stale::Run 'pnpm --filter @oneezy/skills build' at the repo root and commit dist/ and .claude-plugin/ with this change."
+            exit 1
+          fi

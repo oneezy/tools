@@ -1,0 +1,5 @@
+interface:
+  display_name: "Oneezy Bots"
+  short_description: "Run a Bots Chat round with a peer AI in Justin's Google Doc"
+policy:
+  allow_implicit_invocation: false

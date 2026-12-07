@@ -1,0 +1,847 @@
+#!/usr/bin/env node
+import fs from "node:fs";
+import { parseArgs } from "node:util";
+
+const POST_LIMIT = 7;
+const WAIT_SECONDS = 120;
+const IDLE_MINUTES = 30;
+const SUMMARY_LIMIT = 420;
+
+const USAGE = `Bots Chat: reads Justin's Bots Chat Google Doc as JSON and prints the next Google Docs batchUpdate requests for one
+turn. A script, no model: the agent sends the requests through its Docs connector and never writes them itself. The
+look of every tab, table and row is copied from the Doc's own template tabs under Rules.
+
+  node bots.ts <doc.json> find  --bot <name>
+        every chat with its state, the one this bot acts on (next) or waits on (waiting), and how long to wait
+  node bots.ts <doc.json> start --bot <name> [--to <name>] --title <text> --prompt <file> --message <file> [--solution <file>]
+        open a new chat: the date tab if today has none, the chat tab, its first row and its two table rows
+  node bots.ts <doc.json> reply --bot <name> --chat <tabId> --message <file> [--solution <file>] [--justin]
+        insert this bot's row above the first row and, with --solution, replace SOLUTION
+
+  <doc.json>   the Doc as documents.get returns it with every tab, bare or wrapped in {"content": ...}
+  --bot, --to  a bot from the list this script prints on an unknown name; --to defaults to ChatGPT, or to Claude
+  --prompt     the prompt summary, at most ${SUMMARY_LIMIT} characters
+  --message    the reply; one that opens with "Agreed" or "Needs Justin" ends the chat, and "Agreed" takes no --solution
+  --justin     Justin gave new direction: post into a chat that ended on "Agreed" or "Needs Justin", which reopens it
+  --now <iso>  the clock (tests)
+
+A chat holds at most ${POST_LIMIT} posts and a bot posts only on its turn: when the newest row is the other bot's. A chat's
+state is open, agreed, needs-justin, limit (every post used) or unfilled (a start has not finished). "left" counts the
+posts still allowed. A waiting bot reads the Doc again every ${WAIT_SECONDS} seconds, and "idle" says the other bot has been
+silent for ${IDLE_MINUTES} minutes.
+
+start and reply print {"done": false, "step", "requiredRevisionId", "requests"}: send the requests as one batchUpdate
+with that requiredRevisionId, read the Doc again and run the same command again, until it prints {"done": true}.
+Exit 0 with JSON; exit 1 with one line on stderr when the Doc or the command is not as expected.`;
+
+type Json = { [key: string]: any };
+
+interface Bot {
+  emoji: string;
+  color: Json;
+}
+
+interface Tab {
+  id: string;
+  title: string;
+  icon: string | undefined;
+  parent: Tab | null;
+  children: Tab[];
+  body: Json[];
+  named: Json[];
+  documentStyle: Json;
+}
+
+interface Row {
+  id: number;
+  bot: string | null;
+  at: string | null;
+  addressed: string | null;
+  ends: "agreed" | "needs-justin" | null;
+  text: string;
+}
+
+interface Chat {
+  tab: Tab;
+  date: string;
+  time: string;
+  title: string;
+  prompt: string;
+  solution: string;
+  rows: Row[];
+}
+
+interface Segment {
+  text: string;
+  style: Json;
+  paragraph: Json;
+}
+
+interface Values {
+  writer: Bot & { name: string };
+  other: string;
+  text: Record<string, string>;
+  link: string | null;
+}
+
+const ZONE = "America/Chicago";
+const ENDINGS = { agreed: /^agreed\b/i, "needs-justin": /^needs justin\b/i } as const;
+/** Google Docs refuses a tab title past 50 characters; " (@12:59pm)" takes 11 of them. */
+const TITLE_LIMIT = 39;
+const EXAMPLE = /^EXAMPLE\b/;
+const CHAT_TAB = /^(.*) \(@(\d{1,2}:\d{2}[ap]m)\)$/;
+const DATE_TAB = /^\d{4}-\d{2}-\d{2}$/;
+const ROW_HEAD = /^(\S+)\s+(.+?)\s+\((\d{4}-\d{2}-\d{2})\s+@(\d{1,2}:\d{2}[ap]m)\):\s*$/;
+const TEXT_FIELDS = [
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+  "fontSize",
+  "foregroundColor",
+  "backgroundColor",
+  "weightedFontFamily",
+  "link",
+];
+const PARAGRAPH_FIELDS = [
+  "namedStyleType",
+  "alignment",
+  "lineSpacing",
+  "spaceAbove",
+  "spaceBelow",
+  "spacingMode",
+  "indentFirstLine",
+  "indentStart",
+  "indentEnd",
+  "keepWithNext",
+  "keepLinesTogether",
+];
+const CELL_FIELDS = [
+  "backgroundColor",
+  "borderTop",
+  "borderBottom",
+  "borderLeft",
+  "borderRight",
+  "paddingTop",
+  "paddingBottom",
+  "paddingLeft",
+  "paddingRight",
+  "contentAlignment",
+];
+const SPACING_FIELDS = ["lineSpacing"];
+const NEW_CELL_SPACING = { lineSpacing: 100 };
+const PAGE_FIELDS = ["documentFormat", "marginTop", "marginBottom", "marginLeft", "marginRight"];
+
+const rgb = (red: number, green: number, blue: number): Json => ({ color: { rgbColor: { red, green, blue } } });
+const BOTS: Record<string, Bot> = {
+  Claude: { emoji: "✳️", color: rgb(0.25882354, 0.62352943, 0.43529412) },
+  ChatGPT: { emoji: "🤖", color: rgb(0, 0, 1) },
+  Codex: { emoji: "🌀", color: rgb(0.9019608, 0.4862745, 0.1254902) },
+};
+
+class Refusal extends Error {}
+const refuse = (message: string): never => {
+  throw new Refusal(message);
+};
+
+const pick = (from: Json | undefined, keys: string[]): Json =>
+  Object.fromEntries(keys.filter((key) => from?.[key] !== undefined).map((key) => [key, from?.[key]]));
+const omit = (from: Json, keys: string[]): Json =>
+  Object.fromEntries(Object.entries(from).filter(([key]) => !keys.includes(key)));
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const minutes = (time: string) => {
+  const [, hour, minute, half] =
+    /^(\d{1,2}):(\d{2})([ap])m$/.exec(time) ?? refuse(`"${time}" is not a time like 1:20pm`);
+  return ((Number(hour) % 12) + (half === "p" ? 12 : 0)) * 60 + Number(minute);
+};
+const stamp = (date: string, time: string) => `${date} ${String(minutes(time)).padStart(4, "0")}`;
+const ending = (said: string): Row["ends"] =>
+  ENDINGS.agreed.test(said) ? "agreed" : ENDINGS["needs-justin"].test(said) ? "needs-justin" : null;
+/** Minutes from a row's "2026-12-07 @1:20pm" to the clock, both read as the same zone's wall time. */
+const since = (at: string, now: { date: string; time: string }) => {
+  const count = (date: string, time: string) => Date.parse(`${date}T00:00:00Z`) / 60000 + minutes(time);
+  const [date, time] = at.split(" @");
+  return count(now.date, now.time) - count(date, time);
+};
+
+function clock(now: Date): { date: string; time: string } {
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat("en-US", { timeZone: ZONE, ...options }).formatToParts(now).map((p) => [p.type, p.value]),
+    );
+  const day = part({ year: "numeric", month: "2-digit", day: "2-digit" });
+  const hour = part({ hour: "numeric", minute: "2-digit", hour12: true });
+  return {
+    date: `${day.year}-${day.month}-${day.day}`,
+    time: `${hour.hour}:${hour.minute}${hour.dayPeriod.toLowerCase()}`,
+  };
+}
+
+function tree(tabs: Json[], parent: Tab | null = null): Tab[] {
+  return tabs.map((raw) => {
+    const tab: Tab = {
+      id: raw.tabProperties.tabId,
+      title: raw.tabProperties.title ?? "",
+      icon: raw.tabProperties.iconEmoji,
+      parent,
+      children: [],
+      body: raw.documentTab?.body?.content ?? [],
+      named: raw.documentTab?.namedStyles?.styles ?? [],
+      documentStyle: raw.documentTab?.documentStyle ?? {},
+    };
+    tab.children = tree(raw.childTabs ?? [], tab);
+    return tab;
+  });
+}
+
+const runs = (paragraph: Json): Json[] => (paragraph.elements ?? []).filter((element: Json) => element.textRun);
+const paragraphText = (paragraph: Json) =>
+  runs(paragraph)
+    .map((run) => run.textRun.content)
+    .join("");
+const cellText = (cell: Json) =>
+  (cell.content as Json[])
+    .filter((element) => element.paragraph)
+    .map((element) => paragraphText(element.paragraph))
+    .join("")
+    .replace(/\n$/, "");
+const tables = (tab: Tab) => tab.body.filter((element) => element.table);
+const rowText = (row: Json): string[] => row.tableCells.map((cell: Json) => cellText(cell).trim());
+const isHeader = (row: Json) => row.tableRowStyle?.tableHeader === true;
+const empty = (tab: Tab) =>
+  tables(tab).length === 0 && tab.body.every((e) => !e.paragraph || !paragraphText(e.paragraph).trim());
+const linksTo = (row: Json, tabId: string) => JSON.stringify(row).includes(`"tabId":"${tabId}"`);
+
+function readRow(row: Json): Row {
+  const [id, body] = rowText(row);
+  const lines = body.split("\n");
+  const head = ROW_HEAD.exec(lines[0] ?? "");
+  const said = lines.slice(2).find((line) => line.trim() !== "") ?? "";
+  return {
+    id: Number(id),
+    bot: head ? head[2] : null,
+    at: head ? `${head[3]} @${head[4]}` : null,
+    addressed: Object.keys(BOTS).find((name) => name !== head?.[2] && (lines[1] ?? "").includes(name)) ?? null,
+    ends: ending(said.trim()),
+    text: lines.slice(1).join("\n").trim(),
+  };
+}
+
+function readChat(tab: Tab): Chat | null {
+  const named = CHAT_TAB.exec(tab.title);
+  if (!named || !tab.parent || !DATE_TAB.test(tab.parent.title) || EXAMPLE.test(tab.title)) return null;
+  const label = (name: string) =>
+    tables(tab)
+      .flatMap((element) => element.table.tableRows as Json[])
+      .map(rowText)
+      .find((cells) => cells[0] === name)?.[1] ?? "";
+  const chat = tables(tab).find((element) => rowText(element.table.tableRows[0])[0] === "ID");
+  return {
+    tab,
+    date: tab.parent.title,
+    time: named[2],
+    title: named[1],
+    prompt: label("PROMPT"),
+    solution: label("SOLUTION"),
+    rows: chat
+      ? (chat.table.tableRows as Json[])
+          .slice(1)
+          .map(readRow)
+          .sort((a, b) => a.id - b.id)
+      : [],
+  };
+}
+
+function standing(chat: Chat, bot: string, now: { date: string; time: string }) {
+  const newest = chat.rows.at(-1);
+  const bots = [...new Set(chat.rows.map((row) => row.bot))];
+  const state = !newest ? "unfilled" : (newest.ends ?? (chat.rows.length >= POST_LIMIT ? "limit" : "open"));
+  const peers =
+    newest !== undefined &&
+    newest.bot !== bot &&
+    (bots.includes(bot) || (bots.length === 1 && (newest.addressed === null || newest.addressed === bot)));
+  const waiting = state === "open" && newest?.bot === bot;
+  return {
+    state,
+    turn: state === "open" && peers,
+    waiting,
+    idle: waiting && newest?.at != null && since(newest.at, now) >= IDLE_MINUTES,
+    left: Math.max(0, POST_LIMIT - chat.rows.length),
+  };
+}
+
+const location = (tab: Tab, index: number): Json => ({ index, tabId: tab.id });
+const range = (tab: Tab, startIndex: number, endIndex: number): Json => ({ startIndex, endIndex, tabId: tab.id });
+
+function styleParagraph(tab: Tab, start: number, end: number, style: Json): Json[] {
+  const paragraphStyle = pick(style, PARAGRAPH_FIELDS);
+  const fields = Object.keys(paragraphStyle);
+  return fields.length
+    ? [{ updateParagraphStyle: { paragraphStyle, fields: fields.join(","), range: range(tab, start, end) } }]
+    : [];
+}
+
+/** Text with the template's placeholders filled in; the first bot placeholder in a cell is the writer, the next the other bot. */
+function segments(paragraphs: Json[], values: Values, base: Json = {}, spacing: Json = {}): Segment[] {
+  let botsSeen = 0;
+  const out: Segment[] = [];
+  paragraphs.forEach((paragraph, index) => {
+    const heads = paragraphText(paragraph).includes("<bot_emoji>");
+    const last = index === paragraphs.length - 1;
+    const parts = runs(paragraph);
+    parts.forEach((run, at) => {
+      let text: string = run.textRun.content;
+      if (last && at === parts.length - 1) text = text.replace(/\n$/, "");
+      const style: Json = { ...base, ...pick(run.textRun.textStyle, TEXT_FIELDS) };
+      if (text.includes("<prompt_title_link>") && values.link) style.link = { tabId: values.link };
+      if (heads) style.foregroundColor = values.writer.color;
+      text = text.replace(/<([a-z_]+)>/g, (whole, name: string) => {
+        if (name === "bot_emoji") return values.writer.emoji;
+        if (name === "bot") return botsSeen++ === 0 ? values.writer.name : values.other;
+        return values.text[name] ?? whole;
+      });
+      const before = at > 0 ? out.at(-1) : undefined;
+      if (text)
+        out.push({
+          text,
+          style: before && !text.trim() ? before.style : style,
+          paragraph: { ...spacing, ...paragraph.paragraphStyle },
+        });
+    });
+  });
+  return out;
+}
+
+/** Requests that write segments into an empty paragraph at `at`, and the length they add. */
+function write(tab: Tab, at: number, parts: Segment[]): { requests: Json[]; length: number } {
+  const text = parts.map((part) => part.text).join("");
+  if (!text) return { requests: [], length: 0 };
+  const requests: Json[] = [{ insertText: { text, location: location(tab, at) } }];
+  const spans = <T>(key: (part: Segment) => T) => {
+    const merged: { start: number; end: number; value: T }[] = [];
+    let cursor = at;
+    for (const part of parts) {
+      const value = key(part);
+      const previous = merged.at(-1);
+      if (previous && same(previous.value, value)) previous.end = cursor + part.text.length;
+      else merged.push({ start: cursor, end: cursor + part.text.length, value });
+      cursor += part.text.length;
+    }
+    return merged;
+  };
+  for (const span of spans((part) => part.style)) {
+    requests.push({
+      updateTextStyle: { textStyle: span.value, fields: "*", range: range(tab, span.start, span.end) },
+    });
+  }
+  const beyondNormal = (part: Segment) =>
+    pick(
+      part.paragraph,
+      PARAGRAPH_FIELDS.filter((field) => field !== "namedStyleType"),
+    );
+  for (const span of spans(beyondNormal)) requests.push(...styleParagraph(tab, span.start, span.end + 1, span.value));
+  return { requests, length: text.length };
+}
+
+const cellParagraphs = (cell: Json): Json[] =>
+  (cell.content as Json[]).filter((e) => e.paragraph).map((e) => e.paragraph);
+
+/** The cells of one template row as segments; a cell that holds only a number takes the row's ID. */
+function rowSegments(pattern: Json, values: Values, spacing: Json = {}): Segment[][] {
+  return (pattern.tableCells as Json[]).map((cell) => {
+    const parts = segments(cellParagraphs(cell), values, {}, spacing);
+    return /^\d+$/.test(cellText(cell).trim()) && values.text.id && parts.length
+      ? [{ ...parts[0], text: values.text.id }]
+      : parts;
+  });
+}
+
+/** The template row a list table repeats: the first message's row holds the prompt summary, a reply's row does not. */
+function pattern(table: Json, first: boolean): Json {
+  const data = (table.tableRows as Json[]).filter((row) => !isHeader(row));
+  const opens = (row: Json) => JSON.stringify(row).includes("<prompt_body_summary>");
+  return data.find((row) => opens(row) === first) ?? data[0] ?? refuse("a template table has no row to copy");
+}
+
+/**
+ * One updateTableCellStyle per block of neighbouring cells that share a style, from `rowIndex` down. The Docs API keeps
+ * one border between two rows, so the blocks go bottom-up and a header's own bottom border is the one that stays.
+ */
+function cellStyles(tab: Tab, tableStart: number, rowIndex: number, rows: Json[][]): Json[] {
+  const blocks: { row: number; rows: number; column: number; columns: number; style: Json }[] = [];
+  rows.forEach((cells, offset) => {
+    let column = 0;
+    while (column < cells.length) {
+      const style = pick(cells[column].tableCellStyle, CELL_FIELDS);
+      let columns = 1;
+      while (column + columns < cells.length && same(style, pick(cells[column + columns].tableCellStyle, CELL_FIELDS)))
+        columns++;
+      const above = blocks.find(
+        (b) => b.row + b.rows === offset && b.column === column && b.columns === columns && same(b.style, style),
+      );
+      if (above) above.rows++;
+      else blocks.push({ row: offset, rows: 1, column, columns, style });
+      column += columns;
+    }
+  });
+  return blocks
+    .filter((block) => Object.keys(block.style).length)
+    .reverse()
+    .map((block) => ({
+      updateTableCellStyle: {
+        tableCellStyle: block.style,
+        fields: Object.keys(block.style).join(","),
+        tableRange: {
+          tableCellLocation: {
+            tableStartLocation: location(tab, tableStart),
+            rowIndex: rowIndex + block.row,
+            columnIndex: block.column,
+          },
+          rowSpan: block.rows,
+          columnSpan: block.columns,
+        },
+      },
+    }));
+}
+
+function rowHeight(tab: Tab, tableStart: number, rowIndex: number, row: Json): Json[] {
+  const minRowHeight = row.tableRowStyle?.minRowHeight;
+  return minRowHeight?.magnitude
+    ? [
+        {
+          updateTableRowStyle: {
+            tableStartLocation: location(tab, tableStart),
+            rowIndices: [rowIndex],
+            tableRowStyle: { minRowHeight },
+            fields: "minRowHeight",
+          },
+        },
+      ]
+    : [];
+}
+
+/** A copied row that ends its table: it takes the bottom border of the template table's own last row. */
+function closing(row: Json, last: Json): Json {
+  const cells = (row.tableCells as Json[]).map((cell, column) => ({
+    ...cell,
+    tableCellStyle: { ...cell.tableCellStyle, ...pick(last.tableCells[column]?.tableCellStyle, ["borderBottom"]) },
+  }));
+  return { ...row, tableCells: cells };
+}
+
+/**
+ * Requests that build one template table, empty and freshly inserted at `start`, and the text length they add. The
+ * Docs API gives a new table's cells a line spacing of 100, so the template tab's own `spacing` is restated where it
+ * differs: once for the whole table when every cell agrees.
+ */
+function buildTable(
+  tab: Tab,
+  start: number,
+  table: Json,
+  values: Values,
+  spacing: Json,
+): { requests: Json[]; rows: number; length: number } {
+  const all = table.tableRows as Json[];
+  const rows = isHeader(all[0]) ? [all[0], closing(pattern(table, true), all.at(-1) as Json)] : all;
+  const columns: number = table.columns;
+  const requests: Json[] = [];
+  const widths = (table.tableStyle?.tableColumnProperties ?? []) as Json[];
+  widths.forEach((properties, column) => {
+    if (widths.findIndex((other) => same(other, properties)) !== column) return;
+    requests.push({
+      updateTableColumnProperties: {
+        tableStartLocation: location(tab, start),
+        columnIndices: widths.flatMap((other, index) => (same(other, properties) ? [index] : [])),
+        tableColumnProperties: pick(properties, ["width", "widthType"]),
+        fields: "width,widthType",
+      },
+    });
+  });
+  requests.push(
+    ...cellStyles(
+      tab,
+      start,
+      0,
+      rows.map((row) => row.tableCells),
+    ),
+  );
+  rows.forEach((row, index) => requests.push(...rowHeight(tab, start, index, row)));
+  if (isHeader(rows[0]))
+    requests.push({ pinTableHeaderRows: { tableStartLocation: location(tab, start), pinnedHeaderRowsCount: 1 } });
+  const explicit = rows
+    .flatMap((row) => row.tableCells.flatMap(cellParagraphs))
+    .map((p: Json) => pick(p.paragraphStyle, SPACING_FIELDS));
+  const shared = explicit.every((style) => same(style, explicit[0])) ? { ...spacing, ...explicit[0] } : null;
+  let length = 0;
+  for (let row = rows.length - 1; row >= 0; row--) {
+    const cells = isHeader(rows[row])
+      ? rows[row].tableCells.map((cell: Json) => segments(cellParagraphs(cell), values, {}, shared ? {} : spacing))
+      : rowSegments(rows[row], values, shared ? {} : spacing);
+    for (let column = columns - 1; column >= 0; column--) {
+      const parts = shared
+        ? cells[column].map((part: Segment) => ({ ...part, paragraph: omit(part.paragraph, SPACING_FIELDS) }))
+        : cells[column];
+      const written = write(tab, start + 3 + row * (1 + 2 * columns) + 2 * column, parts);
+      requests.push(...written.requests);
+      length += written.length;
+    }
+  }
+  const end = start + 2 + rows.length * (1 + 2 * columns) + length;
+  if (shared && !same(shared, NEW_CELL_SPACING)) requests.push(...styleParagraph(tab, start + 3, end - 2, shared));
+  return { requests, rows: rows.length, length };
+}
+
+/** Requests that fill an empty tab as a copy of its template tab. */
+function buildTab(tab: Tab, template: Tab, values: Values): Json[] {
+  const requests: Json[] = [];
+  const page = pick(template.documentStyle, PAGE_FIELDS);
+  if (!same(page, pick(tab.documentStyle, PAGE_FIELDS))) {
+    requests.push({ updateDocumentStyle: { documentStyle: page, fields: Object.keys(page).join(","), tabId: tab.id } });
+  }
+  const named = (from: Tab, type: string) => {
+    const style = from.named.find((entry) => entry.namedStyleType === type);
+    return { text: style?.textStyle ?? {}, paragraph: pick(style?.paragraphStyle, PARAGRAPH_FIELDS) };
+  };
+  const blocks = template.body.filter((element) => element.paragraph || element.table);
+  while (blocks.length && blocks.at(-1)?.paragraph && !paragraphText(blocks.at(-1)?.paragraph).trim()) blocks.pop();
+  let cursor: number = tab.body.find((element) => element.paragraph)?.startIndex ?? 1;
+  for (let index = 0; index < blocks.length; index++) {
+    const paragraph: Json | undefined = blocks[index].paragraph;
+    const table: Json | undefined = paragraph ? blocks[index + 1]?.table : blocks[index].table;
+    let length = 0;
+    if (paragraph) {
+      const type: string = paragraph.paragraphStyle?.namedStyleType ?? "NORMAL_TEXT";
+      const differs = !same(named(template, type), named(tab, type));
+      const style = { ...(differs ? named(template, type).paragraph : {}), ...paragraph.paragraphStyle };
+      const parts = segments([paragraph], values, differs ? pick(named(template, type).text, TEXT_FIELDS) : {});
+      const text = parts.map((part) => part.text).join("");
+      length = text.length;
+      if (text) requests.push({ insertText: { text: table ? text : `${text}\n`, location: location(tab, cursor) } });
+      else if (!table) requests.push({ insertText: { text: "\n", location: location(tab, cursor) } });
+      if (table)
+        requests.push({
+          insertTable: { rows: tableRows(table), columns: table.columns, location: location(tab, cursor + length) },
+        });
+      requests.push(...styleParagraph(tab, cursor, cursor + length + 1, style));
+      if (text && parts.some((part) => Object.keys(part.style).length)) {
+        requests.push(...write(tab, cursor, parts).requests.filter((request) => request.updateTextStyle));
+      }
+      if (table) index++;
+    } else {
+      requests.push({
+        insertTable: {
+          rows: tableRows(table as Json),
+          columns: (table as Json).columns,
+          location: location(tab, cursor),
+        },
+      });
+    }
+    cursor += length + 1;
+    if (table) {
+      const built = buildTable(
+        tab,
+        cursor,
+        table,
+        values,
+        pick(named(template, "NORMAL_TEXT").paragraph, SPACING_FIELDS),
+      );
+      requests.push(...built.requests);
+      cursor += 2 + built.rows * (1 + 2 * table.columns) + built.length;
+    }
+  }
+  requests.push(...styleParagraph(tab, cursor, cursor + 1, { namedStyleType: "NORMAL_TEXT" }));
+  return requests;
+}
+
+const tableRows = (table: Json) => (isHeader(table.tableRows[0]) ? 2 : table.tableRows.length);
+
+/**
+ * Requests that insert one row into a live table, filled and styled from a template row. A row that lands at the end
+ * takes the bottom border of `end`, the template table's last row; a row under the header leaves the header's border.
+ */
+function insertRow(tab: Tab, element: Json, position: number, template: Json, end: Json, parts: Segment[][]): Json[] {
+  const live = element.table.tableRows as Json[];
+  const below = position >= live.length;
+  const reference = below ? live.length - 1 : position;
+  const start: number = below ? live[reference].endIndex : live[reference].startIndex;
+  const requests: Json[] = [
+    {
+      insertTableRow: {
+        tableCellLocation: {
+          tableStartLocation: location(tab, element.startIndex),
+          rowIndex: reference,
+          columnIndex: 0,
+        },
+        insertBelow: below,
+      },
+    },
+  ];
+  for (let column = parts.length - 1; column >= 0; column--)
+    requests.push(...write(tab, start + 2 + 2 * column, parts[column]).requests);
+  const copy = below ? closing(template, end) : template;
+  const cells = (copy.tableCells as Json[]).map((cell) =>
+    isHeader(live[position - 1]) ? { ...cell, tableCellStyle: omit(cell.tableCellStyle, ["borderTop"]) } : cell,
+  );
+  requests.push(
+    ...cellStyles(tab, element.startIndex, position, [cells]),
+    ...rowHeight(tab, element.startIndex, position, template),
+  );
+  return requests;
+}
+
+function templates(tabs: Tab[]) {
+  const rules = tabs.find((tab) => tab.title === "Rules") ?? refuse('the Doc has no "Rules" tab');
+  const date = rules.children[0] ?? refuse("the Rules tab has no date template tab under it");
+  const chat = date.children[0] ?? refuse("the date template tab has no chat template tab under it");
+  const dateTable = tables(date)[0]?.table ?? refuse("the date template tab has no table");
+  const chatTable =
+    tables(chat).find((element) => rowText(element.table.tableRows[0])[0] === "ID")?.table ??
+    refuse("the chat template tab has no CHAT table");
+  const solution =
+    tables(chat)
+      .flatMap((element) => element.table.tableRows as Json[])
+      .find((row) => rowText(row)[0] === "SOLUTION") ?? refuse("the chat template tab has no SOLUTION row");
+  return { date, chat, dateTable, chatTable, solution };
+}
+
+function bot(name: string | undefined): Bot & { name: string } {
+  const known = name ? BOTS[name] : undefined;
+  if (!name || !known) return refuse(`--bot and --to take one of: ${Object.keys(BOTS).join(", ")}`);
+  return { name, ...known };
+}
+
+const file = (path: string | undefined, flag: string): string =>
+  path ? fs.readFileSync(path, "utf8").trim() : refuse(`${flag} <file> is required`);
+
+function describe(chat: Chat, documentId: string, me: string, now: { date: string; time: string }) {
+  return {
+    tabId: chat.tab.id,
+    title: chat.title,
+    date: chat.date,
+    time: chat.time,
+    url: `https://docs.google.com/document/d/${documentId}/edit?tab=${chat.tab.id}`,
+    ...standing(chat, me, now),
+    posts: chat.rows.length,
+    starter: chat.rows[0]?.bot ?? null,
+    newestBot: chat.rows.at(-1)?.bot ?? null,
+  };
+}
+
+function main(argv: string[]): Json {
+  const { values: flags, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      bot: { type: "string" },
+      to: { type: "string" },
+      title: { type: "string" },
+      prompt: { type: "string" },
+      message: { type: "string" },
+      solution: { type: "string" },
+      chat: { type: "string" },
+      justin: { type: "boolean", default: false },
+      now: { type: "string" },
+      help: { type: "boolean", short: "h", default: false },
+    },
+  });
+  const [path, command] = positionals;
+  if (flags.help || !path || !command) return { usage: USAGE };
+  const raw = JSON.parse(fs.readFileSync(path, "utf8"));
+  const doc: Json = raw.content ?? raw;
+  if (!Array.isArray(doc.tabs)) refuse("the JSON holds no tabs: read the Doc with every tab included");
+  const tabs = tree(doc.tabs);
+  const home = tabs.find((tab) => tab.title === "Bots Chat") ?? refuse('the Doc has no "Bots Chat" tab');
+  const me = bot(flags.bot);
+  const now = clock(flags.now ? new Date(flags.now) : new Date());
+  const dates = home.children.filter((tab) => DATE_TAB.test(tab.title));
+  const chats = dates.flatMap((date) => date.children.flatMap((tab) => readChat(tab) ?? []));
+  const newestFirst = [...chats].sort((a, b) => stamp(b.date, b.time).localeCompare(stamp(a.date, a.time)));
+  const send = (step: string, requests: Json[]) => ({
+    done: false,
+    step,
+    requiredRevisionId: doc.revisionId,
+    requests,
+  });
+  const told = (chat: Chat) => describe(chat, doc.documentId, me.name, now);
+
+  if (command === "find") {
+    const full = (chat: Chat | undefined) =>
+      chat ? { ...told(chat), prompt: chat.prompt, solution: chat.solution, rows: chat.rows } : null;
+    return {
+      now,
+      wait: { seconds: WAIT_SECONDS, idleMinutes: IDLE_MINUTES },
+      next: full(newestFirst.find((chat) => told(chat).turn)),
+      waiting: full(newestFirst.find((chat) => told(chat).waiting)),
+      chats: newestFirst.map(told),
+    };
+  }
+
+  const template = templates(tabs);
+
+  if (command === "reply") {
+    const chat =
+      chats.find((entry) => entry.tab.id === flags.chat) ?? refuse(`--chat names no chat tab; run find for the ids`);
+    const newest = chat.rows.at(-1) ?? refuse("this chat tab has no first row; finish it with start");
+    const message = file(flags.message, "--message");
+    const { state, turn } = told(chat);
+    if (newest.bot === me.name && newest.text.endsWith(message)) return { done: true, chat: told(chat) };
+    if (chat.rows.length >= POST_LIMIT)
+      refuse(`this chat holds its ${POST_LIMIT} posts; a new discussion is a new chat`);
+    if (flags.justin && state === "open")
+      refuse("--justin reopens a chat that ended; in an open chat, carry Justin's direction in this bot's next turn");
+    if (!flags.justin && state !== "open")
+      refuse(`this chat ended on ${state}; only new direction from Justin reopens it (--justin)`);
+    if (!flags.justin && !turn) refuse(`the newest row is ${me.name}'s own: wait for the other bot`);
+    if (ending(message) === "agreed" && flags.solution)
+      refuse('a reply that opens with "Agreed" leaves SOLUTION as it is; to change it, reply without "Agreed"');
+    const other =
+      [...chat.rows].reverse().find((row) => row.bot && row.bot !== me.name)?.bot ??
+      newest.addressed ??
+      refuse("no other bot in this chat");
+    const stampNow = `${now.date} @${now.time}`;
+    const id = String(Math.max(...chat.rows.map((row) => row.id)) + 1);
+    const text = { date: now.date, time: now.time, date_time: stampNow, insert_reply: message, id };
+    const values: Values = { writer: me, other, text, link: null };
+    const chatTable = tables(chat.tab).find((element) => rowText(element.table.tableRows[0])[0] === "ID") as Json;
+    const copy = pattern(template.chatTable, false);
+    const requests = insertRow(chat.tab, chatTable, 1, copy, copy, rowSegments(copy, values));
+    if (flags.solution) {
+      const live =
+        tables(chat.tab)
+          .flatMap((element) => element.table.tableRows as Json[])
+          .find((row) => rowText(row)[0] === "SOLUTION") ?? refuse("this chat tab has no SOLUTION row");
+      const cell: Json = live.tableCells[1];
+      const start: number = cell.content[0].startIndex;
+      const end: number = cell.content.at(-1).endIndex - 1;
+      if (end > start) requests.push({ deleteContentRange: { range: range(chat.tab, start, end) } });
+      const solved: Values = { ...values, text: { current_best_solution: file(flags.solution, "--solution") } };
+      requests.push(
+        ...write(chat.tab, start, segments(cellParagraphs(template.solution.tableCells[1]), solved)).requests,
+      );
+    }
+    return send(`row ${id} in "${chat.title}"`, requests);
+  }
+
+  if (command === "start") {
+    const title = (flags.title ?? "").trim() || refuse("--title <text> is required");
+    if (title.includes("\n") || CHAT_TAB.test(title) || EXAMPLE.test(title))
+      refuse("--title is one line, without a (@time) ending or an EXAMPLE prefix");
+    if (title.length > TITLE_LIMIT)
+      refuse(`--title holds ${title.length} characters; a tab title fits ${TITLE_LIMIT} beside its time`);
+    const prompt = file(flags.prompt, "--prompt");
+    if (prompt.length > SUMMARY_LIMIT)
+      refuse(`--prompt holds ${prompt.length} characters; summarize it into ${SUMMARY_LIMIT} or fewer`);
+    const message = file(flags.message, "--message");
+    const other = bot(flags.to ?? (me.name === "ChatGPT" ? "Claude" : "ChatGPT"));
+    if (other.name === me.name) refuse("--to names the other bot");
+
+    const pending = dates
+      .flatMap((date) => date.children)
+      .find((tab) => CHAT_TAB.exec(tab.title)?.[1] === title && empty(tab));
+    const open = chats.find((chat) => chat.title === title && chat.date === now.date && told(chat).state === "open");
+    const indexed = (chat: Chat) =>
+      [home, chat.tab.parent as Tab].every((tab) =>
+        tables(tab).some((element) => element.table.tableRows.some((row: Json) => linksTo(row, chat.tab.id))),
+      );
+    if (!pending && open && indexed(open)) {
+      return { done: true, existing: open.rows[0].bot !== me.name, chat: told(open) };
+    }
+
+    const target = pending ?? open?.tab;
+    const date = target?.parent ?? dates.find((tab) => tab.title === now.date);
+    if (!date) {
+      const index = dates.filter((tab) => tab.title > now.date).length;
+      return send(`date tab ${now.date}`, [
+        {
+          addDocumentTab: {
+            tabProperties: { title: now.date, parentTabId: home.id, index, iconEmoji: template.date.icon },
+          },
+        },
+      ]);
+    }
+    if (!target) {
+      const index = date.children.filter(
+        (tab) => minutes(CHAT_TAB.exec(tab.title)?.[2] ?? "12:00am") <= minutes(now.time),
+      ).length;
+      return send(`chat tab "${title}"`, [
+        {
+          addDocumentTab: {
+            tabProperties: {
+              title: `${title} (@${now.time})`,
+              parentTabId: date.id,
+              index,
+              iconEmoji: template.chat.icon,
+            },
+          },
+        },
+      ]);
+    }
+
+    const time = CHAT_TAB.exec(target.title)?.[2] ?? now.time;
+    const text = {
+      date: date.title,
+      time,
+      date_time: `${date.title} @${time}`,
+      prompt_title: title,
+      prompt_title_link: title,
+      prompt_body_summary: prompt,
+      current_best_solution: flags.solution ? file(flags.solution, "--solution") : "No solution yet.",
+      insert_reply: message,
+      id: "1",
+    };
+    const values: Values = { writer: me, other: other.name, text, link: target.id };
+    const requests: Json[] = [];
+    if (empty(target)) requests.push(...buildTab(target, template.chat, values));
+    const listRow = pattern(template.dateTable, true);
+    const dateTable = tables(date)[0];
+    if (!dateTable) requests.push(...buildTab(date, template.date, values));
+    else if (!dateTable.table.tableRows.some((row: Json) => linksTo(row, target.id))) {
+      const data = (dateTable.table.tableRows as Json[]).slice(1);
+      const position = 1 + data.filter((row) => minutes(rowText(row)[0] || "12:00am") <= minutes(time)).length;
+      requests.push(
+        ...insertRow(
+          date,
+          dateTable,
+          position,
+          listRow,
+          template.dateTable.tableRows.at(-1),
+          rowSegments(listRow, values),
+        ),
+      );
+    }
+    const homeTable = tables(home)[0] ?? refuse("the Bots Chat tab has no table");
+    if (!homeTable.table.tableRows.some((row: Json) => linksTo(row, target.id))) {
+      const data = (homeTable.table.tableRows as Json[]).slice(1);
+      const newer = (row: Json) => {
+        const [day, at] = rowText(row);
+        return DATE_TAB.test(day) && /^\d{1,2}:\d{2}[ap]m$/.test(at) && stamp(day, at) > stamp(date.title, time);
+      };
+      const [timeCell, linkCell] = rowSegments(listRow, values);
+      const dateCell = segments(cellParagraphs(listRow.tableCells[0]), {
+        ...values,
+        text: { ...text, time: date.title },
+      });
+      const wide = { ...listRow, tableCells: [listRow.tableCells[0], listRow.tableCells[0], listRow.tableCells[1]] };
+      requests.push(
+        ...insertRow(home, homeTable, 1 + data.filter(newer).length, wide, wide, [dateCell, timeCell, linkCell]),
+      );
+    }
+    return send(`fill "${title}"`, requests);
+  }
+
+  return refuse(`unknown command "${command}"; run with --help`);
+}
+
+try {
+  const result = main(process.argv.slice(2));
+  console.log(typeof result.usage === "string" ? result.usage : JSON.stringify(result));
+} catch (error) {
+  if (
+    !(error instanceof Refusal) &&
+    !(error instanceof SyntaxError) &&
+    (error as NodeJS.ErrnoException).code !== "ENOENT"
+  )
+    throw error;
+  console.error((error as Error).message);
+  process.exit(1);
+}
