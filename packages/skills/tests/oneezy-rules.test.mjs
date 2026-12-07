@@ -40,7 +40,7 @@ test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy A
   const skills = rules.slice(rules.indexOf("## 6 Skills"));
   assert.ok(rules.includes("## 6 Skills"));
   let last = -1;
-  for (const harness of ["**If (you are Claude: Claude Code, claude.ai or Claude Desktop):**", "**Else If (you are ChatGPT):**", "**Else If (you are Codex):**", "**Else If (you are Hermes):**", "**Else:**\n\n- The harness's own skill or plugin mechanism"]) {
+  for (const harness of ["**If (you are Claude: Claude Code, claude.ai or Claude Desktop):**", "**Else If (you are ChatGPT):**", "**Else If (you are Codex):**", "**Else If (you are Hermes):**", "**Else:**\n\n6.1.5.1 The harness's own skill or plugin mechanism"]) {
     const at = skills.indexOf(harness);
     assert.ok(at > last, harness);
     last = at;
@@ -57,32 +57,21 @@ test("the Doc's AGENTS tab owns every global rule, and each AGENTS.md opens by l
   assert.match(rules, /\*\*Agent memory holds no rules\.\*\*/);
   const template = /A new repo's `AGENTS\.md` opens like this:\n\n```md\n# AGENTS\.md\n\n(.+)\n```/.exec(rules)?.[1];
   assert.ok(template?.startsWith("Load Justin's global rules first: run the `oneezy-agents` skill"), "the Doc holds the opening template");
-  for (const file of ["../../AGENTS.md", "mirror/AGENTS.md"])
+  // In tools the repo's AGENTS.md is two levels up and the mirror's waits under mirror/; oneezy/skills holds it at its root.
+  const files = exists("mirror/AGENTS.md") ? ["../../AGENTS.md", "mirror/AGENTS.md"] : ["AGENTS.md"];
+  for (const file of files)
     assert.ok(read(file).startsWith(`# AGENTS.md\n\n${template}\n\n`), `${file} opens with the template`);
 });
 
-test("the title stands alone, every section and item of the rules snapshot carries its number, and every decision is written in Justin's If style with bullets under it (ADR-0027)", () => {
+test("the title stands alone, every section and item of the rules snapshot carries its number, and every decision is written in Justin's If style (ADR-0027)", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  const decision = /\*\*(?:If \(.+\)|Else If \(.+\)|Else(?: \(.+\))?):\*\*$/;
   const seen = new Set();
   const [title, ...lines] = rules.split("\n");
   assert.equal(title, "# How Justin works", "the title has no number");
   let fenced = false;
-  let previous = null;
-  let decisions = 0;
   for (const line of lines) {
     if (line.startsWith("```")) fenced = !fenced;
     if (line.startsWith("```") || fenced || line === "") continue;
-    const bullet = /^( *)- \S/.exec(line);
-    if (bullet) {
-      const depth = bullet[1].length / 2;
-      assert.ok(previous?.decision || previous?.bullet !== undefined, `a bullet sits only under a decision: ${line.slice(0, 60)}`);
-      assert.ok(Number.isInteger(depth) && depth <= (previous.bullet ?? -1) + 1, `bullet depth: ${line.slice(0, 60)}`);
-      previous = { bullet: depth, decision: decision.test(line) };
-      if (previous.decision) previous = { bullet: depth, decision: false, under: depth };
-      continue;
-    }
-    assert.ok(!previous?.decision, `a decision's steps are bullets: ${line.slice(0, 60)}`);
     const [, heading, number] = /^(## )?(\d+(?:\.\d+)*) \S/.exec(line) ?? [];
     assert.ok(number, `unnumbered: ${line.slice(0, 60)}`);
     const parts = number.split(".");
@@ -93,15 +82,11 @@ test("the title stands alone, every section and item of the rules snapshot carri
     assert.ok(!parent.length || seen.has(parent.join(".")), `no parent: ${number}`);
     assert.ok(last === 1 || seen.has([...parent, last - 1].join(".")), `skipped before: ${number}`);
     seen.add(number);
-    const isDecision = /\*\*(?:If|Else)\b/.test(line);
-    if (isDecision) {
-      assert.match(line, decision, line);
-      decisions++;
-    }
-    previous = { decision: isDecision };
   }
   assert.ok(!fenced, "every code block is closed");
-  assert.ok(decisions > 20, "the rules hold their decisions as If chains");
+  const decisions = [...rules.matchAll(/^[\d.]+ \*\*(?:If|Else)\b.*$/gm)].map(([line]) => line);
+  assert.ok(decisions.length > 20, "the rules hold their decisions as If chains");
+  for (const line of decisions) assert.match(line, / \*\*(?:If \(.+\)|Else If \(.+\)|Else(?: \(.+\))?):\*\*$/, line);
 });
 
 test("the play group is retired: the oneezy plugin ships oneezy and dev, dev is the playground, and no own skill names a play skill (ADR-0025, ADR-0026)", () => {
@@ -146,7 +131,7 @@ test("Justin's rules land work on the integration branch, next where origin has 
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(
     rules,
-    /^(\d+(?:\.\d+)*) \*\*Integration branch\*\*: the branch a repo's work lands on\.\n\n\1\.1 \*\*If \(the repo's origin has `next`\):\*\*\n\n- `next`\.\n\n\1\.2 \*\*Else:\*\*\n\n- `dev`\.$/m,
+    /^(\d+(?:\.\d+)*) \*\*Integration branch\*\*: the branch a repo's work lands on\.\n\n\1\.1 \*\*If \(the repo's origin has `next`\):\*\*\n\n\1\.1\.1 `next`\.\n\n\1\.2 \*\*Else:\*\*\n\n\1\.2\.1 `dev`\.$/m,
   );
   assert.match(rules, /autopilot branch\*\* cut from the integration branch/);
   assert.match(rules, /reaches the integration branch only through Justin's own `\/oneezy-git merge into <integration branch>`/);
