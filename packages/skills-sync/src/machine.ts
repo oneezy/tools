@@ -141,7 +141,7 @@ export function probe(
   const local = path.join(hl, LOCAL_NAME);
   return {
     cloud: isCloud(env),
-    harnesses: found.map((h) => probeHarness(h, table, env, roots, globals, !!options.login)),
+    harnesses: found.map((h) => probeHarness(h, env, roots, globals, !!options.login)),
     oldLibrary: oldLibrary(hl),
     oldLocalFile: lexists(local) ? local : null,
   };
@@ -212,7 +212,6 @@ export function libraryCopy(target: string, repo: string, home = os.homedir()): 
 
 function probeHarness(
   h: Harness,
-  table: Harness[],
   env: NodeJS.ProcessEnv,
   roots: string[],
   globals: string[],
@@ -233,7 +232,7 @@ function probeHarness(
       ...repoBlocks(roots, h.projectInstructions ?? [], globals),
       ...repoBlocks([h.configDir], (h.userInstructions ?? []).slice(1), globals),
     ],
-    hook: readHook(h, table, { env }),
+    hook: readHook(h),
   };
   const cli = harnessCli(h, env);
   if (cli) {
@@ -384,7 +383,7 @@ function accountPlugin(id: string, dir: string, listedVersion: string | null, en
 }
 
 /** Without the CLI: every plugin folder under plugins/synced/<bucket>/, the bucket's manifest and meta files skipped. */
-function scanSynced(configDir: string): AccountPlugin[] {
+export function scanSynced(configDir: string): AccountPlugin[] {
   const root = path.join(configDir, "plugins", "synced");
   if (!isDir(root)) return [];
   const out: AccountPlugin[] = [];

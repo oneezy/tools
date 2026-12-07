@@ -504,6 +504,14 @@ function codexCacheCopy(codexHome: string, marketplace: string, id: string): { v
   return { version, path: path.join(base, version) };
 }
 
+/** Every copy of plugin `id` Codex keeps, one per marketplace folder in its cache: the copy it runs there (codexCacheCopy). */
+export function codexCopies(codexHome: string, id: string): { marketplace: string; version: string; path: string }[] {
+  return codexFolders(path.join(codexHome, "plugins", "cache")).flatMap((marketplace) => {
+    const copy = codexCacheCopy(codexHome, marketplace, id);
+    return copy ? [{ marketplace, ...copy }] : [];
+  });
+}
+
 /** A plugin Codex keeps on disk and leaves out of `codex plugin list` (codexUnlisted). */
 export interface CodexUnlisted {
   name: string;
