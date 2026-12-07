@@ -210,12 +210,29 @@ const codexInstall = (p, enabled) => {
 // CODEX_HOME): `plugin add` copies a local marketplace's plugin into plugins/cache/<mkt>/<name>/<version>/ as well (a
 // second add replaces that copy whole) and sets [plugins."<id>"] enabled = true in <CODEX_HOME>/config.toml, in place
 // when the table is there (its comments kept), so an add switches a disabled copy back on; `plugin remove` takes the
-// table out; `plugin list` reports the user config's switch only; `debug prompt-input` lists the copies that are on once
+// table and the plugin's whole cache folder out, whether or not a marketplace still carries it, and answers the same
+// when nothing was there (codex-cli 0.156.1); `plugin list` reports the user config's switch only, and leaves out a
+// plugin its registered marketplace's catalog no longer carries (codex-cli 0.156.1 and 0.174.0), which `debug
+// prompt-input` still loads; `debug prompt-input` lists the copies that are on once
 // each trusted project's .codex/config.toml, from the -C folder (else the cwd) up, nearest last, is laid over the user
 // config. [projects."<path>"] trust_level = "trusted" in the user config trusts that folder and every folder under it;
 // an untrusted project's file is ignored. A table named twice makes Codex refuse the file, and so does this fake.
 const codexConfig = host === "codex" && !!process.env.FAKE_HARNESS_CODEX_CONFIG;
 const userToml = () => path.join(home, "config.toml");
+/**
+ * no registered marketplace has dropped <name>@<marketplace>: its catalog carries it, or the marketplace is one Codex
+ * never added (the ChatGPT account's and workspace's, which it lists all the same), or the folder has no catalog file
+ */
+const carried = (id) => {
+  const at = id.lastIndexOf("@");
+  const root = state.marketplaces[id.slice(at + 1)];
+  if (!root) return true;
+  try {
+    return catalog(root).plugins.some((p) => p.name === id.slice(0, at));
+  } catch {
+    return true;
+  }
+};
 // a basic string's escapes as TOML reads them (JSON's, for what a config holds: "D:\\a" is D:\a); a literal one as is
 const unquote = (k) => {
   const t = k.trim();
@@ -432,7 +449,7 @@ if (args[0] === "plugin" && args.includes("--help")) {
   else for (const name of names) out(upgraded.includes(state.marketplaces[name]) ? `Upgraded marketplace \`${name}\`.` : `Marketplace \`${name}\` is already up to date.`);
 } else if (cmd === "plugin list") {
   if (has(process.env.FAKE_HARNESS_FAIL_LIST, host)) fail("fixture plugin list failed");
-  const rows = Object.entries(state.plugins);
+  const rows = Object.entries(state.plugins).filter(([id]) => !codexConfig || carried(id));
   const userSwitch = codexConfig ? readToml(userToml()).plugins : {};
   out(
     host === "claude"
@@ -561,15 +578,18 @@ if (args[0] === "plugin" && args.includes("--help")) {
 } else if ((host === "claude" && cmd === "plugin uninstall") || (host === "codex" && cmd === "plugin remove")) {
   if (has(process.env.FAKE_HARNESS_NO_WRITE_JSON, host) && args.includes("--json")) fail("unknown option '--json'");
   if (has(process.env.FAKE_HARNESS_FAIL_UNINSTALL, words[2])) fail(`fixture uninstall denied: ${words[2]}`);
-  if (!state.plugins[words[2]]) fail(`plugin ${words[2]} not found in installed plugins`);
-  const p = state.plugins[words[2]];
+  if (!state.plugins[words[2]] && !codexConfig) fail(`plugin ${words[2]} not found in installed plugins`);
+  const p = state.plugins[words[2]] ?? {};
   delete state.plugins[words[2]];
   save();
   if (host === "codex") {
+    const at = words[2].lastIndexOf("@");
     // removes the [plugins] entry and the cache version folder
     if (p.dir && p.dir.startsWith(path.join(home, "plugins", "cache"))) fs.rmSync(p.dir, { recursive: true, force: true });
-    if (codexConfig) dropFromUserConfig(words[2]);
-    const at = words[2].lastIndexOf("@");
+    if (codexConfig) {
+      fs.rmSync(path.join(home, "plugins", "cache", words[2].slice(at + 1), words[2].slice(0, at)), { recursive: true, force: true });
+      dropFromUserConfig(words[2]);
+    }
     out({ pluginId: words[2], name: words[2].slice(0, at), marketplaceName: words[2].slice(at + 1) });
   } else out({ outcome: "ok" });
 } else if (host === "claude" && cmd === "plugin details") {

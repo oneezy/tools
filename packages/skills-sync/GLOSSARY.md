@@ -127,7 +127,7 @@ A Group or a Source's skills packaged for a Harness's plugin system, with its ow
 _Avoid_: package, bundle
 
 **Dropped plugin**:
-A Plugin the Release's skill change record (`skill-changes.json`) names and the Release no longer ships (Trident). Every Form removes the Library's copy of it; a claude.ai Account plugin or an Account copy still holding it is left for Justin, as a note and a Manual step.
+A Plugin the Release's skill change record (`skill-changes.json`) names and the Release no longer ships (Trident). Every Form removes the Library's copy of it, on Codex also the copy its plugin list leaves out but its config and cache still load; a claude.ai Account plugin or an Account copy still holding it is left for Justin, as a note and a Manual step.
 _Avoid_: retired plugin, old plugin
 
 **Form**:

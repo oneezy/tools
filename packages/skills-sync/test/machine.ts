@@ -393,6 +393,27 @@ export function installedPlugin(
 }
 
 /**
+ * What Codex keeps of a plugin installed from `marketplace` once that marketplace stops carrying it, as found on
+ * Justin's PC for trident@oneezy-skills: its copy in plugins/cache/<marketplace>/<id>/<version>/, its switch in
+ * config.toml, and the fake CLI's record of it. Run with FAKE_HARNESS_CODEX_CONFIG=1, the fake's `plugin list` leaves
+ * it out while `debug prompt-input` still loads it. Returns the cache folder.
+ */
+export function codexLeftover(
+  m: PretendMachine,
+  id: string,
+  p: PluginFiles & { marketplace: string; version: string },
+): string {
+  const dir = path.join(m.codexHome, "plugins", "cache", p.marketplace, id, p.version);
+  writePlugin(dir, id, p);
+  fs.appendFileSync(path.join(m.codexHome, "config.toml"), `\n[plugins."${id}@${p.marketplace}"]\nenabled = true\n`);
+  const file = path.join(m.codexHome, "fake-harness.json");
+  const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { marketplaces: {}, plugins: {} };
+  state.plugins[`${id}@${p.marketplace}`] = { version: p.version, enabled: true, dir, skills: p.skills ?? [] };
+  write(file, JSON.stringify(state, null, 2));
+  return dir;
+}
+
+/**
  * A loose link in the harness's user skills folder (or in `dir`), pointing at `target`; without one, at a skill
  * folder of that name in a pretend old library clone under the machine. Returns the link.
  */
