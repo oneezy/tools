@@ -24,6 +24,7 @@ test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLO
   assert.match(entry, /^description: .*"reload my instructions" or "reload my agents"/m);
   assert.match(entry, /`Loaded Justin's rules from his Google Doc \(<Doc title>, <line count> lines\)`/);
   assert.match(entry, /`Loaded AGENTS-GLOBAL\.md from the installed plugin \(oneezy <version>\); Doc not read: <reason>`/);
+  assert.match(entry, /A Doc that still tells you to load Oneezy Agents is the older, shorter one: read the snapshot as step 2 says/);
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /^# How Justin works/);
   assert.match(rules, /\*\*Refused route\*\*: an access denial, a declined approval or a step only Justin can run stops that destination/);

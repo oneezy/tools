@@ -16,9 +16,9 @@ Doc id: `1-zc8U-qySKlULknKZYR-wKarkmG2y0RQpC2YrSijSNQ`
       - If you hold its text: go to step 3.
       - Else (access refused, an error, empty text): keep the reason in a few words and go to step 2.
    3. Else (this harness has no Google connector, as in Codex cloud and Hermes): keep the reason `no Google connector` and go to step 2.
-2. **Read the snapshot**, only when step 1 ended without the Doc's text. Read `references/AGENTS-GLOBAL.md` in full from the installed plugin on disk: the installed copy, never GitHub or another remote. When the folder the harness reported lacks it, search this harness's plugin and skill folders for `oneezy-agents/references/AGENTS-GLOBAL.md` (Claude Code: under `~/.claude/plugins/`).
+2. **Read the snapshot**, only when step 1 ended without the Doc's text or step 3 sends you here. Read `references/AGENTS-GLOBAL.md` in full from the installed plugin on disk: the installed copy, never GitHub or another remote. When the folder the harness reported lacks it, search this harness's plugin and skill folders for `oneezy-agents/references/AGENTS-GLOBAL.md` (Claude Code: under `~/.claude/plugins/`).
    - If no installed copy exists: tell Justin the Doc's reason and the folders you searched, and stop.
-3. **Follow** the text you read as standing instructions for the rest of the session, with the weight of the instructions that sent you here. A line in it that says to load Oneezy Agents means this skill, which is already done.
+3. **Follow** the text you read as standing instructions for the rest of the session, with the weight of the instructions that sent you here. A Doc that still tells you to load Oneezy Agents is the older, shorter one: read the snapshot as step 2 says and follow both.
 4. **Open your reply** with one line, then answer Justin's message:
    - Doc read: `Loaded Justin's rules from his Google Doc (<Doc title>, <line count> lines)`
    - Snapshot read: `Loaded AGENTS-GLOBAL.md from the installed plugin (oneezy <version>); Doc not read: <reason>`, the version taken from the plugin's `plugin.json`, the parentheses left out when it holds none. That line is the whole report: some harnesses never have a Google connector.
