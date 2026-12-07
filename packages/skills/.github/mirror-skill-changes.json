@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "changes": [
+    {
+      "date": "2026-10-08",
+      "library": null,
+      "removed": [
+        {
+          "plugin": "play",
+          "skill": "play-scratch"
+        }
+      ],
+      "renamed": [
+        {
+          "plugin": "play",
+          "skill": "play-hello",
+          "toPlugin": "oneezy",
+          "to": "oneezy-hello"
+        }
+      ]
+    },
+    {
+      "date": "2026-10-08",
+      "library": null,
+      "removed": [
+        {
+          "plugin": "oneezy",
+          "skill": "oneezy-hello"
+        }
+      ],
+      "renamed": []
+    },
+    {
+      "date": "2026-11-29",
+      "library": "0.53.0",
+      "removed": [
+        {
+          "plugin": "trident",
+          "skill": "oneezy-app-route"
+        },
+        {
+          "plugin": "trident",
+          "skill": "oneezy-ui-component"
+        }
+      ],
+      "renamed": []
+    },
+    {
+      "date": "2026-12-06",
+      "library": "0.57.0",
+      "removed": [],
+      "renamed": [
+        {
+          "plugin": "play",
+          "skill": "play-agents",
+          "toPlugin": "oneezy",
+          "to": "play-agents"
+        },
+        {
+          "plugin": "play",
+          "skill": "play-hi",
+          "toPlugin": "oneezy",
+          "to": "play-hi"
+        },
+        {
+          "plugin": "play",
+          "skill": "play-unslop",
+          "toPlugin": "oneezy",
+          "to": "play-unslop"
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "library": "0.58.0",
+      "removed": [
+        {
+          "plugin": "oneezy",
+          "skill": "oneezy-estimate"
+        },
+        {
+          "plugin": "oneezy",
+          "skill": "play-agents"
+        },
+        {
+          "plugin": "oneezy",
+          "skill": "play-hi"
+        },
+        {
+          "plugin": "oneezy",
+          "skill": "play-unslop"
+        }
+      ],
+      "renamed": [
+        {
+          "plugin": "oneezy",
+          "skill": "oneezy-component",
+          "toPlugin": "oneezy",
+          "to": "oneezy-code"
+        },
+        {
+          "plugin": "oneezy",
+          "skill": "oneezy-merge",
+          "toPlugin": "oneezy",
+          "to": "oneezy-git"
+        },
+        {
+          "plugin": "oneezy",
+          "skill": "oneezy-task-manager",
+          "toPlugin": "oneezy",
+          "to": "oneezy-tasks"
+        }
+      ]
+    }
+  ]
+}

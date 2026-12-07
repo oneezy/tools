@@ -9,6 +9,7 @@
     "restore": "skills-sync refresh --frozen --repo .",
     "build": "skills-sync refresh --frozen --repo . && vp run package-plugins",
     "build:check": "skills-sync refresh --frozen --repo . && skills-sync build --check --repo . --root ../..",
+    "artifacts": "skills-sync refresh --frozen --repo . && skills-sync build --artifacts --repo . --root ../..",
     "develop": "skills-sync develop --repo . --root ../..",
     "develop:build": "skills-sync refresh --frozen --repo . && skills-sync develop build --repo .",
     "develop:watch": "skills-sync refresh --frozen --repo . && skills-sync develop watch --repo .",
