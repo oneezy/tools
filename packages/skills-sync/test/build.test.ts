@@ -1266,3 +1266,118 @@ test("the compatibility bump helper returns only the explicitly supplied version
   }
   assert.equal(bump("1.2.3", { ...head, version: null, commit: null }), null);
 });
+
+/** The workspace the library sits in, for a build with --root: the monorepo folder above it. */
+function workspace(): string {
+  return path.dirname(root);
+}
+
+test("build --root <workspace> writes into the workspace: dist/plugins/<id>, dist/hermes/<id>, and the Claude Code catalog at its root listing ./dist/plugins/<id>; the Codex catalog only when --catalog names it; nothing inside the library", () => {
+  const ws = workspace();
+  const r = cli("build", "--root", ws, "--json");
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.deepEqual(fs.readdirSync(path.join(ws, "dist", "plugins")).sort(), ["oneezy", "up"]);
+  assert.deepEqual(fs.readdirSync(path.join(ws, "dist", "hermes")).sort(), ["oneezy", "up"]);
+  const claude = json(path.join(ws, ".claude-plugin", "marketplace.json"));
+  assert.equal(claude.name, "oneezy-skills");
+  assert.deepEqual(
+    claude.plugins.map((p: { name: string; source: string }) => [p.name, p.source]),
+    [
+      ["oneezy", "./dist/plugins/oneezy"],
+      ["up", "./dist/plugins/up"],
+    ],
+  );
+  assert.ok(!fs.existsSync(path.join(ws, ".agents")), "no Codex catalog unless asked");
+  for (const rel of ["plugins", "dist", ".claude-plugin", ".agents/plugins"])
+    assert.ok(!fs.existsSync(path.join(root, rel)), `nothing under the library's ${rel}`);
+
+  const both = cli("build", "--root", ws, "--catalog", "claude,codex", "--json");
+  assert.equal(both.status, 0, both.stderr + both.stdout);
+  const codex = json(path.join(ws, ".agents", "plugins", "marketplace.json"));
+  assert.deepEqual(
+    codex.plugins.map((p: { source: string }) => p.source),
+    ["./dist/plugins/oneezy", "./dist/plugins/up"],
+  );
+  assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")));
+});
+
+test("in a workspace an own package's NOTICE names no library commit, a source's keeps its locked commit; the packages are the standalone build's apart from that line; two HEADs with the same inputs build the same bytes, and a branch that edits one skill changes only that package", () => {
+  const ws = workspace();
+  assert.equal(cli("build", "--quiet").status, 0);
+  const standalone = tree(path.join(root, "plugins"));
+  const r = cli("build", "--root", ws, "--json");
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  const built = tree(path.join(ws, "dist", "plugins"));
+  const own = built["oneezy/NOTICE.md"];
+  assert.ok(!/^- Commit:/m.test(own), own);
+  assert.ok(!own.includes(library.head()), own);
+  assert.match(built["up/NOTICE.md"], new RegExp(`^- Commit: ${up.head()} \\(`, "m"));
+  assert.deepEqual(
+    Object.keys(built).filter((rel) => built[rel] !== standalone[rel]),
+    ["oneezy/NOTICE.md"],
+    "only the own NOTICE differs from the standalone build",
+  );
+  assert.deepEqual(Object.keys(built), Object.keys(standalone), "and the same files");
+  assert.equal(own, standalone["oneezy/NOTICE.md"].replace(/^- Commit: .*\n/m, ""), "only by its Commit line");
+  assert.equal(tree(path.join(ws, "dist", "hermes"))["oneezy/NOTICE.md"], own);
+
+  library.git("commit", "-q", "--allow-empty", "-m", "another HEAD, the same inputs");
+  assert.deepEqual(changes(cli("build", "--root", ws, "--json")), [], "a new HEAD rewrites nothing");
+  fs.rmSync(path.join(ws, "dist"), { recursive: true });
+  assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
+  assert.deepEqual(tree(path.join(ws, "dist", "plugins")), built, "a fresh build at another HEAD is the same");
+
+  write("skills/oneezy/own-one/SKILL.md", "---\nname: own-one\ndescription: mine\n---\nmine, on a branch\n");
+  library.commit("edit own-one");
+  const edited = cli("build", "--root", ws, "--json");
+  assert.equal(edited.status, 0, edited.stderr);
+  assert.deepEqual(
+    changes(edited)
+      .map((a) => path.relative(ws, a.path).split(path.sep).join("/"))
+      .sort(),
+    ["dist/hermes/oneezy/skills/own-one/SKILL.md", "dist/plugins/oneezy/skills/own-one/SKILL.md"],
+    "the edited skill's copies and nothing else: no NOTICE names the new HEAD",
+  );
+});
+
+test("build --check --root checks the workspace layout: drift is listed relative to the workspace and exits 1, a fresh build is clean; the library's own layout is not looked at; --root must hold the library and --catalog names only claude and codex", () => {
+  const ws = workspace();
+  const missing = cli("build", "--check", "--root", ws, "--json");
+  assert.equal(missing.status, 1);
+  assert.ok(drift(missing).includes(".claude-plugin/marketplace.json"), missing.stdout);
+  assert.ok(drift(missing).includes("dist/plugins/oneezy/NOTICE.md"), missing.stdout);
+
+  assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
+  const clean = cli("build", "--check", "--root", ws);
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.match(clean.stdout, /build --check: clean/);
+
+  write("../dist/plugins/up/skills/a/SKILL.md", "hand edited\n");
+  write("../dist/hermes/old/plugin.json", "{}\n");
+  fs.rmSync(path.join(ws, ".claude-plugin", "marketplace.json"));
+  const drifted = cli("build", "--check", "--root", ws, "--json");
+  assert.equal(drifted.status, 1);
+  assert.deepEqual(drift(drifted), [
+    ".claude-plugin/marketplace.json",
+    "dist/hermes/old",
+    "dist/plugins/up/skills/a/SKILL.md",
+  ]);
+  assert.ok(!fs.existsSync(path.join(root, "plugins")), "--check wrote nothing");
+  assert.equal(
+    cli("build", "--check", "--root", ws, "--catalog", "codex", "--catalogs").status,
+    1,
+    "no Codex catalog yet",
+  );
+  assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
+  assert.equal(cli("build", "--check", "--root", ws).status, 0, "clean again");
+
+  const elsewhere = path.join(base, "elsewhere");
+  fs.mkdirSync(elsewhere);
+  const outside = cli("build", "--root", elsewhere);
+  assert.equal(outside.status, 1);
+  assert.match(outside.stderr, /--root .*not a folder the library .* sits in/);
+  assert.ok(!fs.existsSync(path.join(elsewhere, "dist")));
+  const bad = cli("build", "--root", ws, "--catalog", "claude,cursor");
+  assert.equal(bad.status, 1);
+  assert.match(bad.stderr, /--catalog takes claude, codex or claude,codex, not cursor/);
+});
