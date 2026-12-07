@@ -1,1 +1,4 @@
 *.sh text eol=lf
+# Built by Skills Sync, never edited by hand: GitHub folds them in a diff.
+/dist/** linguist-generated
+/.claude-plugin/marketplace.json linguist-generated

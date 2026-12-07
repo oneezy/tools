@@ -121,3 +121,58 @@ await test("vp check reaches the TypeScript in every skill's scripts by pattern,
   for (const pattern of reopened)
     assert.match(pattern, /^packages\/skills\/skills(\/\*{1,2}|\/scripts|\/\*\.ts)*\/?$/, `names a folder: ${pattern}`);
 });
+
+await test("cloud-setup.sh moves the default branch and a fresh claude/* branch onto dev and leaves every other branch alone", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cloud-setup-"));
+  try {
+    const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8" }).trim();
+    const commit = (cwd, message) =>
+      git(cwd, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", message);
+    const seed = path.join(dir, "seed");
+    git(dir, "init", "-q", "-b", "main", seed);
+    commit(seed, "main");
+    git(seed, "branch", "dev");
+    git(seed, "checkout", "-q", "dev");
+    commit(seed, "dev");
+    git(seed, "branch", "claude/on-origin", "main");
+    const origin = path.join(dir, "origin.git");
+    git(dir, "clone", "-q", "--bare", seed, origin);
+    git(origin, "symbolic-ref", "HEAD", "refs/heads/main");
+    const main = git(origin, "rev-parse", "main");
+    const dev = git(origin, "rev-parse", "dev");
+
+    const clone = (name, ...setup) => {
+      const repo = path.join(dir, name);
+      git(dir, "clone", "-q", origin, repo);
+      for (const step of setup) step(repo);
+      return repo;
+    };
+    const branch = (name, from) => (repo) => git(repo, "checkout", "-q", "-b", name, ...(from ? [from] : []));
+    const repos = {
+      onMain: clone("on-main"),
+      fresh: clone("fresh", branch("claude/fresh")),
+      ownWork: clone("own-work", branch("claude/own"), (r) => commit(r, "work")),
+      onOrigin: clone("on-origin", branch("claude/on-origin", "origin/main")),
+      dirty: clone("dirty", branch("claude/dirty"), (r) => writeFileSync(path.join(r, "x"), "x\n")),
+      other: clone("other", branch("feat/1-thing")),
+    };
+
+    const runner = path.join(dir, "run.sh");
+    const script = path.join(here, "cloud-setup.sh").replaceAll("\\", "/");
+    writeFileSync(runner, `. "${script}"\nfor r in "$@"; do prepare_repo "$r"; done\n`);
+    const run = spawnSync(findBash(), [runner, ...Object.values(repos)], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+
+    const state = (repo) => [git(repo, "branch", "--show-current"), git(repo, "rev-parse", "HEAD")];
+    assert.deepEqual(state(repos.onMain), ["dev", dev]);
+    assert.deepEqual(state(repos.fresh), ["claude/fresh", dev]);
+    assert.notEqual(state(repos.ownWork)[1], dev);
+    assert.deepEqual(state(repos.onOrigin), ["claude/on-origin", main]);
+    assert.deepEqual(state(repos.dirty), ["claude/dirty", main]);
+    assert.deepEqual(state(repos.other), ["feat/1-thing", main]);
+    assert.match(run.stderr, /WARNING: setup: claude\/own .* has history of its own/);
+    assert.match(run.stderr, /WARNING: setup: .*dirty has uncommitted or untracked files/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

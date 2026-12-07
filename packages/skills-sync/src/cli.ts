@@ -4,9 +4,10 @@ import path from "node:path";
 import { addSource } from "./add.js";
 import { aliasLinks, migrateAliases, rollbackAliases } from "./aliases.js";
 import { build, type BuildResult } from "./build.js";
+import { parseCatalogs, type CatalogName, type LayoutOptions } from "./layout.js";
 import { check, unusedReason } from "./check.js";
 import { readLocal, writeLocal, type LinkMode, type Local } from "./config.js";
-import { isDir, linkMode, real, setLinkMode } from "./fs.js";
+import { isDir, linkMode, real, setLinkMode, under } from "./fs.js";
 import { runBranches } from "./commands/branches.js";
 import { runHook } from "./commands/hook.js";
 import { HOOK_COMMAND, HOOK_TIMEOUT } from "./hooks.js";
@@ -163,12 +164,13 @@ Commands
                    harness. An authored group or a plugin without a source is never taken; a source a machine's plugin
                    list or a ChatGPT upload record still names is refused (exit 1, saying where); an unknown or
                    ambiguous one is exit 2. Nothing written on a refusal; offline
-  build            write the plugin form into the library when skills-sync.json has generate.plugins on: --plugins and
-                   --catalogs pick the committed outputs (both when neither is named), --artifacts writes the upload
-                   archives; --check diffs instead of writing. A source's adapt rules (find/replace, in order) are
-                   applied to the Markdown and text files of its skills as they are copied (never a script, the
-                   snapshot or the working set); a forbid term left after them is a "forbidden <path>:<line>" line and
-                   fails --check; a rule that matches nothing is a note
+  build            write the plugin form into the library (with --root, at the root of the workspace that holds it) when
+                   skills-sync.json has generate.plugins on: --plugins and --catalogs pick the committed outputs (both
+                   when neither is named), --artifacts writes the upload archives; --check diffs instead of writing.
+                   A source's adapt rules (find/replace, in order) are applied to the Markdown and text files of its
+                   skills as they are copied (never a script, the snapshot or the working set); a forbid term left
+                   after them is a "forbidden <path>:<line>" line and fails --check; a rule that matches nothing is a
+                   note
   check            is what is committed consistent? every own skill's frontmatter (name is its folder's name and a
                    valid id, description present), every skill under skills/play/ named play-<name>, every flow.yaml
                    beside one (schemas/flow.schema.json, unique step ids, after/parallel/join naming steps that exist),
@@ -187,6 +189,13 @@ Build
                          unversioned sources omit it. Own packages use the explicit library.version unchanged.
                          Builds never bump a version or append a commit hash; release policy owns authored bumps
   --catalogs             .claude-plugin/marketplace.json and .agents/plugins/marketplace.json, listing ./plugins/<id>
+  --catalog <names>      which catalogs --catalogs writes and checks: claude, codex or claude,codex (default: both; claude
+                         alone with --root)
+  --root <workspace>     build, for a library inside a monorepo: write at the root of the workspace that holds it, not
+                         in the library: dist/plugins/<id>/, the Hermes rendering under renderings.hermes resolved
+                         there (dist/hermes/<id>/), and the catalogs listing ./dist/plugins/<id>. An own package's
+                         NOTICE.md then names no library commit, so the same inputs build the same bytes at any HEAD;
+                         a source package keeps its locked commit. --check checks that layout, paths relative to it
   --artifacts            artifacts/<id>-<version>.zip per plugin for the ChatGPT upload (stored, fixed timestamps, sorted:
                          the same input gives the same bytes), artifacts/releases.json (archive, sha256, version, source
                          commit, files, the release the config records), and artifacts/<id>.changes.md when that
@@ -283,6 +292,8 @@ interface Args {
   /** build: which outputs; all when none is set */
   plugins: boolean;
   catalogs: boolean;
+  /** build: which catalogs --catalogs writes; the layout's default when unset */
+  catalogNames?: CatalogName[];
   artifacts: boolean;
   /** build: diff in memory, write nothing, exit 1 on drift */
   check: boolean;
@@ -377,7 +388,12 @@ function parseArgs(argv: string[]): Args {
       }
     } else if (x === "--plugins") a.plugins = true;
     else if (x === "--catalogs") a.catalogs = true;
-    else if (x === "--artifacts") a.artifacts = true;
+    else if (x === "--catalog") {
+      const v = next();
+      const r = parseCatalogs(v);
+      if (!r.ok) bail(`--catalog takes claude, codex or claude,codex, not ${r.unknown}`);
+      a.catalogNames = r.catalogs;
+    } else if (x === "--artifacts") a.artifacts = true;
     else if (x === "--check") a.check = true;
     else if (x === "--repo") a.repo = next();
     else if (x === "--alias-file") a.aliasFile = next();
@@ -1040,6 +1056,7 @@ function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Re
     check: args.check,
     plan: args.plan,
     log,
+    layout: buildLayout(lib, args),
   });
   report.merge(r.report);
   if (r.off && !args.quiet)
@@ -1057,9 +1074,8 @@ function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Re
   for (const a of report.actions) if (a.kind === "note" || a.kind === "conflict") process.stdout.write(line(a) + "\n");
   for (const d of r.drift) process.stdout.write(`drift        ${d}\n`);
   printAdapt(lib, r, args);
-  const fix = conflicts
-    ? `${conflicts} conflict(s) above to fix first, then build --plugins --catalogs`
-    : "run build --plugins --catalogs";
+  const rebuild = `build --plugins --catalogs${args.root === undefined ? "" : ` --root ${args.root}`}`;
+  const fix = conflicts ? `${conflicts} conflict(s) above to fix first, then ${rebuild}` : `run ${rebuild}`;
   const forbidden = r.forbidden.length
     ? `build --check: ${r.forbidden.length} forbidden term(s) left after the adapt rules; add a rule, or an allow, under sources.<id>.adapt in ${path.basename(lib.configFile)}\n`
     : "";
@@ -1068,6 +1084,19 @@ function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Re
       ? `build --check: ${r.drift.length} path(s) differ from what build would write; ${fix}\n${forbidden}`
       : forbidden || `build --check: clean, ${report.skips()} files as built\n`,
   );
+}
+
+/**
+ * Where build writes: the workspace --root names (a folder holding the library), else the library itself;
+ * --catalog picks the catalogs.
+ */
+function buildLayout(lib: Library, args: Args): LayoutOptions {
+  if (args.root === undefined) return { catalogs: args.catalogNames };
+  const root = path.resolve(args.root);
+  if (!isDir(root)) bail(`--root ${args.root}: not a folder`);
+  if (!under(lib.root, real(root)))
+    bail(`--root ${args.root}: not a folder the library ${lib.root} sits in; --root names the workspace that holds it`);
+  return { root, catalogs: args.catalogNames };
 }
 
 /**

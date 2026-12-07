@@ -1,0 +1,5 @@
+interface:
+  display_name: "Oneezy Git"
+  short_description: "Git and GitHub jobs: merge into dev, or release dev to main"
+policy:
+  allow_implicit_invocation: false

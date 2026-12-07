@@ -1,0 +1,5 @@
+interface:
+  display_name: "Oneezy Code"
+  short_description: "Plan code with Justin's examples and get his yes before building"
+policy:
+  allow_implicit_invocation: true

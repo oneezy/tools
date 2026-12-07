@@ -118,6 +118,22 @@ test('each name the latest release dropped, renamed or moved is found with its f
   assert.deepEqual(out.counts, {change: 7, unknown: 1, leave: 2});
 });
 
+test('built plugins and linked skills are generated from a source the check already reads, so they are never searched', () => {
+  const {flags} = releases();
+  const repo = project({
+    'skills/group/x/SKILL.md': 'Run /alpha-old.\n',
+    'dist/plugins/alpha/skills/x/SKILL.md': 'Run /alpha-old.\n',
+    'dist/hermes/alpha/skills/x/SKILL.md': 'Run /alpha-old.\n',
+    '.claude/skills/x/SKILL.md': 'Run /alpha-old.\n',
+    'dist/notes.md': 'Run /alpha-old.\n',
+  });
+  const out = report([...flags, '--cache', temp(), repo]);
+  assert.deepEqual(
+    out.repos[0].findings.map((f) => `${f.file}:${f.line} ${f.match}`),
+    ['dist/notes.md:1 /alpha-old', 'skills/group/x/SKILL.md:1 /alpha-old'],
+  );
+});
+
 test('a release cut before records existed falls back to what it dropped from the release before it', () => {
   const {flags} = releases({record: false});
   const out = report([...flags, '--cache', temp()]);
@@ -317,6 +333,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
     'skills/oneezy/oneezy-git/references/release.md',
     'skills/oneezy/oneezy-status/references/skills-sync.md',
     'scripts/publish-mirror.mjs',
+    'scripts/release-ready.ts',
   ];
   for (const file of files) {
     const text = readFileSync(join(root, file), 'utf8');
@@ -327,7 +344,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
       assert.doesNotMatch(text, new RegExp(`[/$]${skill}(?![\\w-])`), `${file} names the third-party skill /${skill}`);
   }
   const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins);
-  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs']) {
+  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs', 'scripts/release-ready.ts']) {
     const text = readFileSync(join(root, file), 'utf8');
     for (const id of ids) assert.doesNotMatch(text, new RegExp(`["'\`]${id}["'\`]`), `${file} names the ${id} plugin, own or not`);
   }

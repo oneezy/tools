@@ -34,6 +34,8 @@ A skills library is a folder with `skills/` beside `skills-sync.json`, `skills-s
 | `skills-lock.json` | what a library without a config has installed, in the `npx skills` format. In a config library it is the lock skills-sync 0.4.0 wrote, which `refresh` migrates to `skills-sync.lock.json` | `npx skills add/update` |
 | `plugins/<id>/` | the plugin form, one package per plugin in the config: skill copies, `plugin.json`, `.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`, `LICENSE`, `NOTICE.md`. Committed. | `build` |
 | `.claude-plugin/marketplace.json`, `.agents/plugins/marketplace.json` | the two marketplace catalogs, each listing `./plugins/<id>`. Committed. | `build` |
+
+A library inside a monorepo builds with `--root <workspace>` instead, and its output goes to the workspace root, not the library: see [A library inside a workspace](#a-library-inside-a-workspace).
 | `skills-sync.local.json` | a library command's memory on this checkout: the selected skills `update`, `refresh` or `add` found gone upstream (skipped until `--retry`) and the link mode (`links`) an older version set. Older versions kept this machine's answers here too; no machine command reads it. Gitignore it. | `update`, `refresh`, `add` |
 
 A library with a config gets its third-party skills through `refresh` (see [Third-party sources](#third-party-sources)). A library with only `skills-lock.json` keeps `npx skills update` as the owner of its copies; `check` still reads it.
@@ -253,6 +255,22 @@ A package holds LF line endings, whatever the checkout it was built in holds. A 
 
 Plugin skills run namespaced: `/oneezy:oneezy-status` in Claude Code, `$oneezy:oneezy-status` in Codex; their folder names do not change. Each package passes `claude plugin validate` (the only warning is the missing Claude version, by design) and the root passes it as a marketplace.
 
+### A library inside a workspace
+
+Claude Code, claude.ai and Codex read a marketplace catalog at the root of a repository, so a library that sits inside a monorepo (`packages/skills` in oneezy/tools) builds for the monorepo's root: `build --root <workspace>` (`--root ../..` from the library) writes there, and nothing of the plugin form inside the library.
+
+```
+<workspace>/
+  dist/plugins/<id>/                the packages, file for file what plugins/<id>/ holds in a library on its own
+  dist/hermes/<id>/                 the Hermes rendering: renderings.hermes, resolved against the workspace
+  .claude-plugin/marketplace.json   the Claude Code catalog, each entry's source ./dist/plugins/<id>
+  .agents/plugins/marketplace.json  the Codex catalog, the same sources; only when --catalog names codex
+```
+
+`--catalog claude`, `--catalog codex` or `--catalog claude,codex` picks the catalogs `--catalogs` writes and checks: both by default, Claude Code's alone with `--root`. A catalog not picked is left as it is. The marketplace name stays `<owner>-<name>`.
+
+An own package's `NOTICE.md` there carries no `- Commit:` line: the built files are committed in the same repository as their source, where that line would differ between every two open branches and name a commit nobody has after a squash merge. Every other byte is the standalone build's, so the same inputs build the same files at any HEAD, and two branches that change different skills change no file in common. A third-party package keeps its `- Commit:` line; it comes from the lock. `build --check --root <workspace>` checks that layout and lists drift relative to the workspace. `--root` must be a folder that holds the library, and `skills-sync.json` holds no setting for it, so a copy of the library at a repository's own root (the release mirror) builds as before.
+
 ## The forms
 
 Each harness gets the library's skills one way (ADR-0007 in `oneezy/skills`), never two, so no skill name is listed twice:
@@ -420,7 +438,7 @@ A library without a config has no generated files to check; its frontmatter and 
 - A machine command never looks for a library on the machine: `--repo`, `$SKILLS_REPO` and a checkout above the current folder matter to the library commands only, and none of them clones one.
 - A machine command removes a loose link only when it points into a library checkout or clone, at `~/.skills-sync`, or at nothing; a link pointing elsewhere and a real folder are named and left alone. A library command creates or retargets a link only when its target is inside the library.
 - `build` applies a source's `adapt` rules only to the Markdown and text files it copies into a package: never to a script, the snapshot, the working set or the lock, and with no model or network.
-- `build` writes only `plugins/<id>/`, its Hermes rendering `dist/hermes/<id>/` where the library opts in, and the two catalogs, inside the library, plus `artifacts/` when `--artifacts` asks; `build --check` and `check` write nothing at all. A package is rewritten only when its inputs changed. `build` never follows a link: one inside `plugins/<id>` or `dist/hermes/<id>` is a conflict and the package is left alone.
+- `build` writes only `plugins/<id>/`, its Hermes rendering `dist/hermes/<id>/` where the library opts in, and the two catalogs, inside the library (with `--root`, `dist/plugins/<id>/`, the Hermes rendering and the catalogs `--catalog` picks, at the workspace root), plus `artifacts/` when `--artifacts` asks; `build --check` and `check` write nothing at all. A package is rewritten only when its inputs changed. `build` never follows a link: one inside `plugins/<id>` or `dist/hermes/<id>` is a conflict and the package is left alone.
 - `check` never touches the network and never clones a library to have one to check.
 - `synced/` (Claude's account skills) and `.system/` are never touched.
 - Third-party copies in `.agents/skills` are written only by `refresh` (config library; `remove` deletes a removed source's) or by `npx skills` (legacy library).
@@ -441,7 +459,7 @@ update | refresh: [<source>...]  --to <version>|previous|latest  --frozen  --ret
 versions <source>: --json
 add <source>: --id <id>  --root <path>  --skills a,b | --skills '*'  --as old=new,...  --plugin <id> | --no-plugin
 remove <source>: --plan  --json  --quiet
-build: --plugins  --catalogs  --artifacts  --check
+build: --plugins  --catalogs  --catalog claude,codex  --artifacts  --check  --root <workspace>
 check: --json  --quiet
 develop build [<plugin>...]: --repo <library>  --plan  --json  --quiet
 develop setup [<plugin>...] | status | remove: --repo <library>  --root <project>  --plan  --json  --quiet
