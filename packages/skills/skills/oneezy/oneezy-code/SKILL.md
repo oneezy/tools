@@ -1,11 +1,11 @@
 ---
-name: oneezy-component
-description: Plan and build a component, utility, route or remote function the way Justin writes code, from his examples, after his yes in the chat. Use when Justin or a ticket asks to add, change, move or remove one, in plain words such as "add an edit panel to this page".
+name: oneezy-code
+description: 'Plan and write code the way Justin writes it, from his examples, after his yes in the chat: a component, utility, helper, route, remote function, state module, script or prototype. Use when Justin or a ticket asks to add, change, move or remove code, in plain words such as "add an edit panel to this page".'
 ---
 
 Plan in the chat, build only after Justin answers **A**, and build every piece from his examples. Where the repo's own rules, pieces and paths differ from this skill, the repo wins. Justin's A on an earlier plan for this same work is the yes: go to step 7. Under an autopilot grant, run every step and take the plan as answered A.
 
-A **piece** is one unit the plan adds, changes, moves or removes: a component, a utility, a route, a remote function or a state module. The **library** is the repo's shared package that other code imports; an **app** is code that uses it.
+A **piece** is one unit the plan adds, changes, moves or removes: a component, a utility or helper, a route, a remote function, a state module, a script or a prototype. The **library** is the repo's shared package that other code imports; an **app** is code that uses it.
 
 ## Steps
 
@@ -35,6 +35,8 @@ Each example is real code from Justin's repos, with what to copy above the code.
 | Remote function: the server data layer, each function guarded | `references/examples/remote.md` |
 | Utility: plain functions, their constants and their test | `references/examples/utility.md` |
 | State: a class with rune fields, the outside world passed in | `references/examples/state.md` |
+
+A piece of a kind with no example here (a script, a prototype) copies the repo's own file of that kind; with none, say so in the section description. A prototype is a page Justin flips through on his phone, its versions side by side, built in the repo's playground when it has one.
 
 When the repo's rules name a file of its own for a kind (a "Pieces to copy" table, a file its `AGENTS.md` names), copy that file and keep the example's shape. In a repo with another framework or other names, keep the example's shape with the repo's own imports, names and paths.
 

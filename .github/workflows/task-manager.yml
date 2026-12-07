@@ -16,7 +16,7 @@
 #             with start=<n> moves that one issue to In Progress (an agent beginning work without a
 #             numbered branch); backfill=true recomputes the whole board from git facts.
 #   estimate  "issue opened", debounced two minutes in a cancel-in-progress group so a burst of new
-#             issues collapses into one run, then /oneezy-estimate (from oneezy/skills, the skills library)
+#             issues collapses into one run, then /oneezy-tasks's estimate job (from oneezy/skills, the skills library)
 #             sizes every unsized open issue with the whole backlog in context. A dispatch with
 #             estimate=true runs it by hand.
 #
@@ -151,33 +151,33 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check out /oneezy-estimate from the skills library
+      - name: Check out /oneezy-tasks from the skills library
         uses: actions/checkout@v4
         with:
           repository: oneezy/skills
           ref: main
           path: .task-manager
           # The library groups its own skills by plugin: skills/<group>/<skill>.
-          sparse-checkout: skills/oneezy/oneezy-estimate
+          sparse-checkout: skills/oneezy/oneezy-tasks
           persist-credentials: false
       - name: Put the skill where Claude Code reads it
         run: |
           mkdir -p .claude/skills
-          rm -rf .claude/skills/oneezy-estimate
-          cp -r .task-manager/skills/oneezy/oneezy-estimate .claude/skills/oneezy-estimate
-          chmod +x .claude/skills/oneezy-estimate/scripts/*.sh
-          test -f .claude/skills/oneezy-estimate/SKILL.md
-          test -x .claude/skills/oneezy-estimate/scripts/set.sh
-          test -x .claude/skills/oneezy-estimate/scripts/backlog.sh
-      - name: Run /oneezy-estimate
+          rm -rf .claude/skills/oneezy-tasks
+          cp -r .task-manager/skills/oneezy/oneezy-tasks .claude/skills/oneezy-tasks
+          chmod +x .claude/skills/oneezy-tasks/scripts/*.sh
+          test -f .claude/skills/oneezy-tasks/references/estimate.md
+          test -x .claude/skills/oneezy-tasks/scripts/set.sh
+          test -x .claude/skills/oneezy-tasks/scripts/backlog.sh
+      - name: Run the estimate job of /oneezy-tasks
         uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ secrets.PROJECT_PAT }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
-            Read .claude/skills/oneezy-estimate/SKILL.md and carry it out, start to finish, for the
-            repository ${{ github.repository }}. Its scripts are at .claude/skills/oneezy-estimate/scripts/
+            Read .claude/skills/oneezy-tasks/references/estimate.md and carry it out, start to finish, for the
+            repository ${{ github.repository }}. Its scripts are at .claude/skills/oneezy-tasks/scripts/
             and `gh` already holds a token that can write the project. This is an AFK run: nobody is
             watching, so never ask a question or wait for one; when a write is refused, drop that one
             write and keep going. Finish with the report table the skill asks for.

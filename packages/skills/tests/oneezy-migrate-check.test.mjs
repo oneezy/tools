@@ -314,7 +314,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
     'skills/oneezy/oneezy-migrate/scripts/check.ts',
     'skills/oneezy/oneezy-skills/scripts/start.sh',
     'skills/oneezy/oneezy-skills/scripts/branches.sh',
-    'skills/oneezy/oneezy-merge/references/release.md',
+    'skills/oneezy/oneezy-git/references/release.md',
     'skills/oneezy/oneezy-status/references/skills-sync.md',
     'scripts/publish-mirror.mjs',
   ];

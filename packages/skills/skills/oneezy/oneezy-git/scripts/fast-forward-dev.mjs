@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// /oneezy-merge release, step 5: fast-forward origin/dev to the verified promotion merge commit.
+// /oneezy-git merge release, step 5: fast-forward origin/dev to the verified promotion merge commit.
 //
 //   node fast-forward-dev.mjs --promoted <dev sha> --merge <merge sha> --checks green|red|pending [--json]
 //

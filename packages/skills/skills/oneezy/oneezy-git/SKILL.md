@@ -1,15 +1,23 @@
 ---
-name: oneezy-merge
-description: "Land the current branch: open a pull request for review, merge it into a branch, or release dev to main, then report with /oneezy-status."
+name: oneezy-git
+description: "Run a git or GitHub job, starting with merge: open a pull request for review, merge the current branch into a branch, or release dev to main, then report with /oneezy-status. Use for /oneezy-git with a job, such as 'merge to dev' or 'merge release'."
 disable-model-invocation: true
-argument-hint: "empty or 'this pr' to open for review; 'into dev' to merge; 'release' (or 'both', 'dev and main') to merge into dev and promote to main; 'release all' to promote every repo after a yes"
+argument-hint: "'merge' or 'merge this pr' to open for review; 'merge into dev' to merge; 'merge release' (or 'merge dev and main') to merge into dev and promote to main; 'merge release all' to promote every repo after a yes; or another git or GitHub job"
 ---
-
-Running this skill authorizes committing and pushing this session's files for the mode chosen below.
 
 Read the repo's `AGENTS.md` first: where its rules on landing, merging or `main` differ from this skill, they win. In layerdbiz/tridentcubed, also read `references/trident.md`; it owns landing on `next` and the next move.
 
-## Modes
+## Jobs
+
+Justin's first word names the job; the rest of his words are its arguments.
+
+1. If (the first word is `merge`, or his words are only merge words such as `release` or `into dev`): run **Merge** with the rest of his words. Running it authorizes committing and pushing this session's files for the mode it picks.
+2. Else if (he names another git or GitHub job, such as a branch, a rebase, a tag or an issue): do it with git and `gh api` REST under the Git rules of his global rules, then report with `/oneezy-status`. `main` and any `--force` wait for his typed yes; a branch or tag deletion follows **Branch deletion** there.
+3. Else (no words): Merge's open mode.
+
+## Merge
+
+### Modes
 
 Pick the mode from Justin's words. Match the rows top to bottom; the first that fits wins.
 
@@ -23,13 +31,13 @@ Pick the mode from Justin's words. Match the rows top to bottom; the first that 
 
 `main` takes only promotions from `dev`, merged as a merge commit through a pull request. `dev` then fast-forwards to that merge commit through `scripts/fast-forward-dev.mjs`, or the report says why it was skipped.
 
-## Quiet
+### Quiet
 
 Write no text between steps: the `/oneezy-status` report is the only message. There are two exceptions. An action that fails before a report can be built (a refused push, pull request or promotion) gets one line, and the run stops. The release all plan is a message of its own, because it waits for Justin's yes.
 
 Each step names its calls. Run nothing exploratory between them; one schema load at the start is fine if the harness needs it. Leave other sessions' worktrees and files as they are.
 
-## Steps
+### Steps
 
 1. **Commit and push**, one shell call: stage this session's files, commit with a subject named with `/oneezy-naming` that carries the ticket number, and the harness's attribution trailers, then `git push -u origin <branch>`. Done when the push is accepted.
 2. **Open the pull request**, one call, into the base, titled with `/oneezy-naming`. The **snapshot** is the Summary bullets; `/oneezy-status` reuses them word for word. Done when the pull request number comes back.

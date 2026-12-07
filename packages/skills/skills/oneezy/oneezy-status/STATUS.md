@@ -52,7 +52,7 @@ The one message `/oneezy-status` produces for a repository. One template; each s
 <Two or three sentences: take item 1 because <why>; what 2 and 3 unblock; what can run in parallel; whether this differs from the board's Next Up column.>
 
 ```text
-<opening skill from Next Up> … Do not touch main. Commit only when I say so, then run /oneezy-merge into <base>.
+<opening skill from Next Up> … Do not touch main. Commit only when I say so, then run /oneezy-git merge into <base>.
 ```
 ````
 
@@ -105,7 +105,7 @@ Choose the items; do not copy them. Rank the queue by critical path, by what blo
 | a task only Justin can do | `/wizard …` |
 | none of these fit | `/ask-matt <the situation in one sentence>` |
 
-The block ends with `Commit only when I say so, then run /oneezy-merge`, plus `into <base>` when the work lands on a base.
+The block ends with `Commit only when I say so, then run /oneezy-git merge`, plus `into <base>` when the work lands on a base.
 
 ## Rules
 
@@ -114,8 +114,8 @@ The block ends with `Commit only when I say so, then run /oneezy-merge`, plus `i
 - **Links** are one-word markdown links in parentheses after the thing they open: `(open)`, `(branch)`, `(dev)`. Ticket numbers are the link wherever a ticket is named: `[#30](url) Title`. No bare URLs. Link words and two-word headings are Title Case.
 - **Labels**: every ticket reference ends with its labels in inline code. The headline carries the labels of the tickets it covers.
 - **Counts** in headings: Overview is open over total among the map's child tickets. Builds is the number of Vercel projects. Errors and Warnings are deduplicated totals across all build logs, at most five bullets shown under each. Next Up is the number listed. Quick Links and Git carry no count.
-- **Release Git line**: after `/oneezy-merge release` or `release all`, each promoted repo adds `` `dev` → `main`, merge <sha> ``, then its `dev` move: `` `dev` fast-forwarded to <sha>, same commit as `main` `` or `` `dev` skipped: <reason> ``, then the tag or package version a job on `main` cut. Read `origin/dev` and `origin/main` in the git-facts call: the same SHA is fast-forwarded; a different SHA is skipped, with the reason the fast-forward script printed in this session, else `` `dev` <n> behind `main` ``.
-- **Release skill names**: after `/oneezy-merge release`, the Git section ends with the **Skill names** line and its repo lines, shaped by `references/skills-sync.md` from the check's `counts` and the report `/oneezy-migrate` handed over.
+- **Release Git line**: after `/oneezy-git merge release` or `release all`, each promoted repo adds `` `dev` → `main`, merge <sha> ``, then its `dev` move: `` `dev` fast-forwarded to <sha>, same commit as `main` `` or `` `dev` skipped: <reason> ``, then the tag or package version a job on `main` cut. Read `origin/dev` and `origin/main` in the git-facts call: the same SHA is fast-forwarded; a different SHA is skipped, with the reason the fast-forward script printed in this session, else `` `dev` <n> behind `main` ``.
+- **Release skill names**: after `/oneezy-git merge release`, the Git section ends with the **Skill names** line and its repo lines, shaped by `references/skills-sync.md` from the check's `counts` and the report `/oneezy-migrate` handed over.
 - **Unread build logs**: one line under Builds saying so, naming the tracking ticket when one exists.
 - **Length**: at most 35 lines excluding the code block. Trim the Overview first, then the recommendation.
 - **Headings**: the H1 and H3s only; no emoji in headings; status emoji start bullets (✅ ❌ ⚠️ ⏳).

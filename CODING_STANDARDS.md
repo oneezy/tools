@@ -25,7 +25,7 @@ Justin's rule, 2026-12-04:
 - A script is a shell script, run by Git Bash on Windows. TypeScript is for what shell cannot do. PowerShell and CMD are never the answer.
 - A script that a skill uses ships inside that skill's `scripts/` folder and is called by its relative path, so the skill works on any machine without this checkout.
 - On Windows, call Git Bash by its full path. A plain `bash` there can be WSL, which sees different files, line endings and permissions.
-- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones: new code that shell cannot do is TypeScript, which Node runs directly (`oneezy-task-manager/scripts/main.ts`, `oneezy-migrate/scripts/check.ts`).
+- The Node and Python scripts already inside skills stay until they are next rewritten. Add no new ones: new code that shell cannot do is TypeScript, which Node runs directly (`oneezy-tasks/scripts/main.ts`, `oneezy-migrate/scripts/check.ts`).
 
 One exception, for Justin to overrule: `oneezy-apps/scripts/windows_installer.py` is new Python. It replaced `Run-Installer.ps1`, whose signer check and elevation prompt are Windows API calls that neither shell nor Node can make, and the engine that runs it is Python.
 
