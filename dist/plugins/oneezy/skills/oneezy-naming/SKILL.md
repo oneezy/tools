@@ -69,7 +69,7 @@ Create a missing kind label in the repo. Matt's labels (`needs-triage`, `needs-i
 
 ## Releases
 
-One version for the whole repo, tagged `v<major>.<minor>.<patch>`, with the release titled the same. The bump comes from the commits since the last release: any `!` is major, else any `feat` is minor, else any `fix` or `perf` is patch. A repo with its own release scheme (oneezy/skills' `release-<n>`) keeps it.
+One version for the whole repo, tagged `v<major>.<minor>.<patch>`, with the release titled the same. The bump comes from the commits since the last release: any `!` is major, else any `feat` is minor, else any `fix` or `perf` is patch. A repo with its own release scheme (oneezy/tools' skills library, `release-<n>`) keeps it.
 
 ## Chat titles
 

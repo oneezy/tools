@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// The release record of one `main` commit, for the release job in .github/workflows/library.yml (oneezy/skills) and
-// the root .github/workflows/skills-release.yml (oneezy/tools). It reads what `build --artifacts` wrote
-// (artifacts/releases.json and the archives) and the committed packages, and writes artifacts/release.json and
-// artifacts/release-notes.md: the source commit and tree, the digests of skills-sync.json and skills-sync.lock.json,
-// the npm version of the tool that built it, and per plugin its version, archive sha256 and every file with its sha256.
+// The release record of one `main` commit, for the root .github/workflows/skills-release.yml (oneezy/tools). It reads
+// what `build --artifacts` wrote (artifacts/releases.json and the archives) and the committed packages, and writes
+// artifacts/release.json and artifacts/release-notes.md: the source commit and tree, the digests of skills-sync.json
+// and skills-sync.lock.json, the npm version of the tool that built it, and per plugin its version, archive sha256 and
+// every file with its sha256.
 //
 //   node release.mjs <library> [--previous <release.json>] [--tool-version <semver>] [--repo <owner/repo>]
 //                    [--plugins <dir>] [--mirror <release.json>] [--first <n>] [--changes <skill-changes.json>] [--dry-run]
@@ -227,7 +227,7 @@ function notes(r) {
     "",
     "- Claude Code: switch each plugin on at https://claude.ai/customize/plugins; it arrives as `<plugin>@synced` (ADR-0007). Do not `claude plugin install` it on a machine that runs Skills Sync: a CLI install hides the account plugin and `status` reports it red.",
     "- Every machine with Skills Sync (Claude Code, Codex, Hermes): `npx --yes @oneezy/skills-sync@latest`. It reads the latest release from GitHub, clones nothing and keeps nothing of its own; `npx --yes @oneezy/skills-sync@latest status` lists the manual steps still open.",
-    "- ChatGPT: type `@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release` in a ChatGPT chat (`docs/agents/chatgpt-upload.md`).",
+    "- ChatGPT: type `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release` in a ChatGPT chat (`docs/agents/chatgpt-upload.md`).",
     "",
   ].join("\n");
 }
@@ -258,7 +258,7 @@ function main(argv) {
   const seed = opt("--changes");
   const pluginsDir = opt("--plugins");
   const toolVersion = opt("--tool-version");
-  const repo = opt("--repo") ?? process.env.GITHUB_REPOSITORY ?? "oneezy/skills";
+  const repo = opt("--repo") ?? process.env.GITHUB_REPOSITORY ?? "oneezy/tools";
   const dry = flag("--dry-run");
   const mirror = mirrorFile ? read(mirrorFile) : null;
   const record = seed ? read(seed) : null;

@@ -16,8 +16,8 @@
 #             with start=<n> moves that one issue to In Progress (an agent beginning work without a
 #             numbered branch); backfill=true recomputes the whole board from git facts.
 #   estimate  "issue opened", debounced two minutes in a cancel-in-progress group so a burst of new
-#             issues collapses into one run, then /oneezy-tasks's estimate job (from oneezy/skills, the skills library)
-#             sizes every unsized open issue with the whole backlog in context. A dispatch with
+#             issues collapses into one run, then /oneezy-tasks's estimate job (from this repository's released
+#             skills library, packages/skills on main) sizes every unsized open issue with the whole backlog in context. A dispatch with
 #             estimate=true runs it by hand.
 #
 # Secrets per repo: PROJECT_PAT (classic PAT, project + repo, held by the account that owns the
@@ -154,17 +154,17 @@ jobs:
       - name: Check out /oneezy-tasks from the skills library
         uses: actions/checkout@v4
         with:
-          repository: oneezy/skills
+          repository: oneezy/tools
           ref: main
           path: .task-manager
-          # The library groups its own skills by plugin: skills/<group>/<skill>.
-          sparse-checkout: skills/oneezy/oneezy-tasks
+          # The library groups its own skills by plugin: packages/skills/skills/<group>/<skill>.
+          sparse-checkout: packages/skills/skills/oneezy/oneezy-tasks
           persist-credentials: false
       - name: Put the skill where Claude Code reads it
         run: |
           mkdir -p .claude/skills
           rm -rf .claude/skills/oneezy-tasks
-          cp -r .task-manager/skills/oneezy/oneezy-tasks .claude/skills/oneezy-tasks
+          cp -r .task-manager/packages/skills/skills/oneezy/oneezy-tasks .claude/skills/oneezy-tasks
           chmod +x .claude/skills/oneezy-tasks/scripts/*.sh
           test -f .claude/skills/oneezy-tasks/references/estimate.md
           test -x .claude/skills/oneezy-tasks/scripts/set.sh

@@ -38,7 +38,7 @@ const releaseJson = (release, previous, commit, plugins) => ({
   ),
 });
 
-/** Two releases as GitHub serves them, and, unless record is false, the record the latest one carries. */
+/** Two releases as GitHub serves them, and, unless record is false, the record the latest one carries as an asset. */
 function releases({record = true} = {}) {
   const base = temp();
   const one = {alpha: ['alpha-old', 'alpha-keep', 'shared'], beta: ['tdd', 'write'], gone: ['gone-skill']};
@@ -47,7 +47,7 @@ function releases({record = true} = {}) {
   write(join(base, 'releases/latest/download/release.json'), JSON.stringify(releaseJson('release-2', 'release-1', 'c2', two)));
   if (record)
     write(
-      join(base, 'raw/c2/skill-changes.json'),
+      join(base, 'releases/download/release-2/skill-changes.json'),
       JSON.stringify({
         schema: 1,
         changes: [
@@ -63,7 +63,7 @@ function releases({record = true} = {}) {
         ],
       }),
     );
-  return {base, flags: ['--release-repo', 'owner/library', '--release-base', pathToFileURL(join(base, 'releases')).href, '--raw-base', pathToFileURL(join(base, 'raw')).href]};
+  return {base, flags: ['--release-repo', 'owner/library', '--release-base', pathToFileURL(join(base, 'releases')).href]};
 }
 
 function project(files) {
@@ -134,7 +134,7 @@ test('built plugins and linked skills are generated from a source the check alre
   );
 });
 
-test('a release cut before records existed falls back to what it dropped from the release before it', () => {
+test('a release without a skill-changes.json asset falls back to what it dropped from the release before it', () => {
   const {flags} = releases({record: false});
   const out = report([...flags, '--cache', temp()]);
   assert.deepEqual(
@@ -159,7 +159,7 @@ test('the session line comes from the names the last online run kept, and says n
 
 test('a release it cannot read is exit 1 for an agent and one warning line for the session start', () => {
   const missing = pathToFileURL(join(temp(), 'nothing')).href;
-  const flags = ['--release-repo', 'owner/library', '--release-base', missing, '--raw-base', missing, '--cache', temp()];
+  const flags = ['--release-repo', 'owner/library', '--release-base', missing, '--cache', temp()];
   assert.match(check(flags, {status: 1}).stderr, /cannot read the latest release of owner\/library/);
   assert.match(check([...flags, '--line']).stdout, /^warning: skill name check: cannot read the latest release/);
 });
@@ -332,7 +332,6 @@ test('the check, migrate and the session start derive plugins, skills and reposi
     'skills/oneezy/oneezy-skills/scripts/branches.sh',
     'skills/oneezy/oneezy-git/references/release.md',
     'skills/oneezy/oneezy-status/references/skills-sync.md',
-    'scripts/publish-mirror.mjs',
     'scripts/release-ready.ts',
   ];
   for (const file of files) {
@@ -344,7 +343,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
       assert.doesNotMatch(text, new RegExp(`[/$]${skill}(?![\\w-])`), `${file} names the third-party skill /${skill}`);
   }
   const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins);
-  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs', 'scripts/release-ready.ts']) {
+  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/release-ready.ts']) {
     const text = readFileSync(join(root, file), 'utf8');
     for (const id of ids) assert.doesNotMatch(text, new RegExp(`["'\`]${id}["'\`]`), `${file} names the ${id} plugin, own or not`);
   }

@@ -7,11 +7,11 @@ export default defineConfig({
       // @oneezy/skills-sync's own test, whose script builds the same dist.
       test: {
         command:
-          "vp run --cache @oneezy/skills-sync#build && node --test tests/*.test.mjs scripts/check-skills.test.mjs scripts/publish-mirror.test.mjs scripts/release-ready.test.mjs .github/scripts/*.test.mjs",
+          "vp run --cache @oneezy/skills-sync#build && node --test tests/*.test.mjs scripts/check-skills.test.mjs scripts/release-ready.test.mjs .github/scripts/*.test.mjs",
         cache: false,
       },
       "package-plugins": {
-        command: "skills-sync build --repo . --root ../.. --plugins --catalogs",
+        command: "skills-sync build --repo . --root ../.. --plugins --catalogs --catalog claude,codex",
         cache: {
           input: [
             { auto: true },
@@ -24,6 +24,7 @@ export default defineConfig({
             { pattern: "dist/plugins/**", base: "workspace" },
             { pattern: "dist/hermes/**", base: "workspace" },
             { pattern: ".claude-plugin/**", base: "workspace" },
+            { pattern: ".agents/plugins/**", base: "workspace" },
           ],
         },
       },
