@@ -123,7 +123,7 @@ _Avoid_: global folder, home folder
 ### Packaging
 
 **Plugin**:
-A Group or a Source's skills packaged for a Harness's plugin system, with its own version and notice, committed under `plugins/<id>/`.
+A Group or a Source's skills packaged for a Harness's plugin system, with its own version and notice, committed under `dist/plugins/<id>/`.
 _Avoid_: package, bundle
 
 **Dropped plugin**:
@@ -135,7 +135,7 @@ How a Harness on a Host gets the Library's skills, one per Harness (ADR-0007): `
 _Avoid_: mode (that is a project's link or copy), install mode
 
 **Hermes rendering**:
-The copy of a Plugin that Hermes loads, written by `build` at `dist/hermes/<id>/` beside `plugins/<id>/` once the Library opts in (`renderings.hermes` in its config, naming the folder): the package without the Claude and Codex manifests, each skill's `SKILL.md` with `name` set to its folder and `metadata` cut to string entries (Hermes's portable loader rejects the boolean `metadata.internal` the package carries), every other file byte for byte the package's. Installed with `hermes plugins install <owner>/<name>/dist/hermes/<id> --ref <commit>`; not recorded in the Release's `release.json`, whose `files` digests (the shared `NOTICE.md` among them) verify an installed copy.
+The copy of a Plugin that Hermes loads, written by `build` at `dist/hermes/<id>/` beside `dist/plugins/<id>/` once the Library opts in (`renderings.hermes` in its config, naming the folder): the package without the Claude and Codex manifests, each skill's `SKILL.md` with `name` set to its folder and `metadata` cut to string entries (Hermes's portable loader rejects the boolean `metadata.internal` the package carries), every other file byte for byte the package's. Installed with `hermes plugins install <owner>/<name>/dist/hermes/<id> --ref <commit>`; not recorded in the Release's `release.json`, whose `files` digests (the shared `NOTICE.md` among them) verify an installed copy.
 _Avoid_: Hermes package, Hermes plugin (that is the installed copy under Hermes's home)
 
 **User-only skill**:
@@ -143,7 +143,7 @@ A skill only the user starts, marked `disable-model-invocation: true` in its `SK
 _Avoid_: hidden skill, manual skill
 
 **Account copy**:
-A Library Plugin on Justin's ChatGPT account, personal or workspace (ADR-0015 in oneezy/skills). Only Plugin Creator inside a ChatGPT chat changes it, when he types `@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release`; a Codex signed in with ChatGPT lists it as `<id>@created-by-me-remote` or `<id>@workspace-*`, which is how `status` checks it against the Release. Never a duplicate to uninstall.
+A Library Plugin on Justin's ChatGPT account, personal or workspace (ADR-0015 in `packages/skills`). Only Plugin Creator inside a ChatGPT chat changes it, when he types `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release`; a Codex signed in with ChatGPT lists it as `<id>@created-by-me-remote` or `<id>@workspace-*`, which is how `status` checks it against the Release. Never a duplicate to uninstall.
 _Avoid_: ChatGPT release, upload record
 
 **Account plugin**:
@@ -159,7 +159,7 @@ A run that acts on this Host against the latest Release on GitHub and keeps noth
 _Avoid_: remote command, online command
 
 **Global block**:
-The one managed block `sync` writes into a Harness's global instructions file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`), between `skills-sync` markers (ADR-0011 in oneezy/skills): the tool's own pointer to the `/oneezy-agents` skill, which loads Justin's rules, plus the invocation table, its start marker carrying a Stamp (oneezy/tools#205). Written with or without the Release. Never written into a repository; a block an older version left there is reported, not edited. In a cloud session it is the whole sync. `status` calls it current, stale (another text than this tool's, or an older block) or hand-edited (its text no longer matches its Stamp).
+The one managed block `sync` writes into a Harness's global instructions file (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`), between `skills-sync` markers (ADR-0011 in `packages/skills`): the tool's own pointer to the `/oneezy-agents` skill, which loads Justin's rules, plus the invocation table, its start marker carrying a Stamp (oneezy/tools#205). Written with or without the Release. Never written into a repository; a block an older version left there is reported, not edited. In a cloud session it is the whole sync. `status` calls it current, stale (another text than this tool's, or an older block) or hand-edited (its text no longer matches its Stamp).
 _Avoid_: entrypoint (the per-library manifest, retired in 0.15.0), instructions block, brain block (its old id)
 
 **Shared text**:
@@ -184,7 +184,7 @@ A numbered cut of the Library (`release-<n>`) carrying one upload archive per Pl
 ### Branches
 
 **Keep branch**:
-A branch whose name ends in `-keep`: `branches` never deletes it, as it never deletes `main`, `dev`, `next`, the repository's default branch and any `research/` or `prototype/` branch. The suffix and the two prefixes are matched exactly (ADR-0013 in oneezy/skills).
+A branch whose name ends in `-keep`: `branches` never deletes it, as it never deletes `main`, `dev`, `next`, the repository's default branch and any `research/` or `prototype/` branch. The suffix and the two prefixes are matched exactly (ADR-0013 in `packages/skills`).
 _Avoid_: protected branch (GitHub's own setting, which `branches` reads and leaves alone too)
 
 **Archive tag**:

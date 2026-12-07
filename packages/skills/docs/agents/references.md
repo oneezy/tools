@@ -11,7 +11,7 @@ Status (2026-12-05): the tokens are in force; the registry is deferred until the
 | a skill, own or third-party | `` `/<name>` `` | `/oneezy-brain`, `/wayfinder` |
 | a plugin or a ChatGPT app | `` `@<Display Name>` `` | `@GitHub`, `@Google Drive`, `@Plugin Creator` |
 | a file in this repo or beside the skill | `` `<path>` `` | `docs/agents/references.md`, `scripts/sync.sh` |
-| a URL | bare | https://github.com/oneezy/skills |
+| a URL | bare | https://github.com/oneezy/tools |
 
 The token is the identity, not an execution command. Never infer invocation from a display token or assume a mention calls a tool; `docs/agents/skill-loading.md` says how a host runs a skill. The registry design below is descriptive metadata, not runtime execution or proof of availability.
 
