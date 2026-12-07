@@ -1,7 +1,16 @@
 import os from "node:os";
 import { catalogOf, pluginsFor, type FormFn } from "../desired.js";
 import { lexists } from "../fs.js";
-import { listMarketplaces, refused, removeMarketplace, runner, uninstallPlugin, type Run } from "../install.js";
+import {
+  addMarketplace,
+  installPlugin,
+  listMarketplaces,
+  refused,
+  removeMarketplace,
+  runner,
+  uninstallPlugin,
+  type Run,
+} from "../install.js";
 import {
   libraryCopy,
   type AccountPlugin,
@@ -11,6 +20,7 @@ import {
   type SkillFolder,
 } from "../machine.js";
 import type { Action } from "../plan.js";
+import { MIRROR_REPO, movesFromMirror } from "../release.js";
 
 /** What one delivered account plugin makes redundant on the machine. */
 interface Redundant {
@@ -133,8 +143,9 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
   }
 
   // claude's marketplace remove takes the marketplace's plugins with it
-  if (mine.length && mine.every((p) => gone.has(`${p.id}@${p.marketplace}`)))
-    out.push(...marketplace(state, run, catalog, plan));
+  const left = mine.filter((p) => !gone.has(`${p.id}@${p.marketplace}`));
+  if (mine.length && !left.length) out.push(...marketplace(state, run, catalog, plan));
+  else if (left.length) out.push(...fromMirror(state, run, release.repo, catalog, left, plan));
 
   // no account plugin at all: the sync is off (a token or API-key sign-in, syncClaudeAiPlugins: false,
   // or a Claude Code older than 2.1.273)
@@ -154,6 +165,60 @@ export const claudeCode: FormFn = (release, state, _machine, { plan }) => {
         });
   return out;
 };
+
+/**
+ * The library's marketplace registered from GitHub's mirror while plugins installed from it stay: it moves to the release
+ * repo. Claude's remove takes those plugins with it, so each is installed again from the release repo; should claude not
+ * add the release repo, the mirror is added back and they are installed from it again.
+ */
+function fromMirror(
+  state: HarnessState,
+  run: Run,
+  repo: string,
+  catalog: string,
+  left: CliPlugin[],
+  plan: boolean,
+): Action[] {
+  const h = state.harness;
+  const registered = state.marketplaces.find((m) => m.name === catalog);
+  if (!registered || !movesFromMirror(registered.source, repo)) return [];
+  const ids = left.map((p) => `${p.id}@${catalog}`);
+  const off = left.filter((p) => !p.enabled).map((p) => `${p.id}@${catalog}`);
+  const a: Action = {
+    kind: "install",
+    path: `${h.name}: marketplace ${catalog}`,
+    note:
+      `moved from GitHub ${MIRROR_REPO} to ${repo}; ${ids.join(", ")} installed again from it` +
+      (off.length ? `; on again though it was off: ${off.map((id) => `claude plugin disable ${id}`).join(", ")}` : ""),
+  };
+  if (plan) return [a];
+  if (!removeMarketplace(h, run, catalog)) {
+    refused(a, run, `claude could not remove it; it stays on GitHub ${MIRROR_REPO}, its plugins with it`);
+    return [a];
+  }
+  if (!addMarketplace(h, run, repo)) {
+    const diagnostic = run.failure;
+    const back = !!addMarketplace(h, run, MIRROR_REPO) && ids.every((id) => installPlugin(h, run, id));
+    refused(
+      a,
+      run,
+      `claude could not add GitHub ${repo}; ` +
+        (back
+          ? `GitHub ${MIRROR_REPO} is registered again, with ${ids.join(", ")}`
+          : `add it by hand: claude plugin marketplace add ${repo}, then ${ids.map((id) => `claude plugin install ${id}`).join(", ")}`),
+    );
+    a.diagnostic = diagnostic;
+    return [a];
+  }
+  const failed = ids.filter((id) => !installPlugin(h, run, id));
+  if (failed.length)
+    refused(
+      a,
+      run,
+      `registered from GitHub ${repo}, but claude could not install ${failed.join(", ")} again; install by hand: ${failed.map((id) => `claude plugin install ${id}`).join(", ")}`,
+    );
+  return [a];
+}
 
 function marketplace(state: HarnessState, run: Run, catalog: string, plan: boolean): Action[] {
   const p = `${state.harness.name}: marketplace ${catalog}`;

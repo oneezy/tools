@@ -142,7 +142,15 @@ const claude: Driver = {
           name: str(m?.name) ?? "",
           root,
           sourceType: str(m?.source) ?? str(m?.source?.source),
-          source: str(m?.source?.repo) ?? str(m?.source?.url) ?? str(m?.source?.path) ?? root,
+          // the CLI prints repo, url or path beside source; a settings file's form nests them under source
+          source:
+            str(m?.repo) ??
+            str(m?.url) ??
+            str(m?.path) ??
+            str(m?.source?.repo) ??
+            str(m?.source?.url) ??
+            str(m?.source?.path) ??
+            root,
         };
       })
       .filter((m) => m.name);

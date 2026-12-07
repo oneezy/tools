@@ -1,7 +1,6 @@
-# Install the published @oneezy/skills-sync from npm, for .github/workflows/branches.yml. The same composite action as
-# oneezy/skills' .github/actions/skills-sync-cli: every caller runs the latest published version (ADR-0008 in
-# oneezy/skills); nothing here builds packages/skills-sync from this checkout, so a scheduled run exercises what every
-# machine runs. The CLI entry comes from the installed package's bin field, never from a hard-coded folder, so every
+# Install the published @oneezy/skills-sync from npm, for .github/workflows/branches.yml. Every caller runs the latest
+# published version (packages/skills/docs/adr/0008-latest-everywhere-with-guards.md); nothing here builds
+# packages/skills-sync from this checkout, so a scheduled run exercises what every machine runs. The CLI entry comes from the installed package's bin field, never from a hard-coded folder, so every
 # `node "$CLI" …` step keeps working when the package moves it.
 name: skills-sync CLI
 description: Install the latest @oneezy/skills-sync from npm and locate its CLI entry.

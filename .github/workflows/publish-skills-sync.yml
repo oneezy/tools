@@ -12,12 +12,13 @@
 # push to main then holds, so the publish skips `prepublishOnly` (--ignore-scripts) and does not run the suite again.
 # A pull request into dev builds and guards only: automerge.yml runs the suite there.
 #
-# The guard (oneezy/skills ADR-0008): every machine runs `@oneezy/skills-sync@latest`, so a broken version on npm
-# would reach all of them at once. Before publishing, the new build runs against a fresh checkout of oneezy/skills
-# main, the library it serves: `refresh --frozen` installs the lock, `build --check` and `check` prove that the
-# committed plugins and generated files are what this version builds, and `sync --plan` on an empty pretend machine,
-# against the latest release on GitHub, proves that a first machine sync plans without error (a plan writes nothing).
-# A failing step fails the job under its own name, and nothing publishes.
+# The guard (ADR-0008 in packages/skills): every machine runs `@oneezy/skills-sync@latest`, so a broken version on
+# npm would reach all of them at once. Before publishing, the new build runs against the library it serves, in this
+# same checkout: packages/skills, built into the committed dist/ and root catalog. `refresh --frozen` installs the
+# lock, `build --check --root` and `check` prove that the committed plugins and generated files are what this version
+# builds, and `sync --plan` on an empty pretend machine, against the latest release of oneezy/tools on GitHub, proves
+# that a first machine sync plans without error (a plan writes nothing). A failing step fails the job under its own
+# name, and nothing publishes.
 #
 # One-time setup on npmjs.com (works from a phone): @oneezy/skills-sync -> Settings -> Trusted Publisher ->
 # GitHub Actions, organization or user `oneezy`, repository `tools`, workflow filename `publish-skills-sync.yml`,
@@ -93,9 +94,9 @@ jobs:
         shell: bash
         working-directory: packages/skills-sync
     env:
-      # the guard's library checkout, relative to the working directory above: actions/checkout places a repository
-      # only under the workspace, so it sits beside packages/
-      LIBRARY: ../../skills-main
+      # the guard's library and the workspace its build writes into, relative to the working directory above
+      LIBRARY: ../skills
+      WORKSPACE: ../..
     steps:
       # The runner's Git sets core.autocrlf true; the tests' own temp repos and clones must keep LF, as a
       # contributor's checkout does (README: a package holds LF). System level, because the CLI children the tests
@@ -158,33 +159,24 @@ jobs:
         if: steps.version.outputs.guard == 'true'
         run: pnpm run build
 
-      # The guard's library: oneezy/skills main, the release every machine syncs from. Read-only here; the frozen
-      # refresh writes only its gitignored working set (upstream/, .agents/skills/).
-      - name: Check out oneezy/skills main
-        if: steps.version.outputs.guard == 'true'
-        uses: actions/checkout@v5
-        with:
-          repository: oneezy/skills
-          ref: main
-          path: skills-main
-          persist-credentials: false
-
-      # The guard: one command of the built CLI per step, so the step that fails names what broke. Library commands
+      # The guard: packages/skills and the committed dist/ of this checkout, the library and plugins every release
+      # carries. Read-only here; the frozen refresh writes only its gitignored working set (upstream/, .agents/skills/).
+      # One command of the built CLI per step, so the step that fails names what broke. Library commands
       # keep their flags across versions; a machine command accepts an old flag with a warning, so these keep working.
       - name: Guard, refresh --frozen (the lock installs)
         if: steps.version.outputs.guard == 'true'
         run: node dist/src/cli.js refresh --frozen --repo "$LIBRARY"
 
-      - name: Guard, build --check (the committed plugins are what this version builds)
+      - name: Guard, build --check (the committed dist/ is what this version builds)
         if: steps.version.outputs.guard == 'true'
-        run: node dist/src/cli.js build --check --repo "$LIBRARY"
+        run: node dist/src/cli.js build --check --repo "$LIBRARY" --root "$WORKSPACE"
 
       - name: Guard, check (the library is consistent)
         if: steps.version.outputs.guard == 'true'
-        run: node dist/src/cli.js check --repo "$LIBRARY"
+        run: node dist/src/cli.js check --repo "$LIBRARY" --root "$WORKSPACE"
 
       # An empty pretend machine: a home under the runner's temp folder with bare .claude and .codex folders and no
-      # claude or codex CLI on PATH, like a fresh PC. The machine sync reads the latest release of oneezy/skills on
+      # claude or codex CLI on PATH, like a fresh PC. The machine sync reads the latest release of oneezy/tools on
       # GitHub (the token keeps it off the anonymous rate limit) and --plan prints what a first sync would do, writing
       # nothing; the sync needs no library and keeps nothing on the machine. HOME is for the tool, USERPROFILE for Node
       # on Windows, the two config folders for the harness table. The CLI runs on the real node binary, as the tests do

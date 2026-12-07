@@ -42,6 +42,8 @@ export interface FixtureRelease {
   plugins: Record<string, { files: Map<string, Buffer> }>;
   /** cut without a release.json asset */
   noReleaseJson?: boolean;
+  /** the skill-changes.json asset's text, as releases on oneezy/tools carry it; absent: no such asset */
+  changes?: string;
 }
 
 export interface FixtureBranch {
@@ -125,6 +127,13 @@ export function fixtureRelease(options: {
   toolVersion?: string | null;
 }): FixtureRelease;
 
+/** The release repository every machine reads by default: oneezy/tools. */
+export const RELEASE_REPO: string;
+
+/** The mirror machines read before oneezy/tools: oneezy/skills, its library at the repository root. */
+export const MIRROR_REPO: string;
+
+/** The default fixture library, released from `repo` (default RELEASE_REPO), its config where that repo keeps it. */
 export function fixtureLibrary(repo?: string): Fixture;
 
 /**

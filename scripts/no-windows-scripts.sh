@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# packages/skills/scripts/check-skills.mjs repeats this extension list for the oneezy/skills mirror, where this file is absent.
+# packages/skills/scripts/check-skills.mjs repeats this extension list for the package's own check: keep the two the same.
 set -euo pipefail
 
 root=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)

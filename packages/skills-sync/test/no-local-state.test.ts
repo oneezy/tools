@@ -71,7 +71,7 @@ afterAll(async () => {
 });
 afterEach(() => {
   for (const m of machines.splice(0)) destroy(m);
-  gh.fixture.contents![R17]["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1");
+  gh.fixture.contents![R17]["packages/skills/skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1");
 });
 
 /**
@@ -248,7 +248,7 @@ for (const [name, line] of [
       assert.equal(fs.existsSync(dir), false, dir);
     assert.equal(r.calls.filter(pluginWrite).length, 0, JSON.stringify(r.calls));
     assert.ok(
-      r.requests.some((q) => q.path === "/repos/oneezy/skills/releases/latest"),
+      r.requests.some((q) => q.path === "/repos/oneezy/tools/releases/latest"),
       "the release was read",
     );
     assert.ok(r.stdout.includes("CLAUDE.md") && r.stdout.includes("AGENTS.md"), r.stdout);
@@ -303,7 +303,7 @@ test("the settings come from the release's skills-sync.json at its commit: the c
     "Codex served by default",
   );
 
-  gh.fixture.contents![R17]["skills-sync.json"] = narrowed;
+  gh.fixture.contents![R17]["packages/skills/skills-sync.json"] = narrowed;
   const before = snapshot(m.home);
   const r = await cli(m, ["--json"]);
   assert.equal(r.status, 0, r.stderr);
@@ -313,7 +313,9 @@ test("the settings come from the release's skills-sync.json at its commit: the c
     harnesses: ["claude-code"],
     plugins: { codex: ["oneezy"], "*": ["oneezy", "play"] },
   });
-  assert.ok(r.requests.some((q) => q.path === `/repos/oneezy/skills/contents/skills-sync.json?ref=${R17}`));
+  assert.ok(
+    r.requests.some((q) => q.path === `/repos/oneezy/tools/contents/packages/skills/skills-sync.json?ref=${R17}`),
+  );
   assert.deepEqual(added(before, snapshot(m.home)), [".claude/CLAUDE.md", ".claude/settings.json"]);
   assert.deepEqual(
     s.actions.filter((a) => a.path === "Codex").map((a) => [a.kind, a.note]),
@@ -329,7 +331,7 @@ test("the settings come from the release's skills-sync.json at its commit: the c
     JSON.stringify(status.lines),
   );
 
-  gh.fixture.contents![R17]["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
+  gh.fixture.contents![R17]["packages/skills/skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
     machines: { plugins: { codex: ["play"] } },
   });
   const c = machine({ clis: ["claude", "codex"] });
@@ -374,7 +376,7 @@ test("the settings come from the release's skills-sync.json at its commit: the c
 
 test("a release whose commit has no skills-sync.json, or one that is not JSON, still syncs: config null, every harness served, every plugin", async () => {
   const m = machine();
-  delete gh.fixture.contents![R17]["skills-sync.json"];
+  delete gh.fixture.contents![R17]["packages/skills/skills-sync.json"];
   const none = await cli(m, ["--plan", "--json"]);
   assert.equal(none.status, 0, none.stderr);
   const s = none.json as unknown as SyncJson;
@@ -384,14 +386,14 @@ test("a release whose commit has no skills-sync.json, or one that is not JSON, s
     s.actions.filter((a) => a.kind === "write").map((a) => path.basename(a.path)),
     ["CLAUDE.md", "settings.json", "AGENTS.md", "hooks.json"],
   );
-  gh.fixture.contents![R17]["skills-sync.json"] = "not json";
+  gh.fixture.contents![R17]["packages/skills/skills-sync.json"] = "not json";
   const bad = await cli(m, ["--plan", "--json"]);
   assert.equal(bad.status, 0, bad.stderr);
   assert.equal((bad.json as unknown as SyncJson).release?.config, null);
 });
 
 test("a release config with keys this version does not know syncs: exit 0, nothing on stderr, the known settings applied, renderings carried for the forms", async () => {
-  gh.fixture.contents![R17]["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
+  gh.fixture.contents![R17]["packages/skills/skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
     renderings: { hermes: "dist/hermes" },
     future: { anything: true },
     machines: { harnesses: ["claude-code"], extra: "ignored" },

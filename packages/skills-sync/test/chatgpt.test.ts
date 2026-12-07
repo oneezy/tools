@@ -40,9 +40,9 @@ interface StatusJson {
   ok: boolean;
 }
 
-const LINE = "@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release";
+const LINE = "@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release";
 const BOOTSTRAP =
-  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/skills release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report";
+  "@Plugin Creator update (or create, if I have none) my personal oneezy plugin to the oneezy archive in the latest github.com/oneezy/tools release (its release.json lists the files and sha256s): use update_plugin with expected_release_id, delete only files an earlier release shipped and this one dropped, with paths relative to the plugin root, then read it back and report";
 
 let gh: FakeGithub;
 let r17: FixtureRelease;

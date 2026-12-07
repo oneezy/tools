@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { isDir, skillsIn } from "./fs.js";
+import { movesFromMirror } from "./release.js";
 
 /** What hermes plugins list says about a plugin: in plugins.enabled, in plugins.disabled, or in neither. */
 export type HermesActivation = "enabled" | "disabled" | "not enabled";
@@ -106,6 +107,12 @@ export function activationOf(id: string, lists: { enabled: Set<string>; disabled
 export function githubRepo(url: string): string | null {
   const m = /^(?:https?:\/\/|ssh:\/\/git@|git@)github\.com[/:]([^/]+)\/([^/#]+?)(?:\.git)?\/?$/i.exec(url.trim());
   return m ? `${m[1]}/${m[2]}`.toLowerCase() : null;
+}
+
+/** Was a Hermes plugin installed from the release repo `repo`, or from the mirror a sync moves it off? */
+export function fromLibrary(url: string, repo: string): boolean {
+  const from = githubRepo(url);
+  return from === repo.toLowerCase() || movesFromMirror(from, repo);
 }
 
 /** The namespace Hermes gives a portable plugin's skills: agent-plugin-<slug>-<sha256(key)[:8]> (plugins_manifest.py). */

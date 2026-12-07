@@ -3,6 +3,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { adaptProblems, type Adapt } from "./adapt.js";
 import { asBuilt, build, type Forbidden, type UnusedRule } from "./build.js";
+import { WORKSPACE_PLUGINS, type LayoutOptions } from "./layout.js";
 import { firstLine, flowProblems } from "./flow.js";
 import { Library } from "./library.js";
 import { hasOldLock, LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
@@ -36,7 +37,11 @@ const SKILL_ID_MAX = 64;
 /** The playground group: every skill in skills/play/ is named play-<name>, so it never clashes with a source's skill. */
 const PLAY = "play";
 
-export function check(lib: Library): CheckResult {
+/**
+ * `layout` is where the plugin form is looked for, as build writes it: inside the library (the default), or at the root
+ * of the workspace that holds it (`layout.root`, check --root), where its problems are named relative to that root.
+ */
+export function check(lib: Library, layout: LayoutOptions = {}): CheckResult {
   const result: CheckResult = { problems: [], notes: [], skills: 0, flows: 0, generated: 0, fixes: [] };
   const problem = (file: string, reason: string) => result.problems.push({ path: rel(lib, file), reason });
   const scan = lib.scanOwn();
@@ -57,7 +62,7 @@ export function check(lib: Library): CheckResult {
   for (const i of scan.ignored) problem(i.path, i.note);
   if (!lib.hasConfig() || !validConfig(lib, problem)) return result;
   groupProblems(lib, result, problem);
-  pluginDrift(lib, result, problem);
+  pluginDrift(lib, result, layout);
   lockDrift(lib, result, problem);
   heldVersions(lib, result, problem);
   return result;
@@ -128,7 +133,7 @@ function validConfig(lib: Library, problem: AddProblem): boolean {
  * The plugin form, by the computation of build --check: every file build would write or remove is a problem, and so
  * is a package it cannot build. Nothing is looked at when generate.plugins is off, and artifacts/ never is.
  */
-function pluginDrift(lib: Library, result: CheckResult, problem: AddProblem): void {
+function pluginDrift(lib: Library, result: CheckResult, layout: LayoutOptions): void {
   const r = build(lib, {
     plugins: true,
     catalogs: true,
@@ -136,19 +141,25 @@ function pluginDrift(lib: Library, result: CheckResult, problem: AddProblem): vo
     check: true,
     plan: false,
     log: () => undefined,
+    layout,
   });
+  const root = layout.root ?? lib.root;
+  const at = (p: string) => path.relative(root, p).split("\\").join("/");
+  const problem = (file: string, reason: string) => result.problems.push({ path: at(file), reason });
+  const plugins = layout.root ? path.join(layout.root, ...WORKSPACE_PLUGINS.split("/")) : lib.plugins;
   const before = result.problems.length;
-  const skipped = new Set(r.skipped.map((id) => path.join(lib.plugins, id)));
+  const skipped = new Set(r.skipped.map((id) => path.join(plugins, id)));
   for (const a of r.report.actions) {
-    if (a.kind === "note" && skipped.has(a.path)) result.notes.push({ path: rel(lib, a.path), reason: a.note! });
+    if (a.kind === "note" && skipped.has(a.path)) result.notes.push({ path: at(a.path), reason: a.note! });
     else if (a.kind === "write")
       problem(a.path, a.note === "missing" ? "missing; build would write it" : "differs from what build would write");
     else if (a.kind === "delete") problem(a.path, `${a.note}; build would remove it`);
     else if (a.kind === "conflict") problem(a.path, a.note ?? "cannot be built");
   }
   result.generated += r.report.skips();
-  if (result.problems.length > before) result.fixes.push("build --plugins --catalogs writes the plugin form");
-  for (const f of r.forbidden) problem(path.join(lib.root, ...f.path.split("/")), forbiddenReason(f));
+  if (result.problems.length > before)
+    result.fixes.push(`build --plugins --catalogs${layout.root ? " --root <workspace>" : ""} writes the plugin form`);
+  for (const f of r.forbidden) problem(path.join(root, ...f.path.split("/")), forbiddenReason(f));
   if (r.forbidden.length)
     result.fixes.push(
       `a rule or an allow under sources.<id>.adapt in ${path.basename(lib.configFile)} clears a forbidden term`,

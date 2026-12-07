@@ -101,7 +101,7 @@ test("status on a machine with no library reads the latest release and says what
   assert.equal(r.status, 1, r.stderr);
   const s = r.json as unknown as StatusJson;
   assert.deepEqual(s.release, {
-    repo: "oneezy/skills",
+    repo: "oneezy/tools",
     tag: "release-17",
     number: 17,
     commit: "1717171717171717171717171717171717171717",
@@ -117,7 +117,7 @@ test("status on a machine with no library reads the latest release and says what
   assert.equal(lexists(path.join(m.home, ".skills-sync")), false);
   assert.deepEqual(snapshot(m.home), before);
   assert.ok(r.requests.length > 0 && r.requests.every((q) => q.method === "GET"), JSON.stringify(r.requests));
-  assert.ok(r.requests.some((q) => q.path === "/repos/oneezy/skills/releases/latest"));
+  assert.ok(r.requests.some((q) => q.path === "/repos/oneezy/tools/releases/latest"));
   assert.ok(!fs.existsSync(path.join(m.home, "skills")));
 });
 
@@ -132,7 +132,7 @@ test("account plugins are compared with the release: current ones green, one beh
   assert.equal(
     r.stdout,
     [
-      "latest: oneezy/skills release-17 (1717171)",
+      "latest: oneezy/tools release-17 (1717171)",
       "Claude Code  form: account plugins",
       "! matt-pocock@synced 1.3.0 (latest 1.3.1); start a new Claude Code session",
       "= oneezy@synced 0.43.1 (latest 0.43.1)",
@@ -161,7 +161,7 @@ test("account plugins are compared with the release: current ones green, one beh
   assert.equal(
     ok.stdout,
     [
-      "latest: oneezy/skills release-17 (1717171)",
+      "latest: oneezy/tools release-17 (1717171)",
       "Claude Code  form: account plugins",
       "= matt-pocock@synced 1.3.1 (latest 1.3.1)",
       "= oneezy@synced 0.43.1 (latest 0.43.1)",
@@ -298,7 +298,7 @@ test("Hermes has the plugin form (plugins from GitHub): with nothing installed i
   assert.equal(
     empty.stdout,
     [
-      "latest: oneezy/skills release-17 (1717171)",
+      "latest: oneezy/tools release-17 (1717171)",
       "Hermes  form: plugins from GitHub",
       "! no plugins installed (latest release-17)",
       NO_CHECKOUT,
@@ -468,8 +468,8 @@ test("when GitHub cannot be reached, or the latest release has no release.json, 
   assert.equal(r.status, 1, r.stderr);
   const s = r.json as unknown as StatusJson;
   assert.equal(s.release, null);
-  assert.match(s.error ?? "", /^http:\/\/127\.0\.0\.1:9\/repos\/oneezy\/skills\/releases\/latest: /);
-  assert.deepEqual(red(s.lines), [`latest release of oneezy/skills: ${s.error}`]);
+  assert.match(s.error ?? "", /^http:\/\/127\.0\.0\.1:9\/repos\/oneezy\/tools\/releases\/latest: /);
+  assert.deepEqual(red(s.lines), [`latest release of oneezy/tools: ${s.error}`]);
   assert.deepEqual(
     s.harnesses["claude-code"].plugins.synced.map((p) => [p.id, p.version, p.latest, p.current]),
     [["oneezy", "0.43.1", null, false]],
@@ -477,7 +477,7 @@ test("when GitHub cannot be reached, or the latest release has no release.json, 
   assert.deepEqual(red(s.harnesses["claude-code"].lines), []);
   const text = await cli(m, ["status"]);
   assert.equal(
-    text.stdout.replace(/^! latest release of oneezy\/skills: .*\n/, "! latest release\n"),
+    text.stdout.replace(/^! latest release of oneezy\/tools: .*\n/, "! latest release\n"),
     [
       "! latest release",
       "Claude Code  form: account plugins",
@@ -491,7 +491,7 @@ test("when GitHub cannot be reached, or the latest release has no release.json, 
   );
 
   const bare = await startFakeGithub({
-    repo: "oneezy/skills",
+    repo: "oneezy/tools",
     releases: [
       {
         ...fixtureRelease({
@@ -508,7 +508,7 @@ test("when GitHub cannot be reached, or the latest release has no release.json, 
     const m2 = machine({ github: bare, harnesses: ["claude-code"] });
     const r2 = await cli(m2, ["status", "--json"]);
     assert.equal(r2.status, 1);
-    assert.equal((r2.json as unknown as StatusJson).error, "oneezy/skills release-18: no release.json asset");
+    assert.equal((r2.json as unknown as StatusJson).error, "oneezy/tools release-18: no release.json asset");
   } finally {
     await bare.close();
   }
@@ -557,6 +557,7 @@ test("--library names another release repo; a token from the environment is sent
         "/repos/someone/library/releases/latest",
         "/repos/someone/library/releases/assets/3001",
         "/_download/3001",
+        "/repos/someone/library/contents/packages/skills/skills-sync.json?ref=0303030303030303030303030303030303030303",
         "/repos/someone/library/contents/skills-sync.json?ref=0303030303030303030303030303030303030303",
         "/repos/someone/library/contents/skill-changes.json?ref=0303030303030303030303030303030303030303",
       ],

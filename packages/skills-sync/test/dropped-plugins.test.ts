@@ -133,7 +133,7 @@ test("Codex: a dropped plugin installed from the library's marketplace is remove
   assert.equal(note?.kind, "note");
   assert.equal(
     note?.note,
-    "the ChatGPT account's copy of trident, a plugin the library dropped; it goes when Justin types in ChatGPT: @oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release",
+    "the ChatGPT account's copy of trident, a plugin the library dropped; it goes when Justin types in ChatGPT: @oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release",
   );
   assert.equal(at(r, "Codex: plugin trident@someone-else"), undefined);
 

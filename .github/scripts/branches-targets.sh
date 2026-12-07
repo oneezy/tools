@@ -13,7 +13,7 @@
 #   - a name that is not owner/repo fails the run (::error) before anything runs: the command would exit 2 with nothing
 #     done, and this way the step summary says which name
 #   - owner layerdbiz (any case) is refused by name and listed: those repositories wait for a token that covers them
-#     (ADR-0013 in oneezy/skills); a refusal is not a failure. An archived repository (read-only) is refused the same
+#     (ADR-0013 in packages/skills/docs/adr); a refusal is not a failure. An archived repository (read-only) is refused the same
 #     way
 #   - GET /repos/{owner}/{repo} with permissions.push true passes; false, or 401, 403 or 404 (the token's reach), is
 #     listed as "skipped: cannot write <repo>" with a ::warning, the command never names that repository, and the

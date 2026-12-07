@@ -67,7 +67,7 @@ interface StatusJson {
   >;
 }
 
-const REPO = "oneezy/skills";
+const REPO = "oneezy/tools";
 const IDENTIFIER = (id: string) => `${REPO}/dist/hermes/${id}`;
 
 let gh: FakeGithub;
@@ -377,7 +377,7 @@ test("a caution verdict from hermes's security scan does not stop a library plug
   assert.equal(evidence?.path, "Hermes: plugin play");
   assert.deepEqual(evidence?.diagnostic?.command.slice(1), installCall("play", r17.commit).slice(1));
   const said = (evidence?.diagnostic as { stdout?: string } | undefined)?.stdout ?? "";
-  assert.match(said, /Scan: play \(oneezy\/skills\/dist\/hermes\/play\/community\) {2}Verdict: CAUTION/);
+  assert.match(said, /Scan: play \(oneezy\/tools\/dist\/hermes\/play\/community\) {2}Verdict: CAUTION/);
   assert.match(said, /HIGH {5}injection/);
   assert.ok(
     said
@@ -562,7 +562,7 @@ test("a plugin behind a newer release is re-installed at the new commit, as is o
       ["note", "Hermes: plugin play", "Hermes scan caution, installed with --force (library plugin)"],
     ]);
     const said = (notes[0].diagnostic as { stdout?: string } | undefined)?.stdout ?? "";
-    assert.match(said, /Scan: play \(oneezy\/skills\/dist\/hermes\/play\/community\) {2}Verdict: CAUTION/);
+    assert.match(said, /Scan: play \(oneezy\/tools\/dist\/hermes\/play\/community\) {2}Verdict: CAUTION/);
     assert.ok(!actions(r).some((a) => a.kind === "conflict"), JSON.stringify(actions(r)));
     assert.equal(installs(m).oneezy.revision, r18.commit);
     assert.equal(installs(m).play.revision, r18.commit);
@@ -1040,7 +1040,7 @@ test("a release whose config names another rendering folder (renderings.hermes: 
     const m = machine({}, github);
     const r17 = latest(github);
     const folder = "dist/hermes-x";
-    github.fixture.contents![r17.commit]["skills-sync.json"] = fixtureConfig(REPO, "0.43.1", {
+    github.fixture.contents![r17.commit]["packages/skills/skills-sync.json"] = fixtureConfig(REPO, "0.43.1", {
       renderings: { hermes: folder },
     });
     hermesSource(m, r17, REPO, folder);
@@ -1103,7 +1103,7 @@ test("a release config that writes the library's name in another case (Oneezy/Sk
   try {
     const m = machine({}, github);
     const r17 = latest(github);
-    github.fixture.contents![r17.commit]["skills-sync.json"] = fixtureConfig("Oneezy/Skills", "0.43.1");
+    github.fixture.contents![r17.commit]["packages/skills/skills-sync.json"] = fixtureConfig("Oneezy/Skills", "0.43.1");
     for (const id of ["matt-pocock", "oneezy", "play"])
       hermesPlugin(m, id, { files: r17.plugins[id].files, revision: r17.commit });
     const s = await cli(m, ["status", "--json"]);

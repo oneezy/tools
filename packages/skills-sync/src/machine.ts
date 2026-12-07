@@ -22,6 +22,7 @@ import {
 } from "./install.js";
 import { homeLibrary, looksLikeLibrary } from "./library.js";
 import type { Action } from "./plan.js";
+import { libraryOf } from "./release.js";
 
 /** The library's catalog name when the release's config names none: the marketplace a plugin this tool installed comes from. */
 export const LIBRARY_MARKETPLACE = "oneezy-skills";
@@ -42,8 +43,9 @@ export interface AccountPlugin {
 
 /**
  * A plugin installed through the harness's CLI: <id>@<marketplace>. Hermes has no marketplaces: its `marketplace` is
- * `<owner>-<repo>` of the GitHub repository hermes recorded as the install's source (the library's catalog name for a
- * library install), `hermes` for a folder hermes did not record.
+ * `<owner>-<name>` of the library the GitHub repository hermes recorded as the install's source carries (the library's
+ * catalog name for a library install, from oneezy/tools or the mirror alike), `hermes` for a folder hermes did not
+ * record.
  */
 export interface CliPlugin {
   id: string;
@@ -192,7 +194,7 @@ export function oldStateNotes(machine: Machine): Array<{ action: Action; text: s
 
 /**
  * Is `target`, where a loose link points, a copy the tool made? Inside a checkout or clone of the library (a
- * skills-sync.json naming the release repo's owner and name at the target or an ancestor), inside ~/.skills-sync or
+ * skills-sync.json naming the release repo's library, libraryOf, at the target or an ancestor), inside ~/.skills-sync or
  * what it points at (the real paths compared too: a Windows short name is the same folder), or gone (a clone that moved
  * or was deleted leaves its links dangling). An empty target (the link could not be read) is nobody's: never removed.
  * Anything else is the user's. The one definition of "the tool's leftover" for a link, for the forms and for unlink.
@@ -202,10 +204,10 @@ export function libraryCopy(target: string, repo: string, home = os.homedir()): 
   if (!lexists(target)) return true;
   const hl = homeLibrary(home);
   if (under(target, hl) || under(target, real(hl)) || under(real(target), real(hl))) return true;
-  const [owner, name] = repo.toLowerCase().split("/");
+  const library = libraryOf(repo).toLowerCase();
   for (let dir = target; ; dir = path.dirname(dir)) {
     const lib = readJson(path.join(dir, "skills-sync.json"))?.library as Record<string, unknown> | undefined;
-    if (lib && String(lib.owner).toLowerCase() === owner && String(lib.name).toLowerCase() === name) return true;
+    if (lib && `${String(lib.owner)}/${String(lib.name)}`.toLowerCase() === library) return true;
     if (path.dirname(dir) === dir) return false;
   }
 }
@@ -312,7 +314,7 @@ function probeHarness(
     state.listed = true;
     state.installed = hermesPlugins(h.configDir).map((p) => ({
       id: p.id,
-      marketplace: p.install ? (githubRepo(p.install.url)?.replace("/", "-") ?? p.install.url) : "hermes",
+      marketplace: p.install ? hermesMarketplace(p.install.url) : "hermes",
       version: p.version,
       skills: p.skills,
       enabled: p.activation === "enabled",
@@ -397,4 +399,10 @@ export function scanSynced(configDir: string): AccountPlugin[] {
     }
   }
   return out;
+}
+
+/** The `<owner>-<name>` of the library a Hermes install's GitHub URL carries; the URL itself for another host. */
+function hermesMarketplace(url: string): string {
+  const repo = githubRepo(url);
+  return repo ? libraryOf(repo).replace("/", "-") : url;
 }

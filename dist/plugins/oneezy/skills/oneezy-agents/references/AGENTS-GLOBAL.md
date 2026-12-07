@@ -97,7 +97,7 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 ## 6 Skills
 
-6.1 Skills are authored in oneezy/tools `packages/skills` and released through oneezy/skills, a generated mirror nobody edits; each harness installs them in one form. Call one the way your harness resolves it:
+6.1 Skills are authored in oneezy/tools `packages/skills` and released from oneezy/tools itself, with the built plugins committed there; each harness installs them in one form. Call one the way your harness resolves it:
 
 6.1.1 **If (you are Claude: Claude Code, claude.ai or Claude Desktop):**
 
@@ -313,7 +313,7 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 14.6 **Comments**: the code tells the story. Keep doc comments (`/** */`, docstrings, a script's header), directives a tool reads (a shebang, `@ts-expect-error`, a lint disable), and a one-line why the code cannot show. History lives in the commit and the issue.
 
-14.7 **Generated output** (the oneezy/skills mirror, `plugins/`, `dist/`, generated barrels, skill links) is never edited by hand: fix the source or the generator and run it again.
+14.7 **Generated output** (`plugins/`, `dist/`, generated barrels, skill links) is never edited by hand: fix the source or the generator and run it again.
 
 14.8 **Blast radius**: before changing something others use (an export, a CLI flag, a skill's name or report shape, a component in use), find every caller with pstack's `/blast-radius`. Nothing changes for a caller unless Justin asked for it.
 

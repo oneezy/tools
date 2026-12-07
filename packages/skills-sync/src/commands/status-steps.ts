@@ -243,7 +243,7 @@ function adoptOrDelete(state: HarnessState, release: Release | null): ManualStep
     title: `Adopt into ${release.repo} or delete by hand: ${count(items.length, "item")} left in ${state.harness.name}'s skills folders`,
     steps: [
       ...shown,
-      `To adopt one: add it under skills/ in ${release.repo} on dev and let the release carry it; the next sync installs it as a plugin and removes the copy. To drop one: delete the folder or link. Then run status again.`,
+      `To adopt one: add it under skills/ of the library in ${release.repo} on dev and let the release carry it; the next sync installs it as a plugin and removes the copy. To drop one: delete the folder or link. Then run status again.`,
     ],
   };
 }
