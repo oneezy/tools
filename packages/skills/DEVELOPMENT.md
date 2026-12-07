@@ -9,7 +9,7 @@ pnpm install
 pnpm dev
 ```
 
-This prepares the Skills Sync CLI and viewer engine with Vite Plus's content-aware task cache, then starts the skills watcher and skills viewer together. The viewer opens in **Local** mode, reading this package's authored skills and restored dependencies. **Web** retains the GitHub search. Local mode is available only on the development server; it accepts no arbitrary filesystem path. Ctrl+C stops the running tasks.
+This prepares the Skills Sync CLI and viewer engine with Vite Plus's content-aware task cache, installs the local links (the same ones `pnpm skills:dev` makes, with the `.codex/config.toml` switches below), then starts the skills watcher and skills viewer together. The viewer opens in **Local** mode, reading this package's authored skills and restored dependencies. **Web** retains the GitHub search. Local mode is available only on the development server; it accepts no arbitrary filesystem path. Ctrl+C stops the running tasks.
 
 `pnpm skills` starts the same local installation and watcher without the viewer. `pnpm skills:watch` is an alias; `pnpm skills:dev` remains the one-time restore/link command and exits. The first restore downloads locked upstream sources; subsequent restores reuse those snapshots. No global installation or release is performed.
 

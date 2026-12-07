@@ -7,15 +7,70 @@ import { root } from "../scripts/check-skills.mjs";
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const exists = (name) => fs.existsSync(path.join(root, name));
 
-test("oneezy-agents reads only its installed AGENTS-GLOBAL.md, the one hand-edited rules file", () => {
+const DOC_ID = "1-zc8U-qySKlULknKZYR-wKarkmG2y0RQpC2YrSijSNQ";
+
+test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLOBAL.md snapshot only when the Doc can't be read (ADR-0025)", () => {
   const entry = read("skills/oneezy/oneezy-agents/SKILL.md");
-  assert.match(entry, /references\/AGENTS-GLOBAL\.md/);
-  assert.match(entry, /never GitHub/);
+  const steps = entry.slice(entry.indexOf("## Steps"));
+  const doc = steps.indexOf("**Read the Doc**");
+  const snapshot = steps.indexOf("**Read the snapshot**");
+  assert.ok(entry.includes(`Doc id: \`${DOC_ID}\``), "the skill names the Doc by id");
+  assert.ok(doc >= 0 && snapshot > doc, "step 1 reads the Doc, step 2 the snapshot");
+  assert.match(steps, /If you hold its text: go to step 3\./, "a read Doc skips the snapshot");
+  assert.match(steps, /\*\*Read the snapshot\*\*, only when step 1 ended without the Doc's text/);
+  assert.ok(steps.indexOf("references/AGENTS-GLOBAL.md") > snapshot, "the snapshot is named only inside its own step");
+  assert.match(entry, /the installed copy, never GitHub or another remote/);
   assert.doesNotMatch(entry, /raw\.githubusercontent|curl|web fetch|disable-model-invocation/);
+  assert.match(entry, /^description: .*"reload my instructions" or "reload my agents"/m);
+  assert.match(entry, /`Loaded Justin's rules from his Google Doc \(<Doc title>, <line count> lines\)`/);
+  assert.match(entry, /`Loaded AGENTS-GLOBAL\.md from the installed plugin \(oneezy <version>\); Doc not read: <reason>`/);
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /^# How Justin works/);
   assert.match(rules, /\*\*Refused route\*\*: an access denial, a declined approval or a step only Justin can run stops that destination/);
   assert.match(rules, /carry on with every destination that does not depend on it/);
+});
+
+test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy Agents again", () => {
+  const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
+  assert.match(rules, /^## Every reply\n\nUse Oneezy Debug/m);
+  for (const harness of ["Claude (Claude Code, claude.ai, Claude Desktop)", "ChatGPT", "Codex", "Hermes", "Any other"])
+    assert.ok(rules.includes(`| ${harness} |`), harness);
+  assert.match(rules, /\*\*Local development\*\*: in a folder where `pnpm dev` or `pnpm skills:dev` linked the skills/);
+  assert.match(rules, /otherwise hand him its line to type, written for this harness/);
+  assert.doesNotMatch(rules, /[Ll]oad Oneezy Agents|report the limitation instead of bypassing it/);
+});
+
+test("the play group is retired: the oneezy plugin ships oneezy and dev, dev is the playground, and no own skill names a play skill (ADR-0025, ADR-0026)", () => {
+  assert.ok(!exists("skills/play"));
+  assert.deepEqual(JSON.parse(read("skills-sync.json")).plugins.oneezy.group, ["oneezy", "dev"]);
+  assert.match(
+    read("skills/oneezy/oneezy-skills/references/changes.md"),
+    /The `dev` group \(`skills\/dev\/`\) is where Justin tries a skill before it joins `oneezy`/,
+  );
+  for (const group of fs.readdirSync(path.join(root, "skills")))
+    for (const name of fs.readdirSync(path.join(root, "skills", group)))
+      for (const file of fs.readdirSync(path.join(root, "skills", group, name), { recursive: true }))
+        if (/\.(md|ya?ml|ts|mjs|sh)$/.test(file))
+          assert.doesNotMatch(
+            read(`skills/${group}/${name}/${file}`),
+            /play-(agents|hi|unslop)|Play Agents|skills\/play|play-<name>|play-\*/,
+            `${group}/${name}/${file}`,
+          );
+});
+
+test("the Session start text checks local development first, then the harness, and loads only Oneezy Agents", () => {
+  const page = read("docs/session-start.md");
+  const block = page.slice(page.indexOf("```md\n") + 6, page.lastIndexOf("```"));
+  const at = (text) => {
+    assert.ok(block.includes(text), text);
+    return block.indexOf(text);
+  };
+  assert.ok(at(".claude/skills/oneezy-agents") < at("`/oneezy-agents` (Claude) or `$oneezy-agents` (Codex)"));
+  assert.ok(at("`$oneezy-agents` (Codex)") < at("If you are Claude"));
+  assert.ok(at("If you are Claude") < at("Else if you are ChatGPT") && at("Else if you are ChatGPT") < at("Else if you are Codex"));
+  for (const call of ["`oneezy:oneezy-agents`", "`/oneezy:oneezy-agents`", "`@Oneezy`", "`$oneezy:oneezy-agents`", "`oneezy-agents/SKILL.md`"]) at(call);
+  at('"reload my instructions" or "reload my agents", run Oneezy Agents again, once');
+  assert.doesNotMatch(block, /play-agents|Play Agents|skills:dev/);
 });
 
 test("the autopilot branch is named by oneezy-naming alone (oneezy/tools#219)", () => {
