@@ -40,11 +40,11 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 3.3.1 **If (he says change it):**
 
-- Change it as 4 Changing a rule says, then do the work under the new rule.
+3.3.1.1 Change it as 4 Changing a rule says, then do the work under the new rule.
 
 3.3.2 **Else:**
 
-- Explain how the rule works, and follow it.
+3.3.2.1 Explain how the rule works, and follow it.
 
 3.4 Work the conflict does not touch carries on meanwhile.
 
@@ -52,23 +52,23 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 4.1 **If (the rule applies to every project):**
 
-- Draft the exact wording, and show it to Justin.
+4.1.1 Draft the exact wording, and show it to Justin.
 
-- On his yes, write it into this tab through the harness's Google Docs connector; his yes is the approval for that write.
+4.1.2 On his yes, write it into this tab through the harness's Google Docs connector; his yes is the approval for that write.
 
-  - **If (this harness has no Google connector):**
+4.1.2.1 **If (this harness has no Google connector):**
 
-    - Hand him the text in a code block to paste into this tab.
+4.1.2.1.1 Hand him the text in a code block to paste into this tab.
 
-- Tell him harnesses without a Google connector follow the snapshot until he types `refresh my agents file` (or `refresh my rules snapshot`) and the next release ships it.
+4.1.3 Tell him harnesses without a Google connector follow the snapshot until he types `refresh my agents file` (or `refresh my rules snapshot`) and the next release ships it.
 
 4.2 **Else If (it applies to one project):**
 
-- Change that repo's `AGENTS.md` through a pull request into its integration branch.
+4.2.1 Change that repo's `AGENTS.md` through a pull request into its integration branch.
 
 4.3 **Else (a decision or a fact about work in progress):**
 
-- The issue tracker or the repo's docs, as 13 Work says.
+4.3.1 The issue tracker or the repo's docs, as 13 Work says.
 
 4.4 Every edit follows these:
 
@@ -76,17 +76,17 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 4.4.2 **Writing for agents**: every rule, skill, `AGENTS.md`, `CLAUDE.md` and ADR is written with Matt Pocock's `/writing-for-agents`: proper headings, a code example where it helps, and a code block for anything Justin types.
 
-4.4.3 **Numbers**: the title has no number. Each section is numbered from 1, and every item, except the bullets under a decision, continues the number of the section or item it sits under, one level deeper (2, 2.2, 2.2.3). In this Doc the numbers are a real numbered list, so Google Docs keeps them in order; the snapshot writes them out as text. Point to a rule by its number and title, as in "4 Changing a rule". When an edit renumbers rules, update every reference to them in the same edit.
+4.4.3 **Numbers**: the title has no number. Each section is numbered from 1, and every item continues the number of the section or item it sits under, one level deeper (2, 2.2, 2.2.3). In this Doc the numbers are a real numbered list, so Google Docs keeps them in order; the snapshot writes them out as text. Point to a rule by its number and title, as in "4 Changing a rule". When an edit renumbers rules, update every reference to them in the same edit.
 
-4.4.4 **Decisions**: each branch is its own item, in bold: `If (condition):`, then `Else If (condition):` for each further case, then `Else:` (or `Else (what it covers):`) for the rest. What to do goes one level under it, as bullets: the branch carries the number, so its steps need none:
+4.4.4 **Decisions**: each branch is its own item, in bold: `If (condition):`, then `Else If (condition):` for each further case, then `Else:` (or `Else (what it covers):`) for the rest. What to do goes one level under it:
 
 ```md
 4.1 **If (the rule applies to every project):**
-- Draft the exact wording, and show it to Justin.
+4.1.1 Draft the exact wording, and show it to Justin.
 4.2 **Else If (it applies to one project):**
-- Change that repo's `AGENTS.md` through a pull request.
+4.2.1 Change that repo's `AGENTS.md` through a pull request.
 4.3 **Else:**
-- The issue tracker or the repo's docs.
+4.3.1 The issue tracker or the repo's docs.
 ```
 
 ## 5 Every reply
@@ -101,39 +101,39 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 6.1.1 **If (you are Claude: Claude Code, claude.ai or Claude Desktop):**
 
-- The Skill tool with `<plugin>:<skill>`, written `/<plugin>:<skill>`, e.g. `/oneezy:oneezy-status`.
+6.1.1.1 The Skill tool with `<plugin>:<skill>`, written `/<plugin>:<skill>`, e.g. `/oneezy:oneezy-status`.
 
 6.1.2 **Else If (you are ChatGPT):**
 
-- `@<Plugin>` and name the skill, e.g. `@Oneezy use oneezy-status`.
+6.1.2.1 `@<Plugin>` and name the skill, e.g. `@Oneezy use oneezy-status`.
 
 6.1.3 **Else If (you are Codex):**
 
-- `$<plugin>:<skill>`, e.g. `$oneezy:oneezy-status`, or the `/skills` picker.
+6.1.3.1 `$<plugin>:<skill>`, e.g. `$oneezy:oneezy-status`, or the `/skills` picker.
 
 6.1.4 **Else If (you are Hermes):**
 
-- `/<skill>` for a loose skill; a plugin's skill is `/agent-plugin-<id>-<hash>:<skill>`.
+6.1.4.1 `/<skill>` for a loose skill; a plugin's skill is `/agent-plugin-<id>-<hash>:<skill>`.
 
 6.1.5 **Else:**
 
-- The harness's own skill or plugin mechanism. With none, find `<skill>/SKILL.md` in the installed plugin and skill folders, read it and follow it.
+6.1.5.1 The harness's own skill or plugin mechanism. With none, find `<skill>/SKILL.md` in the installed plugin and skill folders, read it and follow it.
 
 6.2 **Local development**: in a folder where `pnpm dev` or `pnpm skills:dev` linked the skills (`.claude/skills/<skill>` for Claude, `.agents/skills/<skill>` for Codex; oneezy/tools on Justin's PC):
 
 6.2.1 **If (this session lists the skill):**
 
-- Call it by its bare name, `/<skill>` or `$<skill>`.
+6.2.1.1 Call it by its bare name, `/<skill>` or `$<skill>`.
 
 6.2.2 **Else (the link exists, but this session doesn't list the skill):**
 
-- Tell Justin its local copy loads in a fresh session, and stop there.
+6.2.2.1 Tell Justin its local copy loads in a fresh session, and stop there.
 
 6.3 **Named skill**: when Justin names a skill, run it.
 
 6.3.1 **If (the harness refuses because it is user-only):**
 
-- Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments.
+6.3.1.1 Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments.
 
 6.3.2 Start a user-only skill only when he names it, or under an autopilot grant; otherwise hand him its line to type, written for this harness.
 
@@ -181,19 +181,19 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 8.4.1 **If (it grills or plans):**
 
-- Fable 5.2 (high).
+8.4.1.1 Fable 5.2 (high).
 
 8.4.2 **Else If (it builds or reviews code):**
 
-- Opus 5.5 (high), following the plan the grilling made.
+8.4.2.1 Opus 5.5 (high), following the plan the grilling made.
 
 8.4.3 **Else If (it designs or video edits):**
 
-- Fable 5.2 (high) or Opus 5.5 (extra high), following the plan the grilling made.
+8.4.3.1 Fable 5.2 (high) or Opus 5.5 (extra high), following the plan the grilling made.
 
 8.4.4 **Else If (it writes docs or does release chores: version bumps, promotions, status checks):**
 
-- Sonnet 5.5 (high).
+8.4.4.1 Sonnet 5.5 (high).
 
 8.4.5 Use xhigh only after a worker fails review twice on the same ticket, or for one final whole-branch review before a release.
 
@@ -215,25 +215,25 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 9.3.1 **If (the repo's origin has `next`):**
 
-- `next`.
+9.3.1.1 `next`.
 
 9.3.2 **Else:**
 
-- `dev`.
+9.3.2.1 `dev`.
 
 9.4 **New branches and worktrees** are cut, up to date, from:
 
 9.4.1 **If (you are inside an autopilot run):**
 
-- The autopilot branch.
+9.4.1.1 The autopilot branch.
 
 9.4.2 **Else If (the repo has `next` or `dev`):**
 
-- The integration branch.
+9.4.2.1 The integration branch.
 
 9.4.3 **Else:**
 
-- The default branch.
+9.4.3.1 The default branch.
 
 9.5 **Git writes by reach**: Justin's ask for the work covers its feature branch and its landing in the integration branch: commit, push, and open a ready pull request into it, which lands once checks are green. Open it as a draft when he asked to see the work first. `main` and any `--force` wait for his typed yes in this session; branch and tag deletions follow 9.6 Branch deletion. Read-only git runs freely. A skill Justin runs carries the git permissions its `SKILL.md` states; an autopilot grant covers its run.
 
@@ -299,11 +299,11 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 14.5.1 **If (shell can do it):**
 
-- A shell script, locally and in the cloud, run by Git Bash on Windows.
+14.5.1.1 A shell script, locally and in the cloud, run by Git Bash on Windows.
 
 14.5.2 **Else:**
 
-- TypeScript, which Node runs directly.
+14.5.2.1 TypeScript, which Node runs directly.
 
 14.5.3 Never PowerShell or CMD, and no timers or scheduled tasks on Justin's PC: a script runs when work starts.
 
@@ -331,25 +331,25 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 15.2.1 **If (the change is big, or Justin asks for them):**
 
-- Make one image per change. If they will take long, tell him first.
+15.2.1.1 Make one image per change. If they will take long, tell him first.
 
-- Phone: before on the left, after on the right.
+15.2.1.2 Phone: before on the left, after on the right.
 
-- Desktop: before on top, after below.
+15.2.1.3 Desktop: before on top, after below.
 
 15.2.2 **Else:**
 
-- Make none.
+15.2.2.1 Make none.
 
 15.3 **Prototypes**: to Justin a prototype is a page he flips through on his phone, its versions side by side.
 
 15.3.1 **If (the repo has a playground, like Trident's Play):**
 
-- Build it there.
+15.3.1.1 Build it there.
 
 15.3.2 **Else:**
 
-- Make a standalone HTML artifact.
+15.3.2.1 Make a standalone HTML artifact.
 
 15.4 **Vercel**: before any Vercel action, check which account the connector holds and which owns the repo: oneezy repos deploy to his personal oneezy account, layerdbiz repos to the layerdbiz team.
 
