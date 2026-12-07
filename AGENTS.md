@@ -12,6 +12,10 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 Windows 11 is the primary host: every script is run there first, under Git Bash. Linux is a future target, so nothing in a `package.json` may be Windows-only: `node scripts/git-bash.mjs <script.sh>` runs a shell script (Git Bash by its full path on Windows, never WSL's `bash`; `bash` elsewhere), `scripts/python.mjs` runs Python (`py -3` on Windows, `python3` elsewhere), and `scripts/syntax-check.sh` is the syntax check a package's `check` runs through `git-bash.mjs`.
 
+### Cloud environment
+
+Claude's cloud environment for this repo runs `scripts/cloud-setup.sh`: the environment's setup field is one line that downloads it from `dev` and runs it. It writes Skills Sync's block and installs Vite+ and the Node and pnpm this repo names. The cloud caches the machine it leaves and runs it again only when that cache is rebuilt (the setup field or allowed hosts change, or about every seven days), so a merged change to the script waits for the next rebuild, and a new thread still starts on a `claude/*` branch cut from `main`. Cut your work branch from an up-to-date `origin/dev`.
+
 `CODING_STANDARDS.md` holds the standards a check cannot enforce, working from the repo root first among them: read it before building a change and when reviewing one.
 
 Each package keeps its language. `packages/skills-sync` (TypeScript, published as `@oneezy/skills-sync`), `packages/skills-viewer` (TypeScript), `packages/task-manager` (TypeScript, with the bash `status.sh` the hosted workflow runs), `packages/remote-sessions` and `packages/apps-sync` (Python and shell), `apps/skills-viewer-web` (SvelteKit, deployed to Vercel). The Python engines ship inside their skills, remote-sessions' in `oneezy-remote` and apps-sync's in `oneezy-apps`, and each package keeps that engine's tests in a minimal `package.json` whose `test` and `check` scripts `vp run -r` can run. No package holds PowerShell or CMD. Every tool lives in its package or its skill; there is no `clis/` folder, so shortcuts and docs point into `packages/`.
@@ -26,11 +30,7 @@ The built plugins are committed at the repo root: `dist/plugins/<id>`, `dist/her
 
 For local development, prefer the repository's `.agents/skills/<name>` (Codex) or `.claude/skills/<name>` (Claude) entry over a globally installed plugin copy. These are generated links, not source to commit. Authored edits are immediately visible through the links; start a fresh chat if the harness retains an older skill catalog. The watcher reconciles new, removed, and renamed skill folders automatically. Config/lock changes restore pinned dependencies; unchanged content saves do nothing. Changed external plugin installations still require another `pnpm skills:dev`. This command writes repo-scoped Codex skill exclusions; it does not uninstall global plugins or change their tools. Keep local installation work on this command instead of the published machine-wide `sync`.
 
-Cloud sessions, Claude and Codex alike, have no repo links: they call skills from the installed plugins (`/<plugin>:<skill>` in Claude Code, `$<plugin>:<skill>` in Codex). Claude's cloud setup runs:
-
-```
-npx --yes @oneezy/skills-sync@latest status
-```
+Cloud sessions, Claude and Codex alike, have no repo links: they call skills from the installed plugins (`/<plugin>:<skill>` in Claude Code, `$<plugin>:<skill>` in Codex). Claude's cloud environment gets them from Skills Sync in its setup script (see Cloud environment above).
 
 A message starting with `/<name>` requests that skill: resolve it to the repo link when this chat lists one, otherwise to the installed plugin's copy. Skills marked `disable-model-invocation` stay explicit-only. When the repo links exist but this chat has not discovered them, say so and suggest a fresh chat; meanwhile load the plugin copy only for Oneezy Agents, and name the copy you loaded.
 
