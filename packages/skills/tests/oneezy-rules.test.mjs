@@ -24,21 +24,23 @@ test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLO
   assert.match(entry, /^description: .*"reload my instructions" or "reload my agents"/m);
   assert.match(entry, /`Loaded Justin's rules from his Google Doc \(<Doc title>, <line count> lines\)`/);
   assert.match(entry, /`Loaded AGENTS-GLOBAL\.md from the installed plugin \(oneezy <version>\); Doc not read: <reason>`/);
-  assert.match(steps, /its first tab, \*\*AGENTS v2\*\* \(tab id `t\.0`\), in full, and no other tab/, "only the AGENTS v2 tab is read (ADR-0027)");
-  assert.match(steps, /keep the text from the \*\*AGENTS v2\*\* heading up to the next tab's heading/, "a Drive read is cut at the next tab");
+  assert.match(steps, /its tab \*\*AGENTS\*\* \(tab id `t\.0`\), in full, and no other tab/, "only the AGENTS tab is read (ADR-0027)");
+  assert.match(steps, /keep the text from the \*\*AGENTS\*\* heading up to the next tab's heading/, "a Drive read is cut at the next tab");
+  assert.doesNotMatch(entry, /AGENTS v[12]|old versions/, "the tab is named AGENTS, and the old tab is gone (ADR-0027)");
   assert.doesNotMatch(entry, /older, shorter one|step 3 sends you here/, "the older-Doc fallback is gone (ADR-0027)");
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /^# How Justin works/);
+  assert.match(rules, /^# 1 How Justin works/);
   assert.match(rules, /\*\*Refused route\*\*: an access denial, a declined approval or a step only Justin can run stops that destination/);
   assert.match(rules, /carry on with every destination that does not depend on it/);
 });
 
 test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy Agents again", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /^## Every reply\n\nUse Oneezy Debug/m);
-  const skills = rules.slice(rules.indexOf("## Skills"));
+  assert.match(rules, /^## 1\.5 Every reply\n\n1\.5\.1 Use Oneezy Debug/m);
+  const skills = rules.slice(rules.indexOf("## 1.6 Skills"));
+  assert.ok(rules.includes("## 1.6 Skills"));
   let last = -1;
-  for (const harness of ["If you are Claude (Claude Code, claude.ai, Claude Desktop)", "Else if you are ChatGPT", "Else if you are Codex", "Else if you are Hermes", "Else: the harness's own skill or plugin mechanism"]) {
+  for (const harness of ["**If (you are Claude: Claude Code, claude.ai or Claude Desktop):**", "**Else If (you are ChatGPT):**", "**Else If (you are Codex):**", "**Else If (you are Hermes):**", "**Else:**\n\n1.6.1.5.1 The harness's own skill or plugin mechanism"]) {
     const at = skills.indexOf(harness);
     assert.ok(at > last, harness);
     last = at;
@@ -48,15 +50,39 @@ test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy A
   assert.doesNotMatch(rules, /[Ll]oad Oneezy Agents|report the limitation instead of bypassing it/);
 });
 
-test("the Doc's AGENTS v2 tab owns every global rule, and each AGENTS.md opens by loading it (ADR-0027)", () => {
+test("the Doc's AGENTS tab owns every global rule, and each AGENTS.md opens by loading it (ADR-0027)", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /This tab, \*\*AGENTS v2\*\*, is the one source of truth/);
-  assert.match(rules, /^## When Justin's words conflict with a rule$/m);
+  assert.match(rules, /This tab, \*\*AGENTS\*\*, is the one source of truth/);
+  assert.match(rules, /^## 1\.3 When Justin's words conflict with a rule$/m);
   assert.match(rules, /\*\*Agent memory holds no rules\.\*\*/);
   const template = /A new repo's `AGENTS\.md` opens like this:\n\n```md\n# AGENTS\.md\n\n(.+)\n```/.exec(rules)?.[1];
   assert.ok(template?.startsWith("Load Justin's global rules first: run the `oneezy-agents` skill"), "the Doc holds the opening template");
   for (const file of ["../../AGENTS.md", "mirror/AGENTS.md"])
     assert.ok(read(file).startsWith(`# AGENTS.md\n\n${template}\n\n`), `${file} opens with the template`);
+});
+
+test("every heading and item of the rules snapshot carries its number, and every decision is written in Justin's If style (ADR-0027)", () => {
+  const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
+  const seen = new Set();
+  let fenced = false;
+  for (const line of rules.split("\n")) {
+    if (line.startsWith("```")) fenced = !fenced;
+    if (line.startsWith("```") || fenced || line === "") continue;
+    const [, heading, number] = /^(#+ )?(\d+(?:\.\d+)*) \S/.exec(line) ?? [];
+    assert.ok(number, `unnumbered: ${line.slice(0, 60)}`);
+    const parts = number.split(".");
+    const parent = parts.slice(0, -1);
+    const last = Number(parts.at(-1));
+    if (heading) assert.equal(heading.length - 1, parts.length, `heading level: ${number}`);
+    assert.ok(!seen.has(number), `duplicate: ${number}`);
+    assert.ok(!parent.length || seen.has(parent.join(".")), `no parent: ${number}`);
+    assert.ok(last === 1 || seen.has([...parent, last - 1].join(".")), `skipped before: ${number}`);
+    seen.add(number);
+  }
+  assert.ok(!fenced, "every code block is closed");
+  const decisions = [...rules.matchAll(/^[\d.]+ \*\*(?:If|Else)\b.*$/gm)].map(([line]) => line);
+  assert.ok(decisions.length > 20, "the rules hold their decisions as If chains");
+  for (const line of decisions) assert.match(line, / \*\*(?:If \(.+\)|Else If \(.+\)|Else(?: \(.+\))?):\*\*$/, line);
 });
 
 test("the play group is retired: the oneezy plugin ships oneezy and dev, dev is the playground, and no own skill names a play skill (ADR-0025, ADR-0026)", () => {
@@ -99,7 +125,10 @@ test("the autopilot branch is named by oneezy-naming alone (oneezy/tools#219)", 
 
 test("Justin's rules land work on the integration branch, next where origin has one, autopilot runs included", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /\*\*Integration branch\*\*: `next` when the repo's origin has one, else `dev`/);
+  assert.match(
+    rules,
+    /^(\d+(?:\.\d+)*) \*\*Integration branch\*\*: the branch a repo's work lands on\.\n\n\1\.1 \*\*If \(the repo's origin has `next`\):\*\*\n\n\1\.1\.1 `next`\.\n\n\1\.2 \*\*Else:\*\*\n\n\1\.2\.1 `dev`\.$/m,
+  );
   assert.match(rules, /autopilot branch\*\* cut from the integration branch/);
   assert.match(rules, /reaches the integration branch only through Justin's own `\/oneezy-git merge into <integration branch>`/);
   assert.doesNotMatch(rules, /cut from `dev`|merge to `dev`|lands in `dev`/);
