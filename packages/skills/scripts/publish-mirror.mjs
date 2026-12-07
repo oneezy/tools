@@ -25,7 +25,7 @@ const TOOLS_ONLY = [
   /^CLAUDE\.md$/,
   /^DEVELOPMENT\.md$/,
   /^\.github\//,
-  /^scripts\/publish-mirror\./,
+  /^scripts\/(publish-mirror|release-ready)\./,
 ];
 
 /** Mirror paths the copy never deletes: the mirror's own files and what the build writes. */

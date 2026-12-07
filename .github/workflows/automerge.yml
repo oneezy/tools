@@ -11,6 +11,10 @@
 #     so it runs beside the rest, in 4 parallel jobs, and only when the pull request touches
 #     packages/skills-sync/ or a file every package rests on (SHARED below). A pull request of skill wording
 #     merges after `check` alone. A new root file every package depends on is added to SHARED.
+#   - Versions and skill names, on Linux, when the pull request touches packages/skills/ or packages/skills-sync/:
+#     packages/skills/scripts/release-ready.ts fails a version npm or the latest library release already has, and a
+#     skill name the pull request dropped that the repo still uses, so a release finds nothing to bump or migrate.
+#     Red merges nothing; skipped does not block.
 #   - A pull request that changes .github/ is never merged here, so this workflow cannot widen itself: workflow
 #     changes take a person's merge. The run stays green and says so.
 #   - Squash merge with PROJECT_PAT, so task-manager sees the merge and closes the ticket (a merge made with
@@ -34,8 +38,8 @@ env:
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
-  # What the pull request touches decides two things: whether the skills-sync suite runs, and whether a person
-  # merges (.github/). Read from the API, so no checkout.
+  # What the pull request touches decides three things: whether the skills-sync suite runs, whether versions and
+  # skill names are checked, and whether a person merges (.github/). Read from the API, so no checkout.
   scope:
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -44,6 +48,7 @@ jobs:
     outputs:
       merge: ${{ steps.scope.outputs.merge }}
       sync: ${{ steps.scope.outputs.sync }}
+      ready: ${{ steps.scope.outputs.ready }}
     steps:
       - name: What does it change
         id: scope
@@ -65,6 +70,11 @@ jobs:
           else
             echo "::notice title=skills-sync suite skipped::#$PR touches neither packages/skills-sync/ nor a shared root file"
             echo "sync=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$files" | grep -Eq '^packages/(skills|skills-sync)/'; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
 
   # pnpm check, and the tests of every package but skills-sync
@@ -143,10 +153,43 @@ jobs:
           vp install --frozen-lockfile
           pnpm --filter @oneezy/skills-sync test --shard=${{ matrix.shard }}/4
 
-  # the job that merges: green check, and green shards unless the suite was skipped
+  # versions and skill names against what is already published: no install, the merge commit and its base only
+  release-ready:
+    needs: scope
+    if: needs.scope.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # the library's release repository: its latest release.json, and the skill names it last shipped
+      RELEASE_REPO: oneezy/skills
+    steps:
+      # the merge commit and its first parent, the base it is compared with
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          # setup-node v5 caches by the packageManager field (pnpm), which this job never installs
+          package-manager-cache: false
+
+      - name: Check versions and skill names
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          npm view @oneezy/skills-sync versions --json > "$RUNNER_TEMP/npm-versions.json"
+          asset=$(gh api "repos/$RELEASE_REPO/releases/latest" --jq '.assets[] | select(.name == "release.json") | .url')
+          gh api -H 'Accept: application/octet-stream' "$asset" > "$RUNNER_TEMP/release.json"
+          node packages/skills/scripts/release-ready.ts --base HEAD^1 --release-repo "$RELEASE_REPO" \
+            --npm-versions "$RUNNER_TEMP/npm-versions.json" --release-json "$RUNNER_TEMP/release.json"
+
+  # the job that merges: green check, and green shards and versions unless they were skipped
   automerge:
-    needs: [scope, check, sync]
-    if: always() && needs.scope.outputs.merge == 'true' && needs.check.result == 'success' && (needs.sync.result == 'success' || needs.sync.result == 'skipped')
+    needs: [scope, check, sync, release-ready]
+    if: always() && needs.scope.outputs.merge == 'true' && needs.check.result == 'success' && (needs.sync.result == 'success' || needs.sync.result == 'skipped') && (needs.release-ready.result == 'success' || needs.release-ready.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -32,6 +32,8 @@ test("the plan keeps tools-only files home and lifts mirror/ to the root", () =>
     ".github/workflows/land.yml",
     "mirror/README.md",
     "docs/adr/0021.md",
+    "scripts/release-ready.ts",
+    "scripts/release-ready.test.mjs",
   ]);
   assert.deepEqual([...plan.keys()].sort(), ["README.md", "docs/adr/0021.md", "skills/oneezy/a/SKILL.md"]);
   assert.equal(plan.get("README.md"), "mirror/README.md");

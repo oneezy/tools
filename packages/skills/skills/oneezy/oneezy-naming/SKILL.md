@@ -60,6 +60,7 @@ Create a missing kind label in the repo. Matt's labels (`needs-triage`, `needs-i
 ## Branches, commits and PR titles
 
 - **Branch:** `<type>/<issue>-<slug>`, e.g. `feat/160-sign-in`; board tools read the issue number from it.
+- **Release branch:** `release/<short sha>`, the `dev` commit a promotion into `main` carries, e.g. `release/8a01c93b2f4e`. `/oneezy-git merge release` cuts it; it has no issue.
 - **Autopilot branch:** `feat/<spec>-<slug>`, the spec's issue number and a few words of what ships, e.g. `feat/142-report-generator`. Its ticket branches keep the branch shape above.
 - **Commit and PR title:** `<emoji> <type>(<area>): <short lowercase subject>`, the emoji from the kind table: `✨ feat(app): sign in with Google, Microsoft or email code`. A breaking change adds `!` after the area and a `BREAKING CHANGE:` footer.
 - Squash merges turn the PR title into the commit and GitHub appends the PR number: `✨ feat(app): sign in with Google, Microsoft or email code (#161)`. So the PR title carries the format, and the PR body carries `Closes #<issue>` for each issue it finishes.

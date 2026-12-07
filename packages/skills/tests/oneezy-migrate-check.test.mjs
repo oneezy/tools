@@ -317,6 +317,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
     'skills/oneezy/oneezy-git/references/release.md',
     'skills/oneezy/oneezy-status/references/skills-sync.md',
     'scripts/publish-mirror.mjs',
+    'scripts/release-ready.ts',
   ];
   for (const file of files) {
     const text = readFileSync(join(root, file), 'utf8');
@@ -327,7 +328,7 @@ test('the check, migrate and the session start derive plugins, skills and reposi
       assert.doesNotMatch(text, new RegExp(`[/$]${skill}(?![\\w-])`), `${file} names the third-party skill /${skill}`);
   }
   const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins);
-  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs']) {
+  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/publish-mirror.mjs', 'scripts/release-ready.ts']) {
     const text = readFileSync(join(root, file), 'utf8');
     for (const id of ids) assert.doesNotMatch(text, new RegExp(`["'\`]${id}["'\`]`), `${file} names the ${id} plugin, own or not`);
   }
