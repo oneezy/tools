@@ -57,7 +57,9 @@ test("the Doc's AGENTS tab owns every global rule, and each AGENTS.md opens by l
   assert.match(rules, /\*\*Agent memory holds no rules\.\*\*/);
   const template = /A new repo's `AGENTS\.md` opens like this:\n\n```md\n# AGENTS\.md\n\n(.+)\n```/.exec(rules)?.[1];
   assert.ok(template?.startsWith("Load Justin's global rules first: run the `oneezy-agents` skill"), "the Doc holds the opening template");
-  for (const file of ["../../AGENTS.md", "mirror/AGENTS.md"])
+  // In tools the repo's AGENTS.md is two levels up and the mirror's waits under mirror/; oneezy/skills holds it at its root.
+  const files = exists("mirror/AGENTS.md") ? ["../../AGENTS.md", "mirror/AGENTS.md"] : ["AGENTS.md"];
+  for (const file of files)
     assert.ok(read(file).startsWith(`# AGENTS.md\n\n${template}\n\n`), `${file} opens with the template`);
 });
 
