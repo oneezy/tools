@@ -3,10 +3,14 @@
 # workflow, and only this workflow, publish the package, with a provenance statement tying each version to its commit.
 #
 # Runs on every push to main that touches the package or this file, and by hand from the Actions tab
-# (workflow_dispatch, e.g. to retry). A pull request touching them runs the same build, tests and guard and publishes
-# nothing. A version already on npm is skipped, so a promotion that does not bump `version` in
-# packages/skills-sync/package.json publishes nothing. Windows, the primary host (AGENTS.md): the junction tests in
-# test/build.test.ts only pass there, and `prepublishOnly` reruns the whole suite.
+# (workflow_dispatch, e.g. to retry). A version already on npm is skipped, so a promotion that does not bump `version`
+# in packages/skills-sync/package.json publishes nothing. Windows, the primary host (AGENTS.md): the junction tests in
+# test/build.test.ts only pass there.
+#
+# The suite runs once per release, on the promotion: a pull request into main runs it in 4 parallel jobs
+# beside the build and the guard, and publishes nothing. That run tests main with dev merged in, the same files the
+# push to main then holds, so the publish skips `prepublishOnly` (--ignore-scripts) and does not run the suite again.
+# A pull request into dev builds and guards only: automerge.yml runs the suite there.
 #
 # The guard (oneezy/skills ADR-0008): every machine runs `@oneezy/skills-sync@latest`, so a broken version on npm
 # would reach all of them at once. Before publishing, the new build runs against a fresh checkout of oneezy/skills
@@ -36,11 +40,52 @@ permissions:
   contents: read
   id-token: write
 
+# A pull request's newer push replaces its running check; a publish is never cancelled.
 concurrency:
   group: publish-skills-sync-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # the suite, one shard per job as in automerge.yml, on the promotion only
+  test:
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    name: test (${{ matrix.shard }}/4)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # as in the publish job below: LF checkouts in the tests' temp repos, and a long-named temp folder
+      - name: git keeps line endings, temp has a long name
+        run: |
+          git config --system core.autocrlf false
+          git config --global core.autocrlf false
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: voidzero-dev/setup-vp@v1.9.0
+        with:
+          version: 1.0.0
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+
+      # the package's own test script (tsc, then vp test run), with the shard handed to Vitest
+      - name: Test skills-sync
+        run: |
+          vp install --frozen-lockfile
+          pnpm --filter @oneezy/skills-sync test --shard=${{ matrix.shard }}/4
+
   publish:
     runs-on: windows-latest
     defaults:
@@ -85,15 +130,15 @@ jobs:
           npm --version
           pnpm --version
 
-      # A pull request builds, tests and guards the version and publishes nothing. A push or dispatch publishes it
-      # unless npm has it already, in which case nothing below runs.
-      - name: Publish this version, or only test and guard it
+      # A pull request builds and guards the version and publishes nothing. A push or dispatch publishes it unless
+      # npm has it already, in which case nothing below runs.
+      - name: Publish this version, or only guard it
         id: version
         run: |
           v=$(node -p "require('./package.json').version")
           echo "version=$v" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            echo "pull request: @oneezy/skills-sync $v is built, tested and guarded, not published."
+            echo "pull request: @oneezy/skills-sync $v is built and guarded, not published."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             echo "guard=true" >> "$GITHUB_OUTPUT"
           elif npm view "@oneezy/skills-sync@$v" version >/dev/null 2>&1; then
@@ -112,10 +157,6 @@ jobs:
       - name: Build
         if: steps.version.outputs.guard == 'true'
         run: pnpm run build
-
-      - name: Test (pull request)
-        if: github.event_name == 'pull_request'
-        run: pnpm test
 
       # The guard's library: oneezy/skills main, the release every machine syncs from. Read-only here; the frozen
       # refresh writes only its gitignored working set (upstream/, .agents/skills/).
@@ -160,9 +201,10 @@ jobs:
           HOME="$machine" USERPROFILE="$machine" CLAUDE_CONFIG_DIR="$machine/.claude" CODEX_HOME="$machine/.codex" \
             "$node_bin" dist/src/cli.js sync --plan --json
 
-      - name: Publish (prepublishOnly builds and runs the tests)
+      # dist/ is the Build step's; the promotion's `test` jobs ran the suite on these files
+      - name: Publish
         if: steps.version.outputs.publish == 'true'
-        run: npm publish --access public --provenance
+        run: npm publish --access public --provenance --ignore-scripts
 
       # From the runner's temp folder: inside packages/skills-sync, npx resolves the package to this folder's own
       # package.json, whose bin is never linked, and fails with "'skills-sync' is not recognized".
