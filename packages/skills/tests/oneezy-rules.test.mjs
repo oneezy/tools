@@ -29,18 +29,18 @@ test("oneezy-agents reads Justin's Google Doc first and its installed AGENTS-GLO
   assert.doesNotMatch(entry, /AGENTS v[12]|old versions/, "the tab is named AGENTS, and the old tab is gone (ADR-0027)");
   assert.doesNotMatch(entry, /older, shorter one|step 3 sends you here/, "the older-Doc fallback is gone (ADR-0027)");
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /^# 1 How Justin works/);
+  assert.match(rules, /^# How Justin works\n/);
   assert.match(rules, /\*\*Refused route\*\*: an access denial, a declined approval or a step only Justin can run stops that destination/);
   assert.match(rules, /carry on with every destination that does not depend on it/);
 });
 
 test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy Agents again", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
-  assert.match(rules, /^## 1\.5 Every reply\n\n1\.5\.1 Use Oneezy Debug/m);
-  const skills = rules.slice(rules.indexOf("## 1.6 Skills"));
-  assert.ok(rules.includes("## 1.6 Skills"));
+  assert.match(rules, /^## 5 Every reply\n\n5\.1 Use Oneezy Debug/m);
+  const skills = rules.slice(rules.indexOf("## 6 Skills"));
+  assert.ok(rules.includes("## 6 Skills"));
   let last = -1;
-  for (const harness of ["**If (you are Claude: Claude Code, claude.ai or Claude Desktop):**", "**Else If (you are ChatGPT):**", "**Else If (you are Codex):**", "**Else If (you are Hermes):**", "**Else:**\n\n1.6.1.5.1 The harness's own skill or plugin mechanism"]) {
+  for (const harness of ["**If (you are Claude: Claude Code, claude.ai or Claude Desktop):**", "**Else If (you are ChatGPT):**", "**Else If (you are Codex):**", "**Else If (you are Hermes):**", "**Else:**\n\n6.1.5.1 The harness's own skill or plugin mechanism"]) {
     const at = skills.indexOf(harness);
     assert.ok(at > last, harness);
     last = at;
@@ -53,7 +53,7 @@ test("the rules snapshot holds the Doc's whole rule set and never loads Oneezy A
 test("the Doc's AGENTS tab owns every global rule, and each AGENTS.md opens by loading it (ADR-0027)", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /This tab, \*\*AGENTS\*\*, is the one source of truth/);
-  assert.match(rules, /^## 1\.3 When Justin's words conflict with a rule$/m);
+  assert.match(rules, /^## 3 When Justin's words conflict with a rule$/m);
   assert.match(rules, /\*\*Agent memory holds no rules\.\*\*/);
   const template = /A new repo's `AGENTS\.md` opens like this:\n\n```md\n# AGENTS\.md\n\n(.+)\n```/.exec(rules)?.[1];
   assert.ok(template?.startsWith("Load Justin's global rules first: run the `oneezy-agents` skill"), "the Doc holds the opening template");
@@ -61,19 +61,21 @@ test("the Doc's AGENTS tab owns every global rule, and each AGENTS.md opens by l
     assert.ok(read(file).startsWith(`# AGENTS.md\n\n${template}\n\n`), `${file} opens with the template`);
 });
 
-test("every heading and item of the rules snapshot carries its number, and every decision is written in Justin's If style (ADR-0027)", () => {
+test("the title stands alone, every section and item of the rules snapshot carries its number, and every decision is written in Justin's If style (ADR-0027)", () => {
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   const seen = new Set();
+  const [title, ...lines] = rules.split("\n");
+  assert.equal(title, "# How Justin works", "the title has no number");
   let fenced = false;
-  for (const line of rules.split("\n")) {
+  for (const line of lines) {
     if (line.startsWith("```")) fenced = !fenced;
     if (line.startsWith("```") || fenced || line === "") continue;
-    const [, heading, number] = /^(#+ )?(\d+(?:\.\d+)*) \S/.exec(line) ?? [];
+    const [, heading, number] = /^(## )?(\d+(?:\.\d+)*) \S/.exec(line) ?? [];
     assert.ok(number, `unnumbered: ${line.slice(0, 60)}`);
     const parts = number.split(".");
     const parent = parts.slice(0, -1);
     const last = Number(parts.at(-1));
-    if (heading) assert.equal(heading.length - 1, parts.length, `heading level: ${number}`);
+    if (heading) assert.equal(parts.length, 1, `a section is one number: ${number}`);
     assert.ok(!seen.has(number), `duplicate: ${number}`);
     assert.ok(!parent.length || seen.has(parent.join(".")), `no parent: ${number}`);
     assert.ok(last === 1 || seen.has([...parent, last - 1].join(".")), `skipped before: ${number}`);
