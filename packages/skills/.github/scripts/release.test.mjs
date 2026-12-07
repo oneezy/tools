@@ -318,6 +318,16 @@ test("a dry run prints what would be released, or why nothing would be, and writ
   assert.deepEqual(JSON.parse(again.stdout), { release: false, reason: `${git(ws, "rev-parse", "HEAD").slice(0, 12)} is already release-45`, problems: [] });
 });
 
+test("a --mirror or --changes file that is not there, or a --first that is no number, stops the command before anything is planned", () => {
+  const { write, cli } = workspace(v(26));
+  const mirror = write("mirror.json", mirrorRelease(44, { oneezy: { version: v(25), files: { "plugin.json": "{}" } } }));
+  for (const args of [["--mirror", "missing.json"], ["--mirror", mirror, "--changes", "missing.json"], ["--mirror", mirror, "--first", "next"]]) {
+    const r = cli(...args, "--repo", TOOLS, "--dry-run");
+    assert.notEqual(r.status, 0, args.join(" "));
+    assert.match(r.stderr, /missing\.json|--first/);
+  }
+});
+
 test("a plugin going backwards fails the command with the reason, and releases nothing", () => {
   const { ws, write, cli } = workspace(v(24));
   const mirror = write("mirror.json", mirrorRelease(44, { oneezy: { version: v(25), files: { "plugin.json": "{}" } } }));

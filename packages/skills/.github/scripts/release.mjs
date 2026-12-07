@@ -250,25 +250,30 @@ function main(argv) {
     const i = argv.indexOf(name);
     return i >= 0 && argv.splice(i, 1).length > 0;
   };
-  const json = (file) => (file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null);
+  const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const prevFile = opt("--previous");
   const mirrorFile = opt("--mirror");
   const first = Number(opt("--first") ?? 1);
-  const seedFile = opt("--changes");
+  if (!Number.isSafeInteger(first) || first < 1) throw new Error("--first takes a release number");
+  const seed = opt("--changes");
   const pluginsDir = opt("--plugins");
   const toolVersion = opt("--tool-version");
   const repo = opt("--repo") ?? process.env.GITHUB_REPOSITORY ?? "oneezy/skills";
   const dry = flag("--dry-run");
-  const library = path.resolve(argv[0] ?? ".");
+  const mirror = mirrorFile ? read(mirrorFile) : null;
+  const record = seed ? read(seed) : null;
+  // real paths: git names the top level by its resolved path (a Windows short name or macOS /private differs)
+  const library = fs.realpathSync.native(path.resolve(argv[0] ?? "."));
   const git = (...a) => execFileSync("git", ["-C", library, ...a], { encoding: "utf8" }).trim();
-  const root = git("rev-parse", "--show-toplevel");
-  const plugins = pluginsDir ? path.resolve(pluginsDir) : undefined;
-  const r = plan({ library, plugins, previous: json(prevFile), mirror: json(mirrorFile), first, toolVersion, repo, commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}") });
+  const root = fs.realpathSync.native(git("rev-parse", "--show-toplevel"));
+  const plugins = pluginsDir ? fs.realpathSync.native(path.resolve(pluginsDir)) : undefined;
+  const previous = prevFile && fs.existsSync(prevFile) ? read(prevFile) : null;
+  const r = plan({ library, plugins, previous, mirror, first, toolVersion, repo, commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}") });
   const layout = {
     plugins: path.relative(root, plugins ?? path.join(library, "plugins")).split(path.sep).join("/"),
     config: path.relative(root, path.join(library, "skills-sync.json")).split(path.sep).join("/"),
   };
-  const changes = seedFile && r.release ? skillChanges(root, json(seedFile), layout) : null;
+  const changes = record && r.release ? skillChanges(root, record, layout) : null;
   if (dry) {
     console.log(JSON.stringify(dryRun(r, changes), null, 2));
     return 0;
