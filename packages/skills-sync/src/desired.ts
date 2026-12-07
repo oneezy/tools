@@ -3,7 +3,7 @@ import type { GitHub } from "./github.js";
 import { hookActions } from "./hooks.js";
 import { LIBRARY_MARKETPLACE, oldStateNotes, type HarnessState, type Machine } from "./machine.js";
 import { Report, type Action } from "./plan.js";
-import type { Release, ReleasePlugin } from "./release.js";
+import { libraryOf, type Release, type ReleasePlugin } from "./release.js";
 
 export type MachineForm = "account-plugins" | "github-plugins" | "loose";
 
@@ -52,11 +52,12 @@ export type FormFn = (
 ) => Action[] | Promise<Action[]>;
 
 /**
- * The catalog name a library's build gives its marketplaces when its config names none: <owner>-<name> of the repo,
- * lowercased (GitHub's names are not case-sensitive, so `--library Oneezy/Skills` is oneezy/skills).
+ * The catalog name a library's build gives its marketplaces when its config names none: <owner>-<name> of the library
+ * the repo carries (libraryOf: oneezy-skills for oneezy/tools), lowercased (GitHub's names are not case-sensitive, so
+ * `--library Oneezy/Skills` is oneezy/skills).
  */
 export function catalogFor(repo: string): string {
-  return repo.replace("/", "-").toLowerCase();
+  return libraryOf(repo).replace("/", "-").toLowerCase();
 }
 
 /**

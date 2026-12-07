@@ -638,6 +638,16 @@ function manifests(
 }
 
 /**
+ * The GitHub repository that holds the library's built files, owner/repo: the one library.homepage names when it is a
+ * GitHub repository (https://github.com/oneezy/tools for a library inside that workspace), else the library's owner and
+ * name; `<owner>/<repo>` when the config names neither.
+ */
+function releaseRepo(lib: NonNullable<Config["library"]>): string {
+  const home = lib.homepage && /^https?:\/\//.test(lib.homepage) ? githubSlug(lib.homepage) : null;
+  return home ?? (lib.owner && lib.name ? `${lib.owner}/${lib.name}` : "<owner>/<repo>");
+}
+
+/**
  * NOTICE.md: where the files came from, at which commit, under which license, and why every copy is marked internal.
  * `ownCommit` replaces what an own package says of the library commit; null leaves the line out.
  */
@@ -693,7 +703,7 @@ function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | n
     "",
     ...(rendering
       ? [
-          `Hermes rejects that flag (its portable loader takes only string-valued metadata), so the copy it loads is \`${rendering}/${pkg.id}/\` in the library: this package without the flag and every other non-string metadata entry, each skill's \`name\` set to its folder, and without the Claude Code and Codex manifests. \`hermes plugins install ${lib.owner && lib.name ? `${lib.owner}/${lib.name}` : "<owner>/<repo>"}/${rendering}/${pkg.id}\` installs it; Hermes lists its skills as \`${hermesNamespace(pkg.id)}:<skill>\`.`,
+          `Hermes rejects that flag (its portable loader takes only string-valued metadata), so the copy it loads is \`${rendering}/${pkg.id}/\` in the library: this package without the flag and every other non-string metadata entry, each skill's \`name\` set to its folder, and without the Claude Code and Codex manifests. \`hermes plugins install ${releaseRepo(lib)}/${rendering}/${pkg.id}\` installs it; Hermes lists its skills as \`${hermesNamespace(pkg.id)}:<skill>\`.`,
           "",
         ]
       : []),

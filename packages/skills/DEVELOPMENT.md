@@ -111,7 +111,7 @@ skills-sync develop status    # elsewhere: "Development watcher: running (pid ..
 
 ## Generated output and validation
 
-Inside this package, never commit `.git` from another repository, `.agents`, `.claude-plugin`, `plugins`, `dist`, `upstream`, `artifacts`, or local install receipts/configuration. Skills Sync recreates those outputs. The built plugins are committed at the repo root instead (`dist/plugins`, `dist/hermes`, `.claude-plugin/marketplace.json`), rebuilt with the change that alters them: the root `AGENTS.md` has the rule. The imported nested `.github` files are inactive in tools; their live copies run in `oneezy/skills`. Before moving, deleting or activating any of them, read `docs/agents/imported-automation.md`.
+Inside this package, never commit `.git` from another repository, `.agents`, `.claude-plugin`, `plugins`, `dist`, `upstream`, `artifacts`, or local install receipts/configuration. Skills Sync recreates those outputs. The built plugins are committed at the repo root instead (`dist/plugins`, `dist/hermes`, `.claude-plugin/marketplace.json`), rebuilt with the change that alters them: the root `AGENTS.md` has the rule. GitHub runs only the root `.github/workflows/`, so the nested `.github` files in this package are inactive. Before moving, deleting or activating any of them, read `docs/agents/imported-automation.md`.
 
 ```powershell
 vp run --filter @oneezy/skills test

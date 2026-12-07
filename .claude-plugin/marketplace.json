@@ -3,7 +3,7 @@
   "owner": {
     "name": "oneezy"
   },
-  "description": "Plugins built from https://github.com/oneezy/skills by @oneezy/skills-sync.",
+  "description": "Plugins built from https://github.com/oneezy/tools by @oneezy/skills-sync.",
   "plugins": [
     {
       "name": "oneezy",

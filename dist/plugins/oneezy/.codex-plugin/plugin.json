@@ -1,13 +1,13 @@
 {
   "name": "oneezy",
-  "version": "0.58.1",
+  "version": "0.59.0",
   "description": "Justin's own skills: agents, apps, ask-oneezy, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out.",
   "author": {
     "name": "oneezy",
     "url": "https://github.com/oneezy"
   },
-  "homepage": "https://github.com/oneezy/skills",
-  "repository": "https://github.com/oneezy/skills",
+  "homepage": "https://github.com/oneezy/tools",
+  "repository": "https://github.com/oneezy/tools",
   "keywords": [
     "skills",
     "oneezy",

@@ -4,7 +4,7 @@ import { HERMES_PATH, hermesSkillProblems } from "../build.js";
 import { pluginsFor, type FormFn } from "../desired.js";
 import { isDir, isLink, isSkillDir, lexists, toHash } from "../fs.js";
 import { GitHubError, type GitHub } from "../github.js";
-import { githubRepo, hermesNamespace, hermesPlugins, type HermesPlugin } from "../hermes.js";
+import { fromLibrary, githubRepo, hermesNamespace, hermesPlugins, type HermesPlugin } from "../hermes.js";
 import { hermes as cli, hermesRunner, refused, type HermesListed } from "../install.js";
 import { libraryCopy, type CliPlugin } from "../machine.js";
 import type { Action } from "../plan.js";
@@ -54,7 +54,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       fail(what, `${folder} was not installed through hermes plugins; left alone, loose links kept`);
       continue;
     }
-    if (have?.install && githubRepo(have.install.url) !== release.repo.toLowerCase()) {
+    if (have?.install && !fromLibrary(have.install.url, release.repo)) {
       fail(what, `installed from ${have.install.url}, not ${release.repo}; left alone, loose links kept`);
       continue;
     }
@@ -62,7 +62,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
       fail(what, "installed but disabled (plugins.disabled in config.yaml); left alone, loose links kept");
       continue;
     }
-    if (have && isAhead(have, p, rendering)) {
+    if (have && isAhead(have, p, release, rendering)) {
       out.push({
         kind: "note",
         path: where(what),
@@ -77,7 +77,7 @@ export const hermes: FormFn = async (release, state, _machine, { plan, github })
   // a plugin the library dropped leaves every harness (Justin, 2026-12-05); only one installed from the library goes
   for (const id of release.dropped) {
     const have = state.installed.find((x) => x.id === id);
-    if (!have?.install || githubRepo(have.install.url) !== release.repo.toLowerCase()) continue;
+    if (!have?.install || !fromLibrary(have.install.url, release.repo)) continue;
     const a: Action = {
       kind: "uninstall",
       path: where(`plugin ${id}`),
@@ -287,11 +287,16 @@ async function hasRendering(github: GitHub | null | undefined, release: Release,
 }
 
 /**
- * Is the installed plugin this tool's kind of install (from the rendering) at a newer version than the release's: one
- * installed by hand from main, which runs ahead of releases/latest. Semver, as Codex's form reads it.
+ * Is the installed plugin this tool's kind of install (from the rendering in the release repo) at a newer version than
+ * the release's: one installed by hand from main, which runs ahead of releases/latest. Semver, as Codex's form reads it.
  */
-function isAhead(have: CliPlugin, p: ReleasePlugin, rendering: string): boolean {
-  return have.install?.subdir === `${rendering}/${p.id}` && versionGap(have, p) === "ahead";
+function isAhead(have: CliPlugin, p: ReleasePlugin, release: Release, rendering: string): boolean {
+  return (
+    !!have.install &&
+    githubRepo(have.install.url) === release.repo.toLowerCase() &&
+    have.install.subdir === `${rendering}/${p.id}` &&
+    versionGap(have, p) === "ahead"
+  );
 }
 
 /**
@@ -302,6 +307,8 @@ function isAhead(have: CliPlugin, p: ReleasePlugin, rendering: string): boolean 
  */
 function behind(have: CliPlugin | HermesPlugin, p: ReleasePlugin, release: Release, rendering: string): string | null {
   const subdir = `${rendering}/${p.id}`;
+  const from = have.install ? githubRepo(have.install.url) : null;
+  if (from && from !== release.repo.toLowerCase()) return `installed from GitHub ${from}, not ${release.repo}`;
   if (have.install?.subdir !== subdir)
     return `installed from ${have.install?.subdir ?? "the repository root"}, not ${subdir}`;
   if (versionGap(have, p) === "behind")

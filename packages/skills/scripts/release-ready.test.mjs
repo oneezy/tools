@@ -62,8 +62,6 @@ function published() {
       "owner/library",
       "--release-base",
       pathToFileURL(join(dir, "releases")).href,
-      "--raw-base",
-      pathToFileURL(join(dir, "raw")).href,
     ],
   };
 }

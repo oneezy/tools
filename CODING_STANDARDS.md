@@ -54,7 +54,7 @@ A surprise in our own code is a reason to reshape the code. History (who decided
 
 ## Generated output is never edited by hand
 
-The oneezy/skills mirror, `plugins/`, `dist/`, the marketplace catalogs and the `.agents/skills` and `.claude/skills` links are all written by a tool. Whatever is edited there is overwritten. Fix the source under `packages/`, or the generator, and run it again.
+`dist/`, the marketplace catalogs and the `.agents/skills` and `.claude/skills` links are all written by a tool. Whatever is edited there is overwritten. Fix the source under `packages/`, or the generator, and run it again.
 
 ## Changing something others use
 

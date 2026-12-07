@@ -19,7 +19,7 @@ When `status --json` has no `manualSteps` key, the tool is older than 0.9.0. Say
 Open the report with one line for the machine, then one green or red line per harness in `harnesses`, in the order the tool gives them:
 
 ```
-Skills Sync: not done (3 red lines, 1 manual step)   (latest oneezy/skills release-17, ae92a54)
+Skills Sync: not done (3 red lines, 1 manual step)   (latest oneezy/tools release-47, ae92a54)
 ✅ Codex  plugins from GitHub
 ❌ Claude Code  account plugins: 2 red
    ! oneezy@synced 0.56.0 (latest 0.57.0)

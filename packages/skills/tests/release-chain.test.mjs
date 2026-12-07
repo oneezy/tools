@@ -16,7 +16,7 @@ const sha256 = (b) => createHash("sha256").update(b).digest("hex");
 
 const config = (version) => ({
   version: 1,
-  library: { version, name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
+  library: { version, name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
   sources: {},
   plugins: { oneezy: { displayName: "Oneezy", description: "Justin's own skills.", group: "oneezy" } },
 });
@@ -66,7 +66,7 @@ function library() {
     fs.writeFileSync(output, "");
     const prev = previous ? path.join(base, "previous.json") : null;
     if (prev) fs.writeFileSync(prev, previous);
-    const r = spawnSync(process.execPath, [RELEASE, root, ...(prev ? ["--previous", prev] : []), "--tool-version", "0.17.0", "--repo", "oneezy/skills"], {
+    const r = spawnSync(process.execPath, [RELEASE, root, ...(prev ? ["--previous", prev] : []), "--tool-version", "0.17.0", "--repo", "oneezy/tools"], {
       cwd: root,
       encoding: "utf8",
       env: { ...env, GITHUB_OUTPUT: output },
@@ -99,7 +99,7 @@ test("build --artifacts, then release.mjs, then the tool's own reader: release-1
   const r = lib.release(null);
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(r.outputs, { release: "true", tag: "release-1", number: "1", reason: "" });
-  const read = parseRelease("oneezy/skills", r.outputs.tag, "", r.bytes);
+  const read = parseRelease("oneezy/tools", r.outputs.tag, "", r.bytes);
   assert.equal(read.tag, "release-1");
   assert.equal(read.number, 1);
   assert.equal(read.commit, commit);
@@ -135,7 +135,7 @@ test("the next main commit: a promotion that changes no package releases nothing
   assert.equal(next.outputs.tag, "release-2");
   const record = JSON.parse(next.bytes.toString("utf8"));
   assert.deepEqual(record.changes, { added: [], changed: ["oneezy"], removed: [] });
-  assert.equal(parseRelease("oneezy/skills", "release-2", "", next.bytes).plugins.oneezy.version, "0.2.0");
+  assert.equal(parseRelease("oneezy/tools", "release-2", "", next.bytes).plugins.oneezy.version, "0.2.0");
 });
 
 test("the release job beside Development builds: build --artifacts and release.mjs record plugins/ only and leave dist/development as it was", () => {

@@ -124,7 +124,7 @@ async function synced(m: PretendMachine): Promise<{ skills: string; tools: strin
 }
 
 const expectGreen = (m: PretendMachine, skills: string, tools: string) => [
-  "latest: oneezy/skills release-17 (1717171)",
+  "latest: oneezy/tools release-17 (1717171)",
   "Claude Code  form: account plugins",
   "= matt-pocock@synced 1.3.1 (latest 1.3.1)",
   "= oneezy@synced 0.43.1 (latest 0.43.1)",
@@ -576,8 +576,8 @@ test("a release config that writes the library's name in another case (Oneezy/Sk
   const m = machine();
   const { skills } = await synced(m);
   const contents = gh.fixture.contents![r17.commit];
-  const was = contents["skills-sync.json"];
-  contents["skills-sync.json"] = fixtureConfig("Oneezy/Skills", "0.43.1");
+  const was = contents["packages/skills/skills-sync.json"];
+  contents["packages/skills/skills-sync.json"] = fixtureConfig("Oneezy/Skills", "0.43.1");
   try {
     const r = await cli(m, ["status", "--json"], {}, skills);
     assert.equal(r.status, 0, r.stdout);
@@ -585,7 +585,7 @@ test("a release config that writes the library's name in another case (Oneezy/Sk
     assert.deepEqual(j.manualSteps, []);
     assert.deepEqual(j.harnesses.codex.duplicates, []);
   } finally {
-    contents["skills-sync.json"] = was;
+    contents["packages/skills/skills-sync.json"] = was;
   }
 });
 
@@ -619,12 +619,12 @@ test("what sync leaves in Codex's skills folders because it is not the library's
   );
   const step = j.manualSteps.find((s) => s.id === "adopt-or-delete");
   assert.ok(step, JSON.stringify(j.manualSteps));
-  assert.equal(step.title, "Adopt into oneezy/skills or delete by hand: 2 items left in Codex's skills folders");
+  assert.equal(step.title, "Adopt into oneezy/tools or delete by hand: 2 items left in Codex's skills folders");
   assert.deepEqual(step.steps.slice(0, 2), [
     `${elsewhere}: links to ${linkTarget(elsewhere)!}, not a library copy`,
     `${mine}: a skill folder not in release-17`,
   ]);
-  assert.match(step.steps[2], /^To adopt one: add it under skills\/ in oneezy\/skills/);
+  assert.match(step.steps[2], /^To adopt one: add it under skills\/ of the library in oneezy\/tools on dev/);
 });
 
 test("a harness the release's skills-sync.json does not serve owes no manual step; the account-plugins step names only the plugins the config gives Claude Code", async () => {
@@ -640,8 +640,8 @@ test("a harness the release's skills-sync.json does not serve owes no manual ste
     ["claude-plugins", "codex-trust", "adopt-or-delete"],
   );
   const contents = gh.fixture.contents![r17.commit];
-  const was = contents["skills-sync.json"];
-  contents["skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
+  const was = contents["packages/skills/skills-sync.json"];
+  contents["packages/skills/skills-sync.json"] = fixtureConfig("oneezy/skills", "0.43.1", {
     machines: { harnesses: ["claude-code"], plugins: { "*": ["oneezy", "play"] } },
   });
   try {
@@ -652,7 +652,7 @@ test("a harness the release's skills-sync.json does not serve owes no manual ste
       [["claude-plugins", "Switch on the account plugins claude.ai does not deliver to Claude Code yet: play"]],
     );
   } finally {
-    contents["skills-sync.json"] = was;
+    contents["packages/skills/skills-sync.json"] = was;
   }
 });
 

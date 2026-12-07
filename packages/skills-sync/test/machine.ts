@@ -9,7 +9,13 @@ import { HERMES_PATH, renderHermes } from "../src/build.js";
 import { isLink, lexists, linkTarget, makeLink, samePath } from "../src/fs.js";
 import type { HermesActivation } from "../src/hermes.js";
 import { HOOK_COMMAND, HOOK_MATCHER, HOOK_STATUS_MESSAGE, HOOK_TIMEOUT } from "../src/hooks.js";
-import { fixtureRelease, type FakeGithub, type FixtureRelease } from "./fixtures/fake-github/fake-github.mjs";
+import {
+  fixtureRelease,
+  MIRROR_REPO,
+  RELEASE_REPO,
+  type FakeGithub,
+  type FixtureRelease,
+} from "./fixtures/fake-github/fake-github.mjs";
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
 const FAKE_HARNESS = path.resolve(import.meta.dirname, "fixtures", "fake-harness", "fake-harness.mjs");
@@ -709,35 +715,52 @@ export function oldLocalFile(m: PretendMachine, local: Record<string, unknown>):
 }
 
 /**
- * The pretend GitHub the fake codex clones a marketplace from: <base>/github/<owner>/<repo> is a checkout of the
- * library at `release`, with the Codex catalog (named `marketplace`), every plugin's files, the config that names it
- * as the library (so a link into it is a library copy) and `.git-revision` = the release's commit, so a newer release
- * laid down here is a moved remote for `codex plugin marketplace upgrade`. Returns the checkout.
+ * The pretend GitHub the fake codex and claude clone a marketplace from: <base>/github/<owner>/<repo> is a checkout of
+ * `repo` at `release`, laid out as that repo is (oneezy/tools: dist/plugins/<id> and the library in packages/skills;
+ * the mirror: plugins/<id> and the library at the root), with the Codex and Claude Code catalogs (named
+ * `marketplace`), every plugin's files, the config that names the library (so a link into it is a library copy) and
+ * `.git-revision` = the release's commit, so a newer release laid down here is a moved remote for `codex plugin
+ * marketplace upgrade`. Returns the checkout.
  */
 export function githubClone(
   m: PretendMachine,
   release: FixtureRelease,
-  repo = "oneezy/skills",
+  repo = RELEASE_REPO,
   marketplace = "oneezy-skills",
 ): string {
   const [owner, name] = repo.split("/");
   const github = path.join(m.base, "github");
   const dir = path.join(github, owner, name);
   fs.rmSync(dir, { recursive: true, force: true });
+  // the mirror keeps its library and plugins at the root; oneezy/tools keeps them in packages/skills and dist/plugins
+  const mirror = repo.toLowerCase() === MIRROR_REPO;
+  const built = mirror ? "plugins" : "dist/plugins";
   const plugins = Object.keys(release.plugins)
     .sort()
     .map((id) => ({
       name: id,
-      source: `./plugins/${id}`,
+      source: `./${built}/${id}`,
       policy: { installation: "AVAILABLE", authentication: "ON_USE" },
     }));
   write(
     path.join(dir, ".agents", "plugins", "marketplace.json"),
     JSON.stringify({ name: marketplace, interface: { displayName: repo }, plugins }, null, 2) + "\n",
   );
+  write(
+    path.join(dir, ".claude-plugin", "marketplace.json"),
+    JSON.stringify(
+      { name: marketplace, owner: { name: owner }, plugins: plugins.map(({ name, source }) => ({ name, source })) },
+      null,
+      2,
+    ) + "\n",
+  );
   for (const [id, p] of Object.entries(release.plugins))
-    for (const [rel, bytes] of p.files) write(path.join(dir, "plugins", id, ...rel.split("/")), bytes);
-  write(path.join(dir, "skills-sync.json"), JSON.stringify({ version: 1, library: { owner, name } }, null, 2) + "\n");
+    for (const [rel, bytes] of p.files) write(path.join(dir, ...built.split("/"), id, ...rel.split("/")), bytes);
+  const [libOwner, libName] = (mirror ? repo : MIRROR_REPO).split("/");
+  write(
+    path.join(dir, ...(mirror ? [] : ["packages", "skills"]), "skills-sync.json"),
+    JSON.stringify({ version: 1, library: { owner: libOwner, name: libName } }, null, 2) + "\n",
+  );
   write(path.join(dir, ".git-revision"), `${release.commit}\n`);
   m.env.FAKE_HARNESS_GITHUB = github;
   return dir;
@@ -874,7 +897,7 @@ export function doneHarness(m: PretendMachine, harness: "claude-code" | "codex")
 export function hermesSource(
   m: PretendMachine,
   release: FixtureRelease,
-  repo = "oneezy/skills",
+  repo = RELEASE_REPO,
   rendering = HERMES_PATH,
 ): string {
   const checkout = path.join(m.env.FAKE_HERMES_GITHUB, ...repo.split("/"), release.commit);
@@ -925,7 +948,7 @@ export function hermesPlugin(
     meta[id] = {
       pinned: p.pinned ?? true,
       revision: p.revision ?? "1717171717171717171717171717171717171717",
-      source: p.source ?? `https://github.com/oneezy/skills.git#${HERMES_PATH}/${id}`,
+      source: p.source ?? `https://github.com/${RELEASE_REPO}.git#${HERMES_PATH}/${id}`,
     };
   write(metaFile, JSON.stringify(meta, null, 2) + "\n");
   const activation = p.activation ?? "enabled";

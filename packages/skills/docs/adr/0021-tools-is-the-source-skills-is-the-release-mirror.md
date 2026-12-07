@@ -1,6 +1,6 @@
 # ADR-0021: oneezy/tools is the skills source; oneezy/skills is its release mirror
 
-Date: 2026-11-21. Status: accepted. Decided by Justin on oneezy/tools#240. Changes the landing route of ADR-0019 decision 2 (a rule edit now lands as a pull request into tools `dev`); ADR-0007, ADR-0008 and ADR-0018 stand as written.
+Date: 2026-11-21. Status: superseded by ADR-0029 on 2026-12-07. Decided by Justin on oneezy/tools#240. Changes the landing route of ADR-0019 decision 2 (a rule edit now lands as a pull request into tools `dev`); ADR-0007, ADR-0008 and ADR-0018 stand as written.
 
 ## Context
 

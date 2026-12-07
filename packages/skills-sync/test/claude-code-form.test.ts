@@ -440,7 +440,7 @@ test("GitHub unreachable: nothing is compared or removed, one note says so besid
       .filter((a) => a.kind !== "write")
       .map(brief),
     [
-      ["conflict", "oneezy/skills", actions(r)[0].note],
+      ["conflict", "oneezy/tools", actions(r)[0].note],
       ["note", "Claude Code: account plugins", "nothing compared or removed: the latest release was not read"],
     ],
   );

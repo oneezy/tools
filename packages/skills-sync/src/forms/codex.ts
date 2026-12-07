@@ -21,7 +21,7 @@ import {
 } from "../install.js";
 import { libraryCopy, type CliPlugin, type HarnessState } from "../machine.js";
 import type { Action } from "../plan.js";
-import type { ReleasePlugin } from "../release.js";
+import { MIRROR_REPO, movesFromMirror, sameRepo, type ReleasePlugin } from "../release.js";
 import { versionGap } from "../versions.js";
 
 export const codex: FormFn = (release, state, _machine, options) => {
@@ -50,14 +50,19 @@ export const codex: FormFn = (release, state, _machine, options) => {
     out.push({ kind: "skip", path: where(`marketplace ${mkt}`), note: `from GitHub ${release.repo}` });
   else {
     if (existing) {
-      if (existing.sourceType !== "local") {
+      const mirror = existing.sourceType === "git" && movesFromMirror(existing.source, release.repo);
+      if (existing.sourceType !== "local" && !mirror) {
         conflict(
           `marketplace ${mkt}`,
           `registered from ${existing.source ?? existing.root ?? "an unknown source"}, not GitHub ${release.repo}; left alone, nothing installed, nothing removed`,
         );
         return out;
       }
-      out.push({ kind: "uninstall", path: where(`marketplace ${mkt}`), note: `was the local folder ${existing.root}` });
+      out.push({
+        kind: "uninstall",
+        path: where(`marketplace ${mkt}`),
+        note: mirror ? `was GitHub ${MIRROR_REPO}, moved to ${release.repo}` : `was the local folder ${existing.root}`,
+      });
       if (!plan && !removeMarketplace(h, run, mkt)) {
         conflict(
           `marketplace ${mkt}`,
@@ -360,17 +365,6 @@ function inventory(h: HarnessState["harness"], run: Run): CliPlugin[] | null {
 /** The release's skills the plugin does not load. */
 function missing(loaded: string[], p: ReleasePlugin): string[] {
   return p.skills.filter((s) => !loaded.includes(s));
-}
-
-/**
- * `https://github.com/oneezy/skills.git`, `git@github.com:oneezy/skills.git`, `ssh://git@github.com/oneezy/skills` or
- * `oneezy/skills` name the same repo; another host never does.
- */
-function sameRepo(source: string, repo: string): boolean {
-  const m = /^(?:(?:https?:\/\/|ssh:\/\/(?:git@)?|git@)github\.com[/:])?([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(
-    source.trim(),
-  );
-  return !!m && m[1].toLowerCase() === repo.toLowerCase();
 }
 
 /**

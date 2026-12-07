@@ -377,11 +377,15 @@ test("a link into ~/.skills-sync through another name for it (a link to that fol
   assert.equal(isLibraryCopy(elsewhere, "oneezy/skills", m.home), false);
 });
 
-test("Hermes: unlink removes the plugins hermes recorded as installed from the library (hermes plugins remove) and the tool's links; a folder hermes did not record, one from another repository and a link to somewhere else stay; --plan runs no remove; without hermes on PATH the plugins are named and stay", async () => {
+test("Hermes: unlink removes the plugins hermes recorded as installed from the library, from oneezy/tools or the mirror oneezy/skills (hermes plugins remove), and the tool's links; a folder hermes did not record, one from another repository and a link to somewhere else stay; --plan runs no remove; without hermes on PATH the plugins are named and stay", async () => {
   const m = machine({ harnesses: ["hermes"], clis: ["hermes"] });
   libraryCopy(m);
   const oneezy = hermesPlugin(m, "oneezy", { version: "0.43.1", skills: ["oneezy-merge", "oneezy-status"] });
-  const play = hermesPlugin(m, "play", { version: "0.43.1", skills: ["play-unslop"] });
+  const play = hermesPlugin(m, "play", {
+    version: "0.43.1",
+    skills: ["play-unslop"],
+    source: "https://github.com/oneezy/skills.git#dist/hermes/play",
+  });
   const copied = hermesPlugin(m, "copied", { version: "1.0.0", skills: ["one"], recorded: false });
   const acme = hermesPlugin(m, "acme", {
     version: "2.0.0",
@@ -401,7 +405,7 @@ test("Hermes: unlink removes the plugins hermes recorded as installed from the l
   assert.deepEqual(
     planned.filter((a) => a.kind === "uninstall").map((a) => [a.path, a.note]),
     [
-      ["Hermes: plugin oneezy", "installed by this tool from oneezy/skills"],
+      ["Hermes: plugin oneezy", "installed by this tool from oneezy/tools"],
       ["Hermes: plugin play", "installed by this tool from oneezy/skills"],
     ],
   );
@@ -439,7 +443,7 @@ test("Hermes: unlink removes the plugins hermes recorded as installed from the l
   assert.equal(r2.status, 0, r2.stderr + r2.stdout);
   assert.deepEqual(
     (r2.json as unknown as { actions: ActionJson[] }).actions.map((a) => [a.kind, a.path, a.note]),
-    [["note", "Hermes: plugins", "no hermes on PATH; oneezy installed from oneezy/skills stay"]],
+    [["note", "Hermes: plugins", "no hermes on PATH; oneezy installed from oneezy/tools stay"]],
   );
   assert.ok(lexists(path.join(m2.hermesHome, "plugins", "oneezy")));
 });

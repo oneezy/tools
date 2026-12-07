@@ -65,7 +65,7 @@ interface StatusJson {
 }
 
 const MKT = "oneezy-skills";
-const ADD_MARKETPLACE = ["codex", "plugin", "marketplace", "add", "oneezy/skills", "--json"];
+const ADD_MARKETPLACE = ["codex", "plugin", "marketplace", "add", "oneezy/tools", "--json"];
 const UPGRADE = ["codex", "plugin", "marketplace", "upgrade", MKT, "--json"];
 const addPlugin = (id: string) => ["codex", "plugin", "add", `${id}@${MKT}`, "--json"];
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
@@ -135,20 +135,20 @@ test("on a machine with nothing installed, sync adds the marketplace from GitHub
   for (const id of ["matt-pocock", "oneezy", "play"]) assert.equal(calls(r, addPlugin(id)), 1, JSON.stringify(r.calls));
   const writes = r.calls.filter(mutating).map((c) => c.slice(1).join(" "));
   assert.deepEqual(writes, [
-    "plugin marketplace add oneezy/skills --json",
+    "plugin marketplace add oneezy/tools --json",
     "plugin add matt-pocock@oneezy-skills --json",
     "plugin add oneezy@oneezy-skills --json",
     "plugin add play@oneezy-skills --json",
   ]);
   assert.deepEqual(installed(m), ALL_17);
-  assert.deepEqual(marketplaces(m), [[MKT, "git", "https://github.com/oneezy/skills.git"]]);
+  assert.deepEqual(marketplaces(m), [[MKT, "git", "https://github.com/oneezy/tools.git"]]);
   const out = lines(r);
   assert.ok(
     out.some(
       (l) =>
         l.startsWith("+ install") &&
         l.includes(`Codex: marketplace ${MKT}`) &&
-        l.includes("(from GitHub oneezy/skills)"),
+        l.includes("(from GitHub oneezy/tools)"),
     ),
     r.stdout,
   );
@@ -184,7 +184,7 @@ test("a second sync changes nothing: every plugin and the marketplace are skips,
       .filter((a) => a.path.startsWith("Codex"))
       .map((a) => [a.kind, a.path, a.note]),
     [
-      ["skip", `Codex: marketplace ${MKT}`, "from GitHub oneezy/skills"],
+      ["skip", `Codex: marketplace ${MKT}`, "from GitHub oneezy/tools"],
       ["skip", "Codex: plugin matt-pocock@oneezy-skills", "installed 1.3.1"],
       ["skip", "Codex: plugin oneezy@oneezy-skills", "installed 0.43.1"],
       ["skip", "Codex: plugin play@oneezy-skills", "installed 0.43.0"],
@@ -232,7 +232,7 @@ const userOnly = fixtureRelease({
 });
 
 test("a user-only skill (policy.allow_implicit_invocation: false) is loaded though Codex's prompt input leaves it out: the plugin verifies, its old copy goes, status is green", async () => {
-  const own = await startFakeGithub({ repo: "oneezy/skills", releases: [userOnly], contents: {} });
+  const own = await startFakeGithub({ repo: "oneezy/tools", releases: [userOnly], contents: {} });
   try {
     const m = machine({ github: own }, userOnly);
     const copy = releaseCopy(m, "codex", "oneezy-merge", userOnly, codexLegacySkills(m));
@@ -240,7 +240,7 @@ test("a user-only skill (policy.allow_implicit_invocation: false) is loaded thou
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.deepEqual(
       actions(r).filter((a) => a.kind === "conflict" || a.path.includes("marketplace")),
-      [{ kind: "install", path: `Codex: marketplace ${MKT}`, note: "from GitHub oneezy/skills" }],
+      [{ kind: "install", path: `Codex: marketplace ${MKT}`, note: "from GitHub oneezy/tools" }],
     );
     const prompt = JSON.stringify(fakeCli(m, "codex", ["debug", "prompt-input"]).json);
     assert.ok(prompt.includes("oneezy:oneezy-status") && !prompt.includes("oneezy:oneezy-merge"), prompt);
@@ -305,7 +305,7 @@ test("the user-only skills come from the version folder Codex runs, and only fro
 });
 
 test("a newer release triggers one marketplace upgrade for the harness: a plugin behind by version, and an unversioned one behind by its skill set, both follow it", async () => {
-  const own = await startFakeGithub({ repo: "oneezy/skills", releases: [older], contents: {} });
+  const own = await startFakeGithub({ repo: "oneezy/tools", releases: [older], contents: {} });
   try {
     const m = machine({ github: own }, older);
     const first = await cli(m, []);
@@ -338,7 +338,7 @@ test("a newer release triggers one marketplace upgrade for the harness: a plugin
 });
 
 test("a plugin ahead of the latest release (the marketplace snapshot is main) is a note, not an upgrade: its skills verify it and the sync converges", async () => {
-  const own = await startFakeGithub({ repo: "oneezy/skills", releases: [older], contents: {} });
+  const own = await startFakeGithub({ repo: "oneezy/tools", releases: [older], contents: {} });
   try {
     const m = machine({ github: own }, newer);
     oldSkillsSync(m);
@@ -368,7 +368,7 @@ test("a plugin ahead of the latest release (the marketplace snapshot is main) is
 });
 
 test("errors the marketplace upgrade reports are a conflict: the plugin it could not reinstall stays behind, unverified, with its copies", async () => {
-  const own = await startFakeGithub({ repo: "oneezy/skills", releases: [older], contents: {} });
+  const own = await startFakeGithub({ repo: "oneezy/tools", releases: [older], contents: {} });
   try {
     const m = machine({ github: own }, older);
     assert.equal((await cli(m, [])).status, 0);
@@ -523,14 +523,14 @@ test(".system and dot-named folders are never listed or touched; a folder that i
     notes.map((a): [string, string | undefined] => [a.path, a.note]).sort(byPath),
     (
       [
-        [edited, "not from the library; adopt it into oneezy/skills or delete it by hand"],
-        [extra, "not from the library; adopt it into oneezy/skills or delete it by hand"],
+        [edited, "not from the library; adopt it into oneezy/tools or delete it by hand"],
+        [extra, "not from the library; adopt it into oneezy/tools or delete it by hand"],
         [
           elsewhere,
-          `links to ${path.join(m.base, "elsewhere", "elsewhere")}, not a library copy; adopt it into oneezy/skills or delete it by hand`,
+          `links to ${path.join(m.base, "elsewhere", "elsewhere")}, not a library copy; adopt it into oneezy/tools or delete it by hand`,
         ],
-        [mine, "not in the latest release; adopt it into oneezy/skills or delete it by hand"],
-        [own, "not in the latest release; adopt it into oneezy/skills or delete it by hand"],
+        [mine, "not in the latest release; adopt it into oneezy/tools or delete it by hand"],
+        [own, "not in the latest release; adopt it into oneezy/tools or delete it by hand"],
       ] as [string, string | undefined][]
     ).sort(byPath),
   );
@@ -540,10 +540,7 @@ test(".system and dot-named folders are never listed or touched; a folder that i
   );
   const text = await cli(m, []);
   assert.equal(text.status, 0);
-  assert.equal(
-    lines(text).filter((l) => l.startsWith(". note") && l.includes("adopt it into oneezy/skills")).length,
-    5,
-  );
+  assert.equal(lines(text).filter((l) => l.startsWith(". note") && l.includes("adopt it into oneezy/tools")).length, 5);
   assert.ok(lines(text).at(-1)?.startsWith("0 changed"), text.stdout);
 });
 
@@ -560,7 +557,7 @@ test("an old marketplace of the library's name registered from a local folder is
     "plugin",
     "marketplace",
     "add",
-    path.join(m.base, "github", "oneezy", "skills"),
+    path.join(m.base, "github", "oneezy", "tools"),
     "--json",
   ]);
   assert.equal(refused.status, 1);
@@ -571,7 +568,7 @@ test("an old marketplace of the library's name registered from a local folder is
     r.calls.filter(mutating).map((c) => c.slice(1).join(" ")),
     [
       `plugin marketplace remove ${MKT} --json`,
-      "plugin marketplace add oneezy/skills --json",
+      "plugin marketplace add oneezy/tools --json",
       "plugin add matt-pocock@oneezy-skills --json",
       "plugin add play@oneezy-skills --json",
       `plugin marketplace upgrade ${MKT} --json`,
@@ -583,11 +580,11 @@ test("an old marketplace of the library's name registered from a local folder is
       .map((a) => [a.kind, a.note]),
     [
       ["uninstall", `was the local folder ${root}`],
-      ["install", "from GitHub oneezy/skills"],
+      ["install", "from GitHub oneezy/tools"],
       ["install", "upgrade: oneezy 0.43.0 -> 0.43.1"],
     ],
   );
-  assert.deepEqual(marketplaces(m), [[MKT, "git", "https://github.com/oneezy/skills.git"]]);
+  assert.deepEqual(marketplaces(m), [[MKT, "git", "https://github.com/oneezy/tools.git"]]);
   assert.deepEqual(installed(m), ALL_17);
   const again = await cli(m, []);
   assert.equal(again.status, 0, again.stderr);
@@ -623,7 +620,7 @@ test("the ChatGPT account's copy of a library plugin is left as it is and noted 
   assert.equal(note?.kind, "note");
   assert.equal(
     note?.note,
-    "the ChatGPT account's copy of oneezy: Codex lists its skills a second time beside oneezy@oneezy-skills; it stays, and ChatGPT keeps it at the release when Justin types there: @oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release",
+    "the ChatGPT account's copy of oneezy: Codex lists its skills a second time beside oneezy@oneezy-skills; it stays, and ChatGPT keeps it at the release when Justin types there: @oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release",
   );
   assert.deepEqual(installed(m), [
     ALL_17[0],
@@ -650,15 +647,15 @@ test("when codex cannot list its marketplaces, the add is asked again and answer
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(
     r.calls.filter(mutating).map((c) => c.slice(1).join(" ")),
-    ["plugin marketplace add oneezy/skills --json"],
+    ["plugin marketplace add oneezy/tools --json"],
   );
   const a = actions(r).find((x) => x.path === `Codex: marketplace ${MKT}`);
-  assert.deepEqual([a?.kind, a?.note], ["skip", "from GitHub oneezy/skills (already registered)"]);
+  assert.deepEqual([a?.kind, a?.note], ["skip", "from GitHub oneezy/tools (already registered)"]);
   const text = await cli(m, [], env);
   assert.equal(lines(text).at(-1), "0 changed, 6 already right, 0 left alone");
   assert.deepEqual(installed(m), ALL_17);
   // as codex 0.162.1: the same source again is already added, exit 0
-  const again = fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/skills", "--json"]);
+  const again = fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/tools", "--json"]);
   assert.deepEqual([again.status, again.json?.alreadyAdded], [0, true]);
 });
 
@@ -700,7 +697,7 @@ test("a library plugin Codex has disabled is left disabled and noted; its copies
   const m = machine();
   oldSkillsSync(m);
   const link = looseLink(m, "codex", "oneezy-status");
-  assert.equal(fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/skills", "--json"]).status, 0);
+  assert.equal(fakeCli(m, "codex", ["plugin", "marketplace", "add", "oneezy/tools", "--json"]).status, 0);
   assert.equal(fakeCli(m, "codex", ["plugin", "add", "oneezy@oneezy-skills", "--json"]).status, 0);
   codexPluginEnabled(m, "oneezy@oneezy-skills", false);
   const r = await cli(m, ["--json"]);

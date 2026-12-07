@@ -353,7 +353,11 @@ if (args[0] === "plugin" && args.includes("--help")) {
   const rows = Object.entries(state.marketplaces);
   out(
     host === "claude"
-      ? rows.map(([name, p]) => ({ name, source: "directory", path: p, installLocation: p }))
+      ? rows.map(([name, p]) =>
+          state.sources?.[name]?.sourceType === "github"
+            ? { name, source: "github", repo: state.sources[name].source, installLocation: p }
+            : { name, source: "directory", path: p, installLocation: p },
+        )
       : {
           marketplaces: rows.map(([name, root]) => {
             const { sourceType, source } = sourceOf(name);
@@ -370,14 +374,22 @@ if (args[0] === "plugin" && args.includes("--help")) {
   let root = path.resolve(words[3]);
   let source = { sourceType: "local", source: root };
   let gh = null;
-  if (host === "codex" && !fs.existsSync(root)) {
+  if (!fs.existsSync(root)) {
     // not a folder here: owner/repo (or a Git URL) on the pretend GitHub, snapshotted like the real CLI's git clone
     gh = githubClone(words[3]);
     if (!gh) fail(`Error: failed to clone https://github.com/${words[3].replace(/\.git$/, "")}.git`);
-    // the revision is compared only by upgrade, so the first upgrade after an add re-clones (the real CLI does too)
-    source = { sourceType: "git", source: `https://github.com/${gh.owner}/${gh.repo}.git`, revision: null };
+    if (has(process.env.FAKE_HARNESS_FAIL_GITHUB_ADD, `${gh.owner}/${gh.repo}`)) fail(`fixture: cannot fetch ${gh.owner}/${gh.repo}`);
+    // the revision is compared only by upgrade, so the first upgrade after an add re-clones (the real CLI does too);
+    // Claude Code names an owner/repo source github and lists its repo
+    source =
+      host === "codex"
+        ? { sourceType: "git", source: `https://github.com/${gh.owner}/${gh.repo}.git`, revision: null }
+        : { sourceType: "github", source: `${gh.owner}/${gh.repo}` };
   }
   const name = catalog(gh ? gh.dir : root).name;
+  if (host === "claude" && state.marketplaces[name] && gh && state.sources?.[name]?.source !== source.source)
+    // as Claude Code: another source of a name already added is refused until that marketplace is removed
+    fail(`Marketplace "${name}" is already added from a different source. To use this source instead, remove that marketplace first with /plugin marketplace remove ${name}.`);
   if (host === "codex" && state.marketplaces[name]) {
     // as codex 0.162.1: the same source again is already added (exit 0, nothing changed); a Git source over a local
     // registration replaces it in place; any other source of the name is refused until the old one is removed
@@ -394,7 +406,7 @@ if (args[0] === "plugin" && args.includes("--help")) {
     clone(gh.dir, root);
   }
   state.marketplaces[name] = root;
-  if (host === "codex") (state.sources ??= {})[name] = source;
+  if (host === "codex" || gh) (state.sources ??= {})[name] = source;
   save();
   if (host === "claude" && scope === "local")
     editLocal((s) => {
