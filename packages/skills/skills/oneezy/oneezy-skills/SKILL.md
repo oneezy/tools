@@ -1,7 +1,7 @@
 ---
 name: oneezy-skills
 description: "The one route for every change to Justin's skills or plugins, in any harness. Use to sync his skills; to update, upgrade or downgrade a third-party source such as the Matt Pocock skills; to see a source's versions; to add or remove a source or one skill; to add, create, test, remove or promote a skill in his playground; when a skill he asks for is missing; or to update his ChatGPT plugins."
-argument-hint: "empty to sync | update [<source>] | upgrade|downgrade <source> [to <version>|previous] | versions <source> | add <owner/repo or skill URL> | remove <source> | play add|create|remove|promote ... | status | unlink | branches | --plan"
+argument-hint: "empty to sync | update [<source>] | upgrade|downgrade <source> [to <version>|previous] | versions <source> | add <owner/repo or skill URL> | remove <source> | playground add|create|remove|promote ... | status | unlink | branches | --plan"
 ---
 
 Justin's skills live in one library, `packages/skills` in oneezy/tools. Each release is published through oneezy/skills, a generated mirror nobody edits, and every harness installs the latest release. So a change always lands in the library first, and each harness follows the release.
@@ -18,7 +18,7 @@ bash <skill-folder>/scripts/sync.sh [args]
 
 ## Session start and skills dev mode
 
-- `scripts/start.sh <harness>` is what each harness's session hook runs (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and the stale skill names warning. `scripts/start.sh --last` shows the last background sync. Run `start.sh <harness>` from the session's folder when Justin asks to catch up now.
+- `scripts/start.sh` is the session start each harness's hook entry runs through `npx @oneezy/skills-sync@latest start` (ADR-0010): the quiet sync in the background, the branches of the session's repository and the ones beside it (`scripts/branches.sh`), the install (`scripts/install.sh`), and the stale skill names warning. `scripts/start.sh --last` shows the last background sync. Run `start.sh` from the session's folder when Justin asks to catch up now.
 - `scripts/dev.sh [<plugin id>...]` turns on skills dev mode from another project's `pnpm dev`, run from that project's root out of the tools checkout beside it.
 - `scripts/push-skills.sh`, run by that project's pre-push hook, sends the skill edits waiting in the tools checkout to tools `dev` as a pull request.
 

@@ -91,7 +91,7 @@ The run that moves a Source to its latest release, a Hold, or a version asked fo
 _Avoid_: refresh (the internal step), bump
 
 **Session hook**:
-The one `SessionStart` entry `sync` keeps in a Harness's user hooks file (`~/.claude/settings.json`, `~/.codex/hooks.json`) that runs the installed `oneezy-skills` skill's `scripts/start.sh` when a session starts or resumes, through Git Bash on Windows (ADR-0010 in packages/skills). Before the skill is installed it runs `npx @oneezy/skills-sync@latest hook`, which installs it. Known by its command (every form the tool ever wrote), never by its position; an older form is rewritten in place and every other entry is left alone. Codex runs it only once Justin has trusted it in the TUI, and again after it changed from the form he trusted (Codex checks the recorded hash); the report names it trusted, new or changed, and the trust is a manual step the tool never writes.
+The one `SessionStart` entry `sync` keeps in a Harness's user hooks file (`~/.claude/settings.json`, `~/.codex/hooks.json`), the same line everywhere: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`, which runs the newest installed `oneezy-skills` skill's `scripts/start.sh` when a session starts or resumes, through Git Bash on Windows (ADR-0010 in packages/skills); with none installed, the quiet sync, which installs it. Known by its command (every form the tool ever wrote), never by its position; an older form is rewritten in place and every other entry is left alone. Codex runs it only once Justin has trusted it in the TUI, and again after it changed from the form he trusted (Codex checks the recorded hash); the report names it trusted, new or changed, and the trust is a manual step the tool never writes.
 _Avoid_: startup hook, the old `sync-dev.sh`
 
 **Checkout**:
@@ -127,7 +127,7 @@ A Group or a Source's skills packaged for a Harness's plugin system, with its ow
 _Avoid_: package, bundle
 
 **Dropped plugin**:
-A Plugin the Release's skill change record (`skill-changes.json`) names and the Release no longer ships (Trident). Every Form removes the Library's copy of it; a claude.ai Account plugin or an Account copy still holding it is left for Justin, as a note and a Manual step.
+A Plugin the Release's skill change record (`skill-changes.json`) names and the Release no longer ships (Trident). Every Form removes the Library's copy of it, on Codex also the copy its plugin list leaves out but its config and cache still load; a claude.ai Account plugin or an Account copy still holding it is left for Justin, as a note and a Manual step.
 _Avoid_: retired plugin, old plugin
 
 **Form**:
@@ -163,7 +163,7 @@ The one managed block `sync` writes into a Harness's global instructions file (`
 _Avoid_: entrypoint (the per-library manifest, retired in 0.15.0), instructions block, brain block (its old id)
 
 **Shared text**:
-Retired in 0.16.0: `SHARED.md` at the root of the Library, which 0.12.0 to 0.15.0 wrote as the Global block. Justin's rules are now `skills/oneezy/agents.md`, loaded by `/oneezy-agents`; the tool reads no text from the Library for the block.
+Retired in 0.16.0: `SHARED.md` at the root of the Library, which 0.12.0 to 0.15.0 wrote as the Global block. Justin's rules are now his Google Doc, loaded by `/oneezy-agents` (with its `references/AGENTS-GLOBAL.md` snapshot when the Doc can't be read; ADR-0025 in the library); the tool reads no text from the Library for the block.
 _Avoid_: brain routing (its Brain section replaced the retired `brain-routing.md`), shared instructions file
 
 **Stamp**:

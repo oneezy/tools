@@ -9,6 +9,8 @@ import { readLocal, writeLocal, type LinkMode, type Local } from "./config.js";
 import { isDir, linkMode, real, setLinkMode } from "./fs.js";
 import { runBranches } from "./commands/branches.js";
 import { runHook } from "./commands/hook.js";
+import { HOOK_COMMAND, HOOK_TIMEOUT } from "./hooks.js";
+import { runStart, START_BUDGET } from "./commands/start.js";
 import { runStatus } from "./commands/status.js";
 import { runSync, syncFacts } from "./commands/sync.js";
 import { runUnlink } from "./commands/unlink.js";
@@ -44,7 +46,7 @@ One skills library, every harness on this machine. Run it anywhere; it keeps not
 Machine commands act on this machine against the latest release of ${DEFAULT_REPO} on GitHub: no library clone, no
 answers file, nothing remembered between runs. Settings come from the release's skills-sync.json; machine facts (the
 harnesses, their plugins and links, the WSL distros) are detected on every run. They take --json, --quiet and
---library, and --plan where they would write (sync, unlink, branches; status only reads, hook refuses it); an older
+--library, and --plan where they would write (sync, unlink, branches; status only reads, hook and start refuse it); an older
 flag is accepted, does nothing, and is named once on stderr; a word they do not expect is refused (exit 2).
 
 Usage: skills-sync [command] [options]
@@ -89,14 +91,13 @@ Commands
                    changes it is copied beside itself (CLAUDE-backup-<UTC yyyymmdd-HHMMSS>.md, AGENTS-backup-...),
                    never over an earlier backup. HTTPS_PROXY and NO_PROXY are honoured. Never a repository file; a block an older version left in one is reported,
                    as is the clone an older version kept at ~/.skills-sync. Outside the cloud
-                   also one session-start hook entry per harness (~/.claude/settings.json, ~/.codex/hooks.json) running
-                   the oneezy-skills skill's scripts/start.sh as the harness installed it (through Git Bash on
-                   Windows), and before the skill is installed the quiet sync (\`npx @oneezy/skills-sync@latest hook\`),
-                   which installs it; an older form of the entry is rewritten where it stands, other entries are never
-                   touched, the old sync-dev.sh entry goes once the new one is in, Codex asks you to trust it once
-                   (and again after a rewrite). In a cloud session
-                   (CLAUDE_CODE_REMOTE=true) the block is the whole sync. On Windows the same sync runs inside every WSL
-                   distro (through npx there; a distro without Node is one note, not a failure)
+                   also one session-start hook entry per harness (~/.claude/settings.json, ~/.codex/hooks.json), the
+                   same line everywhere: \`${HOOK_COMMAND}\` (start, below);
+                   an older form of the entry is rewritten where it stands, other entries are never touched, the old
+                   sync-dev.sh entry goes once the new one is in, Codex asks you to trust it once (and again after a
+                   rewrite). In a cloud session (CLAUDE_CODE_REMOTE=true) the block is the whole sync. On Windows the
+                   same sync runs inside every WSL distro (through npx there; a distro without Node is one note, not a
+                   failure)
   status           is this machine done: against the latest release of ${DEFAULT_REPO} on GitHub (no library needed),
                    per harness its form, each plugin's version against the release, every skill name listed twice, the
                    session hook entry and the global block (current, stale: another text than this tool's pointer,
@@ -114,11 +115,17 @@ Commands
                    are never touched: the head or the base of an open one stays. --plan lists every tag and delete
                    without making them; --json carries the same lists; a repository the token cannot read or write is
                    reported and skipped. Exit 1 when anything was reported, 2 without a token to list your repositories
-  hook             the machine sync above, quietly: only what changed or went wrong is printed. The session-start
-                   script runs it as one of its three jobs, beside the branch job and the install job (before the
-                   skill is installed the entry runs it alone). No checkouts, no WSL distros: this machine only.
-                   Takes no flags but --library (any other flag is refused, exit 2: the entry runs it bare).
-                   Prints nothing when nothing changed; exit 0 unless the sync hit a conflict
+  start            the session start the hook entry runs: the newest scripts/start.sh of the oneezy-skills skill
+                   any harness installed (Claude Code's account plugin, Codex's cache, Hermes's plugins), run by Git
+                   Bash on Windows (by its full path, never WSL's bash) and bash elsewhere, with the harness's
+                   SessionStart JSON on stdin: the quiet sync (hook) detached in the background, the branches and
+                   install of the session's repository and of those beside it, a stale skill name warning, inside
+                   ${START_BUDGET} s of the entry's ${HOOK_TIMEOUT} s. With no start.sh installed yet, or no Git Bash, one warning line
+                   and the quiet sync alone, which installs it. Takes no flags but --library; exit as start.sh (0)
+  hook             the machine sync above, quietly: only what changed or went wrong is printed. The session start
+                   runs it in the background, beside the branch job and the install job.
+                   No checkouts, no WSL distros: this machine only. Takes no flags but --library (any other flag is
+                   refused, exit 2). Prints nothing when nothing changed; exit 0 unless the sync hit a conflict
   unlink           take away what this tool put on this machine, and only that: the plugins it installed from the
                    library's catalog (and the catalog's registration once none is left), its loose links in every
                    harness skills folder (to a library copy, or dangling), its session hook entry in each harness's user
@@ -224,14 +231,17 @@ Options
   -h, --help
 
 Older flags (-y, --agents, --global, --no-projects, --no-wsl, --links, --plugins, --no-pull, --no-remember, --watch,
---ask, --no-entrypoints, --adoption-file, ...) are accepted on a machine command (hook excepted: it takes no flags but
---library), do nothing there, and are named in one line on stderr. The projects command is retired: nothing links
+--ask, --no-entrypoints, --adoption-file, ...) are accepted on a machine command (hook and start excepted: they take no
+flags but --library), do nothing there, and are named in one line on stderr. The projects command is retired: nothing links
 skills into projects any more (ADR-0007). adopt-brain and rollback-brain are retired: the global block points at
 /oneezy-agents, and the /oneezy-brain skill owns Brain routing.
 `;
 
-/** The machine commands: against GitHub, nothing of their own on the machine (hook is the session start's quiet sync). */
-const MACHINE_COMMANDS = new Set(["sync", "status", "hook", "branches", "unlink"]);
+/**
+ * The machine commands: against GitHub, nothing of their own on the machine (start is the session start, hook the quiet
+ * sync it runs).
+ */
+const MACHINE_COMMANDS = new Set(["sync", "status", "start", "hook", "branches", "unlink"]);
 /** The library commands: inside a checkout. */
 const LIBRARY_COMMANDS = new Set([
   "develop",
@@ -416,8 +426,11 @@ async function machineCommand(args: Args): Promise<void> {
     process.stderr.write(`${args.command}: --library names the release repo as owner/repo, not ${repo}\n`);
     process.exit(2);
   }
-  if (args.command === "hook" && (args.plan || args.json || args.quiet || args.given.length)) {
-    process.stderr.write("hook takes no flags but --library\n");
+  if (
+    (args.command === "hook" || args.command === "start") &&
+    (args.plan || args.json || args.quiet || args.given.length)
+  ) {
+    process.stderr.write(`${args.command} takes no flags but --library\n`);
     process.exit(2);
   }
   if (args.command !== "branches" && args.positional.length) {
@@ -431,6 +444,10 @@ async function machineCommand(args: Args): Promise<void> {
   const cwd = process.cwd();
   if (args.command === "hook") {
     process.exitCode = await runHook({ repo, cwd });
+    return;
+  }
+  if (args.command === "start") {
+    process.exitCode = await runStart({ repo, cwd });
     return;
   }
   if (args.command === "status") {

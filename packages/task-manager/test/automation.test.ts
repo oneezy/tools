@@ -4,10 +4,10 @@ import {
   dispatchBackfill,
   ensureCaller,
   waitAutoAdd,
-} from "../../skills/skills/oneezy/oneezy-task-manager/scripts/steps/board.ts";
-import { GitHubError } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/github.ts";
+} from "../../skills/skills/oneezy/oneezy-tasks/scripts/steps/board.ts";
+import { GitHubError } from "../../skills/skills/oneezy/oneezy-tasks/scripts/github.ts";
 import { FakeGitHub } from "./fixtures/github.js";
-import type { Context } from "../../skills/skills/oneezy/oneezy-task-manager/scripts/types.ts";
+import type { Context } from "../../skills/skills/oneezy/oneezy-tasks/scripts/types.ts";
 
 function fixture() {
   const api = new FakeGitHub();
@@ -119,7 +119,7 @@ it("prints Auto-add without browser/poll in plan mode, verifies bounded polling 
 it("the bundled caller template sends dev pushes and keeps a repo's own staging branch", async () => {
   const { api, ctx } = fixture();
   const template = await readFile(
-    new URL("../../skills/skills/oneezy/oneezy-task-manager/caller.yml", import.meta.url),
+    new URL("../../skills/skills/oneezy/oneezy-tasks/caller.yml", import.meta.url),
     "utf8",
   );
   expect(template).toMatch(/^ {4}branches: \[main, dev\]$/m);

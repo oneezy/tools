@@ -131,6 +131,14 @@ export function isDir(p: string): boolean {
   }
 }
 
+export function isFile(p: string): boolean {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** The skill folder names under <dir>/skills (a folder with a SKILL.md), sorted; none when there is no skills folder. */
 export function skillsIn(dir: string): string[] {
   const skills = path.join(dir, "skills");

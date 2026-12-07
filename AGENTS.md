@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Load Justin's global rules first: run the `oneezy-agents` skill once per session (`/oneezy:oneezy-agents` in Claude, `$oneezy:oneezy-agents` in Codex, `@Oneezy` with `oneezy-agents` in ChatGPT, or `/oneezy-agents` where this repo links its local copy). Everything below is this project's own rules: they add to the global rules and win where the two disagree, inside this project only.
+
 ## Workspace
 
 `oneezy/tools` is one pnpm workspace (`pnpm-workspace.yaml`: `packages/*` and `apps/*`). Vite Plus's global `vp` picks the runtime and the package manager, so there is no nvm and no corepack:
@@ -14,11 +16,11 @@ Windows 11 is the primary host: every script is run there first, under Git Bash.
 
 Each package keeps its language. `packages/skills-sync` (TypeScript, published as `@oneezy/skills-sync`), `packages/skills-viewer` (TypeScript), `packages/task-manager` (TypeScript, with the bash `status.sh` the hosted workflow runs), `packages/remote-sessions` and `packages/apps-sync` (Python and shell), `apps/skills-viewer-web` (SvelteKit, deployed to Vercel). The Python engines ship inside their skills, remote-sessions' in `oneezy-remote` and apps-sync's in `oneezy-apps`, and each package keeps that engine's tests in a minimal `package.json` whose `test` and `check` scripts `vp run -r` can run. No package holds PowerShell or CMD. Every tool lives in its package or its skill; there is no `clis/` folder, so shortcuts and docs point into `packages/`.
 
-Task Manager's authoritative TypeScript lives directly in `packages/skills/skills/oneezy/oneezy-task-manager/scripts`: `main.ts` runs the three modules in `steps/`. Node 24.12+ executes it without a build or generated runtime. `packages/task-manager` owns its tests, its type checks and the hosted workflow's `scripts/status.sh`. The installed skill needs Node and GitHub credentials, not this checkout or a package manager. `pnpm task-manager` is the local development command.
+Task Manager's authoritative TypeScript lives directly in `packages/skills/skills/oneezy/oneezy-tasks/scripts`: `main.ts` runs the three modules in `steps/`. Node 24.12+ executes it without a build or generated runtime. `packages/task-manager` owns its tests, its type checks and the hosted workflow's `scripts/status.sh`. The installed skill needs Node and GitHub credentials, not this checkout or a package manager. `pnpm task-manager` is the local development command.
 
 ## Agent skills
 
-Skill source lives in the private workspace package `packages/skills`, the only place a skill is edited. oneezy/skills is its generated release mirror: `/oneezy-merge release` publishes each release there with `packages/skills/scripts/publish-mirror.mjs` (`packages/skills/docs/adr/0021-tools-is-the-source-skills-is-the-release-mirror.md`). Edit authored skills under `packages/skills/skills/<group>/<name>`. Skills Sync (`packages/skills-sync`) owns restoring dependencies and installing the local development links. Run `pnpm dev` for the viewer plus watcher, `pnpm skills` for the watcher alone, or `pnpm skills:dev` for one-time installation after `pnpm install`; see `packages/skills/DEVELOPMENT.md`.
+Skill source lives in the private workspace package `packages/skills`, the only place a skill is edited. oneezy/skills is its generated release mirror: `/oneezy-git merge release` publishes each release there with `packages/skills/scripts/publish-mirror.mjs` (`packages/skills/docs/adr/0021-tools-is-the-source-skills-is-the-release-mirror.md`). Edit authored skills under `packages/skills/skills/<group>/<name>`. Skills Sync (`packages/skills-sync`) owns restoring dependencies and installing the local development links. `pnpm dev` installs the local development links and keeps them current while it serves the viewer; `pnpm skills` does the same without the viewer, and `pnpm skills:dev` installs them once and exits; see `packages/skills/DEVELOPMENT.md`.
 
 For local development, prefer the repository's `.agents/skills/<name>` (Codex) or `.claude/skills/<name>` (Claude) entry over a globally installed plugin copy. These are generated links, not source to commit. Authored edits are immediately visible through the links; start a fresh chat if the harness retains an older skill catalog. The watcher reconciles new, removed, and renamed skill folders automatically. Config/lock changes restore pinned dependencies; unchanged content saves do nothing. Changed external plugin installations still require another `pnpm skills:dev`. This command writes repo-scoped Codex skill exclusions; it does not uninstall global plugins or change their tools. Keep local installation work on this command instead of the published machine-wide `sync`.
 
@@ -28,7 +30,7 @@ Cloud sessions, Claude and Codex alike, have no repo links: they call skills fro
 npx --yes @oneezy/skills-sync@latest status
 ```
 
-A message starting with `/<name>` requests that skill: resolve it to the repo link when this chat lists one, otherwise to the installed plugin's copy. Skills marked `disable-model-invocation` stay explicit-only. When the repo links exist but this chat has not discovered them, say so and suggest a fresh chat; meanwhile load the plugin copy only for Play Agents and Oneezy Agents, and name the copy you loaded.
+A message starting with `/<name>` requests that skill: resolve it to the repo link when this chat lists one, otherwise to the installed plugin's copy. Skills marked `disable-model-invocation` stay explicit-only. When the repo links exist but this chat has not discovered them, say so and suggest a fresh chat; meanwhile load the plugin copy only for Oneezy Agents, and name the copy you loaded.
 
 ### Issue tracker
 

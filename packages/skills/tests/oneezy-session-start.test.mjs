@@ -559,27 +559,24 @@ test("the session start warns once when the session's repository names a skill t
   settled(m);
 });
 
-// a copy of what skills-sync's hooks.ts hookCommand writes for Claude Code
-const entry = (claude, codex, id) =>
-  `IFS=; f=; for s in '${codex}'/plugins/cache/*/oneezy/*/skills/oneezy-skills/scripts/start.sh ` +
-  `'${claude}'/plugins/synced/*/oneezy/skills/oneezy-skills/scripts/start.sh; do test -f $s && f=$s; done; ` +
-  `case $f in ?*) exec \${BASH:-bash} $f ${id};; esac; exec npx @oneezy/skills-sync@latest hook`;
-
-test('the hook entry run by bash as sh (POSIX mode, as Git Bash runs it) finds the installed start.sh, which still tends the branches', {skip: process.platform === 'win32'}, () => {
+test("the hook entry's npx line runs skills-sync start, which runs the installed start.sh, which still tends the branches", {skip: process.platform === 'win32'}, async () => {
+  const cli = fileURLToPath(new URL('../../skills-sync/dist/src/cli.js', import.meta.url));
+  const {HOOK_COMMAND} = await import(new URL('../../skills-sync/dist/src/hooks.js', import.meta.url).href);
   const m = machine();
   const app = repo(m, 'app', {on: 'dev'});
   const claude = join(m.root, 'claude home');
   cpSync(SCRIPTS, join(claude, 'plugins/synced/org_1/oneezy/skills/oneezy-skills/scripts'), {recursive: true});
-  const sh = join(m.bin, 'sh');
-  execFileSync('ln', ['-s', join(dirnameOf(BASH), basename(BASH)), sh]);
+  // npx's own flags and the package spec go; the rest is the built CLI's
+  stub(m, 'npx', `while [ "\${1#-}" != "$1" ]; do shift; done\nshift\nexec '${process.execPath}' '${cli}' "$@"`);
+  const env = {
+    ...m.env,
+    SKILLS_SYNC_CLI: echoCli(m),
+    CLAUDE_CONFIG_DIR: claude,
+    CODEX_HOME: join(m.root, 'codex'),
+    HERMES_HOME: join(m.root, 'hermes'),
+  };
   const run = () =>
-    spawnSync(sh, ['-c', entry(claude, join(m.root, 'codex'), 'claude-code')], {
-      cwd: app.work,
-      input: '{"source":"startup"}',
-      env: {...m.env, SKILLS_SYNC_CLI: echoCli(m)},
-      encoding: 'utf8',
-      timeout: 60_000,
-    });
+    spawnSync('sh', ['-c', HOOK_COMMAND], {cwd: app.work, input: '{"source":"startup"}', env, encoding: 'utf8', timeout: 60_000});
   const r = run();
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /\/app: .*switched from dev to next/);
@@ -587,21 +584,6 @@ test('the hook entry run by bash as sh (POSIX mode, as Git Bash runs it) finds t
   settled(m);
   assert.match(run().stdout, /^sync hook$/m);
   settled(m);
-});
-
-test("Codex's start.sh hands over to the newest version it keeps, 0.54.10 before 0.54.9", () => {
-  const m = machine();
-  const cache = join(m.root, 'codex/plugins/cache/oneezy-skills/oneezy');
-  const at = (version) => join(cache, version, 'skills/oneezy-skills/scripts');
-  cpSync(SCRIPTS, at('0.54.9'), {recursive: true});
-  cpSync(SCRIPTS, at('0.54.10'), {recursive: true});
-  writeFileSync(join(at('0.54.10'), 'sync.sh'), 'echo "newest $1"\n');
-  const env = {SKILLS_SYNC_CLI: echoCli(m), CLAUDE_CODE_REMOTE: 'true'};
-  for (const version of ['0.54.9', '0.54.10']) {
-    bash(m, join(at(version), 'start.sh'), ['codex'], {env});
-    settled(m);
-    assert.equal(bash(m, join(at(version), 'start.sh'), ['--last'], {env}).split('\n')[1], 'newest hook', version);
-  }
 });
 
 function fakeGh(m, {open = ''} = {}) {

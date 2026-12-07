@@ -5,6 +5,7 @@ import path from "node:path";
 import YAML from "yaml";
 import { isDir, isLink, linkTarget, samePath, under, real, hasLinkedParent } from "./fs.js";
 import { withInternal } from "./build.js";
+import { pluginSwitches } from "./codex-toml.js";
 import type { Harness } from "./harnesses.js";
 import type { Library } from "./library.js";
 import type { Action } from "./plan.js";
@@ -473,34 +474,100 @@ export function codexLoadedSkills(codexHome: string, marketplace: string, id: st
 }
 
 /**
- * Codex: the user-only skills of the plugin <id>@<marketplace>, read from the copy Codex runs,
- * <codexHome>/plugins/cache/<marketplace>/<id>/<version>/skills/: each skill folder with a SKILL.md whose
- * agents/openai.yaml sets policy.allow_implicit_invocation to false (the library's form of disable-model-invocation,
- * which Codex itself does not read). Codex loads such a skill and runs it when the user names it ($name, or the $ and
- * /skills pickers), but keeps it out of the model's skill list, so the prompt input never shows it. The version folder
- * is the one Codex picks: `local` when present, else the highest. [] when the plugin has no copy there, or when the
- * marketplace or id is not one folder name (an empty marketplace would make path.join read another plugin's folder).
+ * Codex: the user-only skills of the plugin <id>@<marketplace>, read from the copy Codex runs (codexCacheCopy): each
+ * folder under its skills/ with a SKILL.md whose agents/openai.yaml sets policy.allow_implicit_invocation to false (the
+ * library's form of disable-model-invocation, which Codex itself does not read). Codex loads such a skill and runs it
+ * when the user names it ($name, or the $ and /skills pickers), but keeps it out of the model's skill list, so the
+ * prompt input never shows it. [] when the plugin has no such copy.
  */
 export function codexUserOnlySkills(codexHome: string, marketplace: string, id: string): string[] {
-  if (!codexSegment(marketplace) || !codexSegment(id)) return [];
-  const base = path.join(codexHome, "plugins", "cache", marketplace, id);
-  let versions: string[];
-  try {
-    versions = fs
-      .readdirSync(base, { withFileTypes: true })
-      .filter((e) => e.isDirectory() && codexSegment(e.name))
-      .map((e) => e.name);
-  } catch {
-    return [];
-  }
-  if (!versions.length) return [];
-  const version = versions.includes("local") ? "local" : versions.sort(compareVersions)[versions.length - 1];
-  const skills = path.join(base, version, "skills");
-  if (!isDir(skills)) return [];
+  const copy = codexCacheCopy(codexHome, marketplace, id);
+  const skills = copy && path.join(copy.path, "skills");
+  if (!skills || !isDir(skills)) return [];
   return fs
     .readdirSync(skills)
     .filter((s) => fs.existsSync(path.join(skills, s, "SKILL.md")) && userOnly(path.join(skills, s)))
     .sort();
+}
+
+/**
+ * The copy of <id>@<marketplace> Codex runs: <codexHome>/plugins/cache/<marketplace>/<id>/<version>/, the version
+ * folder being `local` when present, else the highest. Null when there is none, or when the marketplace or id is not
+ * one folder name (an empty marketplace would make path.join read another plugin's folder).
+ */
+function codexCacheCopy(codexHome: string, marketplace: string, id: string): { version: string; path: string } | null {
+  if (!codexSegment(marketplace) || !codexSegment(id)) return null;
+  const base = path.join(codexHome, "plugins", "cache", marketplace, id);
+  const versions = codexFolders(base);
+  if (!versions.length) return null;
+  const version = versions.includes("local") ? "local" : versions.sort(compareVersions)[versions.length - 1];
+  return { version, path: path.join(base, version) };
+}
+
+/** Every copy of plugin `id` Codex keeps, one per marketplace folder in its cache: the copy it runs there (codexCacheCopy). */
+export function codexCopies(codexHome: string, id: string): { marketplace: string; version: string; path: string }[] {
+  return codexFolders(path.join(codexHome, "plugins", "cache")).flatMap((marketplace) => {
+    const copy = codexCacheCopy(codexHome, marketplace, id);
+    return copy ? [{ marketplace, ...copy }] : [];
+  });
+}
+
+/** A plugin Codex keeps on disk and leaves out of `codex plugin list` (codexUnlisted). */
+export interface CodexUnlisted {
+  name: string;
+  marketplace: string;
+  /** the user config.toml switches it on: `enabled = true` under [plugins."<name>@<marketplace>"] */
+  enabled: boolean;
+  /** the copy Codex runs (codexCacheCopy); null when its cache holds none */
+  version: string | null;
+  path: string | null;
+}
+
+/**
+ * Codex: the plugins its user config.toml names ([plugins."<name>@<marketplace>"]) or its cache holds
+ * (plugins/cache/<marketplace>/<name>/), less the ids in `listed` (`<name>@<marketplace>`, what `codex plugin list`
+ * printed). Codex lists only the plugins a registered marketplace still carries, yet loads every one switched on with
+ * a copy in its cache, so a plugin its marketplace dropped stays loaded and unlisted until `codex plugin remove` takes
+ * out its config entry and its cache (codex-cli 0.156.1 and 0.174.0, observed against a temporary CODEX_HOME).
+ */
+export function codexUnlisted(codexHome: string, listed: string[]): CodexUnlisted[] {
+  let toml = "";
+  try {
+    toml = fs.readFileSync(path.join(codexHome, "config.toml"), "utf8");
+  } catch {
+    /* no config.toml: nothing switched on */
+  }
+  const switches = pluginSwitches(toml);
+  const cache = path.join(codexHome, "plugins", "cache");
+  const ids = new Set([...switches.keys()].filter((id) => id !== "*"));
+  for (const marketplace of codexFolders(cache))
+    for (const name of codexFolders(path.join(cache, marketplace))) ids.add(`${name}@${marketplace}`);
+  const out: CodexUnlisted[] = [];
+  for (const id of [...ids].sort()) {
+    const { name, marketplace } = splitId(id);
+    if (listed.includes(id) || !codexSegment(name) || !codexSegment(marketplace)) continue;
+    const copy = codexCacheCopy(codexHome, marketplace, name);
+    out.push({
+      name,
+      marketplace,
+      enabled: switches.get(id) === true,
+      version: copy?.version ?? null,
+      path: copy?.path ?? null,
+    });
+  }
+  return out;
+}
+
+/** The folders in `dir` whose names Codex could have written (codexSegment, none hidden); [] when it cannot be read. */
+function codexFolders(dir: string): string[] {
+  try {
+    return fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !e.name.startsWith(".") && codexSegment(e.name))
+      .map((e) => e.name);
+  } catch {
+    return [];
+  }
 }
 
 /** One folder name as Codex accepts a plugin version (and so a cache segment): ASCII letters, digits, `.+_-`, not `.`/`..`. */

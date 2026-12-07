@@ -52,6 +52,17 @@ export interface StatusOther {
   skills: string[] | null;
 }
 
+/** A Codex plugin of the library's marketplace that Codex keeps in its config or cache and leaves out of its plugin list. */
+export interface StatusUnlisted {
+  id: string;
+  marketplace: string;
+  version: string | null;
+  /** switched on with a copy in the cache: Codex loads it */
+  loaded: boolean;
+  /** the library dropped it, so sync removes it */
+  dropped: boolean;
+}
+
 /** The session hook entry in the harness's user hooks file (ADR-0010). */
 export interface StatusHook {
   file: string;
@@ -93,7 +104,7 @@ export interface StatusHarness {
   form: MachineForm;
   cli: string | null;
   note?: string;
-  plugins: { synced: StatusPlugin[]; installed: StatusInstalled[]; other: StatusOther[] };
+  plugins: { synced: StatusPlugin[]; installed: StatusInstalled[]; other: StatusOther[]; unlisted: StatusUnlisted[] };
   loose: LooseLink[];
   folders: SkillFolder[];
   duplicates: Array<{ skill: string; in: string[] }>;
@@ -328,6 +339,7 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
   const synced: StatusPlugin[] = [];
   const installed: StatusInstalled[] = [];
   const other: StatusOther[] = [];
+  const unlisted: StatusUnlisted[] = [];
   /** skill name -> where it is listed, for the duplicate lines */
   const places = new Map<string, string[]>();
   const place = (skill: string, where: string) => places.set(skill, [...(places.get(skill) ?? []), where]);
@@ -375,6 +387,22 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
       const text = `${name} ${against(c, latest, release)}`;
       machineLine(plugin(text, c, latest, release, "run sync"));
     }
+  }
+  for (const p of byId(state.unlisted ?? [])) {
+    if (!sameCatalog(p.marketplace, catalogOf(release))) continue;
+    const u = {
+      id: p.id,
+      marketplace: p.marketplace,
+      version: p.version,
+      loaded: p.enabled && p.path !== null,
+      dropped: !!release?.dropped.includes(p.id),
+    };
+    unlisted.push(u);
+    const kept = u.loaded
+      ? "Codex loads it though its plugin list leaves it out"
+      : "Codex keeps its config entry or cached copy, unlisted";
+    const name = `${p.id}@${p.marketplace} ${v(p.version)}`;
+    machineLine(u.dropped ? red(`${name}: the library dropped it, and ${kept}; run sync`) : note(`${name}: ${kept}`));
   }
   for (const l of state.loose) place(l.name, `loose link -> ${l.target}`);
   for (const f of state.folders) place(f.name, `folder ${f.path}`);
@@ -428,7 +456,7 @@ function harnessReport(state: HarnessState, form: MachineForm, release: Release 
     form,
     cli: state.cli,
     ...(state.note ? { note: state.note } : {}),
-    plugins: { synced, installed, other },
+    plugins: { synced, installed, other, unlisted },
     loose: state.loose,
     folders: state.folders,
     duplicates,

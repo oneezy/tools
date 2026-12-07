@@ -7,6 +7,7 @@ import {
   addMarketplace,
   codexLoadedSkills,
   codexPluginSkills,
+  codexUnlisted,
   promptedSkills,
   installPlugin,
   listInstalled,
@@ -175,20 +176,29 @@ export const codex: FormFn = (release, state, _machine, options) => {
     else out.push({ kind: "skip", path: where(`plugin ${id}`), note: `installed ${shown(current.version)}` });
   }
 
-  // a plugin the library dropped leaves every harness (Justin, 2026-12-05): the record names it, never a list here
-  for (const id of release.dropped)
+  const drop = (id: string, why: string): void => {
+    const a: Action = { kind: "uninstall", path: where(`plugin ${id}@${mkt}`), note: why };
+    out.push(a);
+    if (!plan && !uninstallPlugin(h, run, `${id}@${mkt}`))
+      refused(a, run, `codex could not remove it; remove it by hand: codex plugin remove ${id}@${mkt}`);
+  };
+  const unlisted = codexUnlisted(
+    h.configDir,
+    have.map((x) => `${x.id}@${x.marketplace}`),
+  ).filter((k) => k.marketplace === mkt);
+  for (const id of release.dropped) {
+    const gone = `the library dropped ${id}; ${release.tag} ships no such plugin`;
+    for (const k of unlisted.filter((u) => u.name === id))
+      drop(
+        id,
+        k.enabled && k.path
+          ? `${gone}, and Codex still loads it though its plugin list leaves it out`
+          : `${gone}; Codex keeps its config entry or cached copy, unlisted`,
+      );
     for (const x of have.filter((p) => p.id === id)) {
       const what = `plugin ${id}@${x.marketplace}`;
-      if (x.marketplace === mkt) {
-        const a: Action = {
-          kind: "uninstall",
-          path: where(what),
-          note: `the library dropped ${id}; ${release.tag} ships no such plugin`,
-        };
-        out.push(a);
-        if (!plan && !uninstallPlugin(h, run, `${id}@${mkt}`))
-          refused(a, run, `codex could not remove it; remove it by hand: codex plugin remove ${id}@${mkt}`);
-      } else if (isAccountMarketplace(x.marketplace))
+      if (x.marketplace === mkt) drop(id, gone);
+      else if (isAccountMarketplace(x.marketplace))
         out.push({
           kind: "note",
           path: where(what),
@@ -196,6 +206,7 @@ export const codex: FormFn = (release, state, _machine, options) => {
           loud: true,
         });
     }
+  }
 
   // Codex keeps the plugins of a replaced marketplace: one upgrade reinstalls their caches from GitHub
   const replaced = marketplaceChanged && !!existing && have.some((x) => x.marketplace === mkt);

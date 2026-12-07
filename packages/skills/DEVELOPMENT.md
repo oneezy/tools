@@ -9,7 +9,7 @@ pnpm install
 pnpm dev
 ```
 
-This prepares the Skills Sync CLI and viewer engine with Vite Plus's content-aware task cache, then starts the skills watcher and skills viewer together. The viewer opens in **Local** mode, reading this package's authored skills and restored dependencies. **Web** retains the GitHub search. Local mode is available only on the development server; it accepts no arbitrary filesystem path. Ctrl+C stops the running tasks.
+This prepares the Skills Sync CLI and viewer engine with Vite Plus's content-aware task cache, installs the local links (the same ones `pnpm skills:dev` makes, with the `.codex/config.toml` switches below), then starts the skills watcher and skills viewer together. The viewer opens in **Local** mode, reading this package's authored skills and restored dependencies. **Web** retains the GitHub search. Local mode is available only on the development server; it accepts no arbitrary filesystem path. Ctrl+C stops the running tasks.
 
 `pnpm skills` starts the same local installation and watcher without the viewer. `pnpm skills:watch` is an alias; `pnpm skills:dev` remains the one-time restore/link command and exits. The first restore downloads locked upstream sources; subsequent restores reuse those snapshots. No global installation or release is performed.
 
@@ -125,4 +125,4 @@ The package `check` runs `scripts/check-skills.mjs` (ADR-0022); each error line 
 
 Validation on the Windows checkout: 107 installed skills, 214 live links, no nested `.git`, and a repeated `pnpm skills:dev` reports zero changes. All 145 authored files were copied; the debug script has two Windows path fixes. The package's 21 Node tests and capability check pass. Skills Sync's full run passed 315 tests with one skipped; its sole failure was the command-list expectation, then corrected and verified with the focused 9-test rerun. `pnpm check` passes with 14 existing warnings in other code. Plugin generation passes.
 
-The fresh CLI startup catalog showed 81 implicit local skills, zero duplicate library-plugin entries, and 64 remaining external/system entries. Explicit-only skills are installed but not part of that implicit catalog. A temporary description edit to `play-unslop` appeared in a fresh catalog launched from `packages/skills-sync`; the original bytes were restored afterward. The current Desktop chat's startup catalog is not reload proof.
+The fresh CLI startup catalog showed 81 implicit local skills, zero duplicate library-plugin entries, and 64 remaining external/system entries. Explicit-only skills are installed but not part of that implicit catalog. A temporary description edit to a playground skill (since retired with the `play` group) appeared in a fresh catalog launched from `packages/skills-sync`; the original bytes were restored afterward. The current Desktop chat's startup catalog is not reload proof.

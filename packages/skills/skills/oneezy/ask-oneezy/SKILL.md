@@ -22,16 +22,17 @@ AGENTS-GLOBAL already covers the harness's invocation form, a missing or refused
 
 A **flow** is a path through several skills that one kind of work travels.
 
-1. **Start a session.** His start instructions load `/play-agents`, which reads his Google Doc, and `/oneezy-agents`, which loads his global rules. A reload runs them again.
+1. **Start a session.** His start instructions load `/oneezy-agents`, which reads his rules from his Google Doc, or from its snapshot when the Doc can't be read. A reload runs it again.
 2. **Ship work: idea to merged.** Most work travels this one.
    1. **Shape** it with Matt's flow (`/ask-matt`): a foggy effort through `/wayfinder`, a buildable one through `/to-spec` and `/to-tickets`. `/oneezy-naming` titles every ticket, branch, commit and pull request.
-   2. **Build** it. A component, utility, route, remote function or state module: `/oneezy-component`, which plans in the chat and builds after his A. Other code: Matt's `/implement`.
-   3. **Land** it with `/oneezy-merge`: empty opens a pull request for review, `into dev` merges, `release` promotes `dev` to `main`. It acts, then reports through `/oneezy-status`, which only reads.
+   2. **Build** it with `/oneezy-code`, which plans in the chat and builds after his A: a component, utility, helper, route, remote function, state module or prototype.
+   3. **Land** it with `/oneezy-git merge`: alone it opens a pull request for review, `merge into dev` merges, `merge release` promotes `dev` to `main`. It acts, then reports through `/oneezy-status`, which only reads.
 
    Work runs in the cloud unless AGENTS-GLOBAL's **Where work runs** says otherwise.
-3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After a skill change, or a sync that installed a new release, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-merge release`, which runs the same check across his repos first.
-4. **Run a repo's board.** `/oneezy-task-manager` sets up or repairs the backlog, board and roadmap; `/oneezy-estimate` sizes and ranks the tickets on it.
+3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After a skill change, or a sync that installed a new release, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-git merge release`, which runs the same check across his repos first.
+4. **Run a repo's board.** `/oneezy-tasks` sets up or repairs the backlog, board and roadmap, updates the board, sizes and ranks the tickets on it (`estimate`; the board's workflow runs this as issues open), and says what to do next.
 5. **Brain.** `/oneezy-brain` is the Brain's only reader and writer. `/oneezy-status` renders its agenda, and `/oneezy-meeting` reads Brain through it.
+6. **Two AIs on one question.** He types `/oneezy-bots` once in each AI's session, with the prompt in one of them. The bots then take turns in his Bots Chat Google Doc with no nudge from him, and each reports what they agreed on.
 
 ## Skills
 
@@ -39,22 +40,22 @@ A **flow** is a path through several skills that one kind of work travels.
 
 | Skill | Starts | Reach for it when |
 |---|---|---|
-| `/oneezy-agents` | agent | session start; "how do I work"; changing a global rule |
+| `/oneezy-agents` | agent | session start; reload my instructions; "how do I work"; changing a global rule |
 | `/oneezy-apps` | Justin | apps and CLIs on his Windows PC and its WSL: what is installed, updates, installs |
+| `/oneezy-bots` | Justin | a Bots Chat: two AIs talk a question through in his Bots Chat Google Doc until they agree |
 | `/oneezy-brain` | agent | remember this, today's agenda, an ID, mark done, update memory or context |
-| `/oneezy-component` | agent | add, change, move or remove a component, utility, route, remote function or state module |
+| `/oneezy-code` | agent | write code: add, change, move or remove a component, utility, helper, route, remote function, state module or prototype |
 | `/oneezy-debug` | agent | what the agent did: the skills it used and a timed table of its steps |
-| `/oneezy-estimate` | Justin | backfill sizes and ranks on a repo's GitHub issues; the board's workflow runs it as issues open |
+| `/oneezy-git` | Justin | a git or GitHub job: `merge` opens a pull request, merges one into a branch, or releases `dev` to `main` |
 | `/oneezy-meeting` | agent | a standup, refinement, planning, review, retro, quarterly or yearly report |
-| `/oneezy-merge` | Justin | open a pull request, merge one into a branch, or release `dev` to `main` |
 | `/oneezy-migrate` | agent | fix skill names a release dropped or renamed, and apply upstream's migration notes, in every repo he owns |
 | `/oneezy-naming` | agent | any title or name: issue, branch, commit, pull request, release, chat, worktree |
 | `/oneezy-remote` | Justin | start, resume, stop or list background Claude threads on his PC |
 | `/oneezy-skills` | agent | sync, update, add or remove skills and plugins; the playground; a missing skill; ChatGPT plugins |
 | `/oneezy-status` | agent | a read-only report on a branch or pull request, a skills sync, or the Brain agenda |
-| `/oneezy-task-manager` | Justin | set up or repair a repo's GitHub backlog, board and roadmap |
+| `/oneezy-tasks` | Justin | a repo's GitHub project: set up or repair it, update the board, estimate the backlog, what to do next |
 
-Besides `/play-agents`, this plugin holds his playground (`play-*`, skills he is trying out) and his dev skills (`dev-*`); route to one only when he names it.
+This plugin also holds his dev skills (`dev-*`), the playground where he tries a skill out; route to one only when he names it.
 
 ## Reply
 

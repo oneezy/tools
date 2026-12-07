@@ -40,6 +40,7 @@ test("--help lists the machine commands, the library commands and every flag; an
     "sync",
     "status",
     "branches",
+    "start",
     "hook",
     "unlink",
     "migrate-aliases",
@@ -92,8 +93,9 @@ test("--help lists the machine commands, the library commands and every flag; an
   assert.match(help, /main, dev and any \*-keep, research\/\* or prototype\/\* branch are never\s+deleted/);
   assert.match(help, /tagged\s+archive\/<name> at its head, then deleted/);
   assert.match(help, /--plan lists every tag and delete\s+without making them/);
-  assert.match(help, /the oneezy-skills skill's scripts\/start\.sh as the harness installed it/);
-  assert.match(help, /before the skill is installed the quiet sync/);
+  assert.match(help, /same line everywhere: `npx --fetch-retries=0 @oneezy\/skills-sync@latest start`/);
+  assert.match(help, /the newest scripts\/start\.sh of the oneezy-skills skill/);
+  assert.match(help, /one warning line\s+and the quiet sync alone/);
   assert.match(help, /Prints nothing when nothing changed; exit 0 unless the sync hit a conflict/);
   assert.match(help, /No checkouts, no WSL distros: this machine only/);
   assert.match(help, /Needs no history: clean in a shallow clone/);
@@ -104,7 +106,7 @@ test("--help lists the machine commands, the library commands and every flag; an
     help,
     /\n  --plan\s+show what would change, touch nothing: sync, unlink, branches and the library commands/,
   );
-  assert.match(help, /status only reads, hook refuses it/);
+  assert.match(help, /status only reads, hook and start refuse it/);
   for (const gone of [
     "--agents <ids>",
     "--global / --no-global",
@@ -130,6 +132,7 @@ test("--help lists the machine commands, the library commands and every flag; an
     ["status", "x", "y"],
     ["unlink", "now"],
     ["hook", "x"],
+    ["start", "x"],
   ]) {
     const r = cli(...args);
     assert.equal(r.status, 2, args.join(" "));

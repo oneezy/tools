@@ -21,7 +21,7 @@ Each harness gets the library one way (ADR-0007): Claude Code the plugins switch
 
 | Path | What |
 |---|---|
-| `skills/<group>/<skill>/` | own skills, grouped by folder: `oneezy/` holds Justin's own, `play/` the playground (every skill named `play-<name>`), `dev/` his dev skills (`dev-<name>`). Each plugin's `group` in `skills-sync.json` names the folders it ships, one or several; a folder no plugin takes fails `check` |
+| `skills/<group>/<skill>/` | own skills, grouped by folder: `oneezy/` holds Justin's own, `dev/` his dev skills, the playground where he tries a skill out (every skill named `dev-<name>`). Each plugin's `group` in `skills-sync.json` names the folders it ships, one or several; a folder no plugin takes fails `check` |
 | `skills/<plugin>/<skill>/SKILL.md` | the skill, in bare Agent Skills form (plus optional `scripts/`, `references/`, `agents/openai.yaml`) |
 | `skills-sync.json` | the config: the library, the two switches (`generate.skills`, `generate.plugins`), third-party sources with their selections, renames, pins, held `version` and attribution files, and the plugins |
 | `skills-sync.lock.json` | what is installed, per source: repo, ref, upstream version (plain semver, or null), commit and date, and each skill's upstream path and content hash (plus a commit where a pin holds it elsewhere) |

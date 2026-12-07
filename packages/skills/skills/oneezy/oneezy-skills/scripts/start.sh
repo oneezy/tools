@@ -1,25 +1,17 @@
 #!/usr/bin/env bash
-# The session start each harness's hook entry runs. The skills sync (sync.sh hook) runs detached in the background
+# The session start: each harness's hook entry runs `npx @oneezy/skills-sync@latest start`, which runs the newest
+# installed copy of this script with Git Bash on Windows. The skills sync (sync.sh hook) runs detached in the background
 # under its own limit, then keeps the latest release's skill names; the next start shows what it printed. This
 # repository (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, install.sh where
-# installed before, push-skills.sh --retry) run side by side inside the hook entry's 120 s, naming a job still running. Last, a warning when this
-# repository names a skill the latest release dropped or renamed. A cloud session runs only the sync and that warning.
-# Always exits 0.
-#   bash start.sh <harness>    (stdin: the harness's SessionStart JSON; its "source" startup or resume)
+# installed before, push-skills.sh --retry) run side by side inside the budget, naming a job still running. Last, a
+# warning when this repository names a skill the latest release dropped or renamed. A cloud session runs only the sync
+# and that warning. Always exits 0.
+#   bash start.sh              (stdin: the harness's SessionStart JSON; its "source" startup or resume)
 #   bash start.sh --last       what the last session start printed, the last background skills sync, and whether one runs now
+# ONEEZY_SESSION_START_BUDGET: seconds for the jobs (100; skills-sync start gives 90 of the hook's 120).
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
-
-# Codex keeps every version it installed and the hook entry takes the last in glob order (0.54.9 after 0.54.10).
-case $scripts in
-  */plugins/cache/*/oneezy/*/skills/oneezy-skills/scripts)
-    versions=${scripts%/*/skills/oneezy-skills/scripts}
-    newest=$versions/$(ls -1 "$versions" 2>/dev/null | sort -V | tail -n 1)/skills/oneezy-skills/scripts
-    [ -z "${ONEEZY_START_NEWEST:-}" ] && [ "$newest" != "$scripts" ] && [ -f "$newest/start.sh" ] &&
-      ONEEZY_START_NEWEST=1 exec "$BASH" "$newest/start.sh" "$@"
-    ;;
-esac
 
 state=${ONEEZY_SESSION_START_STATE:-${TMPDIR:-/tmp}/oneezy-session-start}
 mkdir -p "$state"

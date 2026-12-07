@@ -10,6 +10,7 @@ import { readHook, type HookState } from "./hooks.js";
 import {
   codexLoadedSkills,
   codexPluginSkills,
+  codexUnlisted,
   promptedSkills,
   harnessCli,
   listAll,
@@ -97,6 +98,11 @@ export interface HarnessState {
   login?: "chatgpt" | "other" | "none" | null;
   /** Codex: the plugins it lists but has not installed here (the ChatGPT account's that are not added to this Codex) */
   listedOnly?: CliPlugin[];
+  /**
+   * Codex: the plugins its config.toml or cache keeps that its listing leaves out (codexUnlisted), their marketplace no
+   * longer carrying them; Codex still loads one that is enabled with a `path`
+   */
+  unlisted?: CliPlugin[];
 }
 
 /** The old tool's ~/.skills-sync: a link to its library clone, or the clone itself. Detected; never read, never removed. */
@@ -135,7 +141,7 @@ export function probe(
   const local = path.join(hl, LOCAL_NAME);
   return {
     cloud: isCloud(env),
-    harnesses: found.map((h) => probeHarness(h, table, env, roots, globals, !!options.login)),
+    harnesses: found.map((h) => probeHarness(h, env, roots, globals, !!options.login)),
     oldLibrary: oldLibrary(hl),
     oldLocalFile: lexists(local) ? local : null,
   };
@@ -206,7 +212,6 @@ export function libraryCopy(target: string, repo: string, home = os.homedir()): 
 
 function probeHarness(
   h: Harness,
-  table: Harness[],
   env: NodeJS.ProcessEnv,
   roots: string[],
   globals: string[],
@@ -227,7 +232,7 @@ function probeHarness(
       ...repoBlocks(roots, h.projectInstructions ?? [], globals),
       ...repoBlocks([h.configDir], (h.userInstructions ?? []).slice(1), globals),
     ],
-    hook: readHook(h, table, { env }),
+    hook: readHook(h),
   };
   const cli = harnessCli(h, env);
   if (cli) {
@@ -244,7 +249,7 @@ function probeHarness(
         state.marketplaces = listMarketplaces(h, run) ?? [];
         // a Codex signed in with ChatGPT lists the account's plugins among its own
         if (h.id === "codex" && login) state.login = codexLogin(run);
-        if (h.id === "codex")
+        if (h.id === "codex") {
           state.listedOnly = (all ?? [])
             .filter((p) => p.installed === false)
             .map((p) => ({
@@ -255,6 +260,18 @@ function probeHarness(
               path: null,
               skills: null,
             }));
+          state.unlisted = codexUnlisted(
+            h.configDir,
+            (all ?? []).map((p) => `${p.name}@${p.marketplace}`),
+          ).map((k) => ({
+            id: k.name,
+            marketplace: k.marketplace,
+            version: k.version,
+            enabled: k.enabled,
+            path: k.path,
+            skills: k.path ? skillsIn(k.path) : null,
+          }));
+        }
         // Codex names no folder for a plugin; its loaded skills come from the prompt input it renders locally
         let codexSkills: ReturnType<typeof codexPluginSkills> = null;
         if (h.id === "codex" && listed.length) {
@@ -366,7 +383,7 @@ function accountPlugin(id: string, dir: string, listedVersion: string | null, en
 }
 
 /** Without the CLI: every plugin folder under plugins/synced/<bucket>/, the bucket's manifest and meta files skipped. */
-function scanSynced(configDir: string): AccountPlugin[] {
+export function scanSynced(configDir: string): AccountPlugin[] {
   const root = path.join(configDir, "plugins", "synced");
   if (!isDir(root)) return [];
   const out: AccountPlugin[] = [];

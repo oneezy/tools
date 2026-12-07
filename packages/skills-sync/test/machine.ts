@@ -7,9 +7,8 @@ import YAML from "yaml";
 import { BLOCK_SOURCE, withBlock } from "../src/block.js";
 import { HERMES_PATH, renderHermes } from "../src/build.js";
 import { isLink, lexists, linkTarget, makeLink, samePath } from "../src/fs.js";
-import { harnessTable } from "../src/harnesses.js";
 import type { HermesActivation } from "../src/hermes.js";
-import { HOOK_MATCHER, HOOK_STATUS_MESSAGE, HOOK_TIMEOUT, hookCommand } from "../src/hooks.js";
+import { HOOK_COMMAND, HOOK_MATCHER, HOOK_STATUS_MESSAGE, HOOK_TIMEOUT } from "../src/hooks.js";
 import { fixtureRelease, type FakeGithub, type FixtureRelease } from "./fixtures/fake-github/fake-github.mjs";
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
@@ -388,6 +387,27 @@ export function installedPlugin(
     // Codex lists a ChatGPT account plugin it has not installed
     ...(p.installed === false ? { installed: false } : {}),
   };
+  write(file, JSON.stringify(state, null, 2));
+  return dir;
+}
+
+/**
+ * What Codex keeps of a plugin installed from `marketplace` once that marketplace stops carrying it, as found on
+ * Justin's PC for trident@oneezy-skills: its copy in plugins/cache/<marketplace>/<id>/<version>/, its switch in
+ * config.toml, and the fake CLI's record of it. Run with FAKE_HARNESS_CODEX_CONFIG=1, the fake's `plugin list` leaves
+ * it out while `debug prompt-input` still loads it. Returns the cache folder.
+ */
+export function codexLeftover(
+  m: PretendMachine,
+  id: string,
+  p: PluginFiles & { marketplace: string; version: string },
+): string {
+  const dir = path.join(m.codexHome, "plugins", "cache", p.marketplace, id, p.version);
+  writePlugin(dir, id, p);
+  fs.appendFileSync(path.join(m.codexHome, "config.toml"), `\n[plugins."${id}@${p.marketplace}"]\nenabled = true\n`);
+  const file = path.join(m.codexHome, "fake-harness.json");
+  const state = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : { marketplaces: {}, plugins: {} };
+  state.plugins[`${id}@${p.marketplace}`] = { version: p.version, enabled: true, dir, skills: p.skills ?? [] };
   write(file, JSON.stringify(state, null, 2));
   return dir;
 }
@@ -814,27 +834,9 @@ export function currentBlock(m: PretendMachine, harness: "claude-code" | "codex"
   return file;
 }
 
-/**
- * The command of the tool's entry for `harness` as the built CLI works it out on this pretend machine: the same harness
- * table, environment and platform the run gets (`extra` as given to `cli`).
- */
-export function ownCommand(
-  m: PretendMachine,
-  harness: "claude-code" | "codex",
-  extra: Record<string, string> = {},
-): string {
-  const env = cliEnv(m, extra);
-  const table = harnessTable(m.home, env);
-  return hookCommand(
-    table.find((h) => h.id === harness)!,
-    table,
-    { env },
-  );
-}
-
 /** The tool's SessionStart group for `harness`, exactly as sync appends it on this pretend machine. */
 export function ownGroup(m: PretendMachine, harness: "claude-code" | "codex"): Record<string, unknown> {
-  const handler: Record<string, unknown> = { type: "command", command: ownCommand(m, harness) };
+  const handler: Record<string, unknown> = { type: "command", command: HOOK_COMMAND };
   if (harness === "codex") handler.statusMessage = HOOK_STATUS_MESSAGE;
   handler.timeout = HOOK_TIMEOUT;
   return { matcher: HOOK_MATCHER, hooks: [handler] };
@@ -845,7 +847,7 @@ export function ownGroup(m: PretendMachine, harness: "claude-code" | "codex"): R
  * of its SessionStart group, which is what Codex's trust record names.
  */
 export function ownHook(m: PretendMachine, harness: "claude-code" | "codex"): number {
-  const command = ownCommand(m, harness);
+  const command = HOOK_COMMAND;
   const file = hookEntry(m, harness, command, ownGroup(m, harness));
   const groups = JSON.parse(fs.readFileSync(file, "utf8")).hooks.SessionStart as Array<{
     hooks: Array<{ command: string }>;
