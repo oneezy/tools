@@ -1,5 +1,6 @@
 # Helpers the session-start, dev-mode and push scripts share: sourced by them, never run on its own.
-# The hook entry can start bash as sh (POSIX mode). Scripts run each other with "$BASH": a bare bash on Windows can be WSL's.
+# bash started as sh is in POSIX mode, which these scripts are not written for. Scripts run each other with "$BASH": a
+# bare bash on Windows can be WSL's.
 set +o posix
 
 # A script run from a git hook inherits its GIT_DIR and the like; every git call here names its folder instead.

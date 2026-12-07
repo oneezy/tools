@@ -2,26 +2,22 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { hasLinkedParent, lexists, toHash } from "./fs.js";
-import { findBash, isGitBash } from "./git-bash.js";
 import type { Harness } from "./harnesses.js";
 import type { Action } from "./plan.js";
 
-/**
- * What the entry ran up to 0.17, the quiet sync of whatever version npm calls latest; still Codex's entry on a Windows
- * without Git Bash, and one of the forms the tool knows as its own.
- */
+/** What the entry ran up to 0.17, the quiet sync of whatever version npm calls latest: an older form sync rewrites. */
 export const LEGACY_HOOK_COMMAND = "npx --yes @oneezy/skills-sync@latest hook";
-/** The plugin that ships the session-start script, and the skill inside it that holds scripts/start.sh. */
-const START_PLUGIN = "oneezy";
-const START_SKILL = "oneezy-skills";
 /**
- * What the entry runs while no start.sh is installed: the quiet sync, which installs the plugins. No --yes: npx assumes
- * yes when stdin is not a terminal, and a hook's stdin is a pipe.
+ * The entry's command in every harness on every platform: the session start of the newest Skills Sync (`start`), which
+ * runs the installed oneezy-skills skill's scripts/start.sh. Claude Code runs it with sh (Git Bash on Windows), Codex
+ * with `$SHELL -lc` and on Windows `cmd.exe /C`, and each finds npx on PATH. No --yes: npx assumes yes when stdin is
+ * not a terminal, and a hook's stdin is a pipe. --fetch-retries=0: offline, npm's two retries of the registry read
+ * wait 70 s before it runs the copy it cached; without them it runs that copy at once.
  */
-const BOOTSTRAP = "npx @oneezy/skills-sync@latest hook";
+export const HOOK_COMMAND = "npx --fetch-retries=0 @oneezy/skills-sync@latest start";
 /** A new session and a resumed one; not clear or compact, which would run the sync on every compaction. */
 export const HOOK_MATCHER = "startup|resume";
-/** Seconds: a sync with a fetch and a GitHub read or two, well under either harness's default. */
+/** Seconds: npx, then the session start inside its budget (start.ts), under either harness's default. */
 export const HOOK_TIMEOUT = 120;
 /** What Codex shows beside the hook while it runs, and in its review screen. */
 export const HOOK_STATUS_MESSAGE = "Skills Sync";
@@ -36,59 +32,6 @@ export const CODEX_RETRUST_STEP =
   'Codex hook changed since it was trusted, review again, once per machine: run codex; on "Hooks need review" choose ' +
   '1. Review hooks (or type /hooks); select SessionStart, then the row "[!] Skills Sync · modified", and press t; ' +
   "Esc twice. It runs from the next codex start";
-
-export interface HookCommandOptions {
-  platform?: NodeJS.Platform;
-  env?: NodeJS.ProcessEnv;
-  /** whether a file exists, for the Git Bash search (tests pretend a Windows machine's files) */
-  exists?: (p: string) => boolean;
-}
-
-/** `p` as one sh word in single quotes, each `'` in it closed, escaped and reopened. */
-const quoted = (p: string): string => `'${p.replace(/'/g, "'\\''")}'`;
-
-/**
- * The command of the tool's entry for harness `h` on this machine. At its core one POSIX sh script on one line: the
- * installed start.sh of the oneezy-skills skill, where Claude Code syncs the claude.ai account plugins
- * (<claude>/plugins/synced/<bucket>/oneezy/) and where Codex caches its plugins (<codex>/plugins/cache/<marketplace>/
- * oneezy/<version>/), run with the harness's id; the other harness's copy first and the harness's own last, since the
- * last one found wins, and of Codex's versions the last in glob order. With none found it runs the quiet sync, which
- * installs the plugins. `IFS=` keeps a path with spaces whole without double quotes, and the script holds no `"` and
- * no `%`: on Windows Codex runs the command through cmd.exe. Claude Code runs it with `sh -c` (Git Bash on Windows),
- * so the script is the command; Codex on Windows runs `cmd.exe /C "<command>"`, so the script goes to Git Bash by its
- * full path, or the command is the quiet sync when there is no Git Bash or a path would bring a `"` or `%` in; Codex
- * elsewhere runs `$SHELL -lc "<command>"`, and zsh aborts on a glob that matches nothing, so the script goes to sh.
- */
-export function hookCommand(h: Harness, table: Harness[], options: HookCommandOptions = {}): string {
-  const platform = options.platform ?? process.platform;
-  const paths = platform === "win32" ? path.win32 : path.posix;
-  // Git Bash reads C:/Users/x/.claude; a relative CODEX_HOME would mean another folder in every session's own cwd
-  const dir = (id: string): string | null => {
-    const row = table.find((r) => r.id === id);
-    if (!row) return null;
-    const abs = paths.resolve(row.configDir);
-    return platform === "win32" ? abs.replace(/\\/g, "/") : abs;
-  };
-  const claude = dir("claude-code");
-  const codex = dir("codex");
-  const scripts: Record<string, string | null> = {
-    "claude-code":
-      claude && `${quoted(claude)}/plugins/synced/*/${START_PLUGIN}/skills/${START_SKILL}/scripts/start.sh`,
-    codex: codex && `${quoted(codex)}/plugins/cache/*/${START_PLUGIN}/*/skills/${START_SKILL}/scripts/start.sh`,
-  };
-  const own = h.id === "codex" ? "codex" : "claude-code";
-  const other = own === "codex" ? "claude-code" : "codex";
-  const globs = [scripts[other], scripts[own]].filter((g): g is string => !!g);
-  if (!globs.length) return LEGACY_HOOK_COMMAND;
-  const script =
-    `IFS=; f=; for s in ${globs.join(" ")}; do test -f $s && f=$s; done; ` +
-    `case $f in ?*) exec \${BASH:-bash} $f ${own};; esac; exec ${BOOTSTRAP}`;
-  if (own !== "codex") return script;
-  if (platform !== "win32") return `sh -c ${quoted(script)}`;
-  const bash = findBash({ platform, env: options.env, exists: options.exists });
-  if (!bash || /["%]/.test(script) || bash.includes("%")) return LEGACY_HOOK_COMMAND;
-  return `"${bash}" -c "${script}"`;
-}
 
 /**
  * How Codex sees the tool's entry, as its hooks browser does: trusted (config.toml records the entry's key with the
@@ -112,7 +55,7 @@ export interface HookState {
    * no commandWindows in place of its command; false when it is not in the file
    */
   current: boolean;
-  /** the command sync writes on this machine for this harness (hookCommand) */
+  /** the command sync writes (HOOK_COMMAND) */
   command: string;
   /** a hand-made sync-dev.sh entry is in the file */
   old: boolean;
@@ -129,12 +72,12 @@ type Json = Record<string, unknown>;
 const isObject = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
- * The tool's own entry, in every form it ever wrote: the package and the hook command, whatever the version suffix or
- * the npx flags, at the end of the line or of the script a quote closes (Codex's entry on Windows ends in `"`,
- * elsewhere in `'`).
+ * The tool's own entry, in every form it ever wrote: the package and its hook or start command, whatever the version
+ * suffix or the npx flags, at the end of the line or of the script a quote closes (the start.sh locators of 0.18 and
+ * 0.19 end in `exec npx @oneezy/skills-sync@latest hook`, inside `"` on Codex on Windows and `'` elsewhere on Codex).
  */
 export function isOwnCommand(command: unknown): boolean {
-  return typeof command === "string" && /@oneezy\/skills-sync(?:@\S*)?\s+hook(?=\s|$|["'])/.test(command);
+  return typeof command === "string" && /@oneezy\/skills-sync(?:@\S*)?\s+(?:hook|start)(?=\s|$|["'])/.test(command);
 }
 
 /** The hook Justin made by hand before this tool wrote one (ADR-0010). */
@@ -293,24 +236,13 @@ function withoutOwn(doc: Json): Json {
 }
 
 /**
- * Codex's entry on Windows names Git Bash by its full path, which a sync from cmd and one from Git Bash can find spelled
- * two ways. An entry that runs the same script through a Git Bash still there is kept, so Codex asks for no review.
+ * The hook's state in the harness's user hooks file, nothing written, against the entry sync writes (HOOK_COMMAND); null
+ * for a harness whose table row names no hooks file.
  */
-function keptGitBash(have: unknown, want: string, options: HookCommandOptions): string {
-  const form = /^"([^"]+)" -c "([^"]*)"$/;
-  const a = typeof have === "string" ? form.exec(have) : null;
-  const b = form.exec(want);
-  return a && b && a[2] === b[2] && a[1] !== b[1] && isGitBash(a[1], options) ? (have as string) : want;
-}
-
-/**
- * The hook's state in the harness's user hooks file, nothing written, against the entry sync writes for `h` on this
- * machine (hookCommand over `table`); null for a harness whose table row names no hooks file.
- */
-export function readHook(h: Harness, table: Harness[], options: HookCommandOptions = {}): HookState | null {
+export function readHook(h: Harness): HookState | null {
   if (!h.userHooks) return null;
   const file = h.userHooks;
-  let command = hookCommand(h, table, options);
+  const command = HOOK_COMMAND;
   const r = inspect(file);
   if (!r.ok)
     return {
@@ -325,7 +257,6 @@ export function readHook(h: Harness, table: Harness[], options: HookCommandOptio
     };
   const groups = groupsOf(r.parsed.doc);
   const own = ownPosition(groups);
-  if (own) command = keptGitBash(handlerAt(groups, own).command, command, options);
   const state: HookState = {
     file,
     present: own !== null,
