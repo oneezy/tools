@@ -6,6 +6,7 @@ import { adaptFiles, compileAdapt, forbiddenInFiles, type Compiled, type Hit } f
 import { archives, type Built } from "./artifacts.js";
 import { isDir, isLink, isSkillDir, lexists, under } from "./fs.js";
 import { hermesNamespace } from "./hermes.js";
+import { outputLayout, type Layout, type LayoutOptions } from "./layout.js";
 import { Library } from "./library.js";
 import { apply, Report } from "./plan.js";
 import {
@@ -28,7 +29,7 @@ export { isoDate };
 export interface BuildOptions {
   /** write plugins/<id>/ for every plugin in the config */
   plugins: boolean;
-  /** write the two root marketplace catalogs */
+  /** write the root marketplace catalogs the layout names */
   catalogs: boolean;
   /** write the upload archives under artifacts/; never part of a check */
   artifacts: boolean;
@@ -38,19 +39,21 @@ export interface BuildOptions {
   log: (s: string) => void;
   /** the config to build from instead of the file's: remove --plan builds from the config as it would write it */
   config?: Config;
+  /** where the output goes: inside the library (the default), or at the root of the workspace it sits in */
+  layout?: LayoutOptions;
 }
 
 export interface BuildResult {
   report: Report;
   /** plugin id -> its declared authored version or locked upstream version; null for unversioned sources */
   versions: Record<string, string | null>;
-  /** --check: every path that differs from what the build would write, and every package that cannot be built, relative to the library, / separators */
+  /** --check: every path that differs from what the build would write, and every package that cannot be built, relative to the layout's root, / separators */
   drift: string[];
   /** generate.plugins is false: nothing built, nothing checked */
   off: boolean;
   /** plugin ids of an own group holding no skill yet: neither built nor cataloged, one note (or removal) each */
   skipped: string[];
-  /** every forbidden term a source's adapt rules left in a package file (path relative to the library, / separators) */
+  /** every forbidden term a source's adapt rules left in a package file (path relative to the layout's root, / separators) */
   forbidden: Forbidden[];
   /** every adapt rule that matched nothing in any file of its source's skills, by its index in the rules */
   unusedRules: UnusedRule[];
@@ -104,13 +107,16 @@ export const DEVELOPMENT_PATH = "dist/development";
  * release build would delete the Development builds as packages no longer in the config, or write release files among
  * them (tools#215). Null when the two stay apart or the library has not opted in. Both builds refuse it.
  */
-export function renderingOverlap(lib: Library, config: Config): string | null {
-  const hermes = hermesPath(config);
-  if (!hermes) return null;
-  const rendering = hermesRoot(lib.root, hermes);
+export function renderingOverlap(
+  lib: Library,
+  config: Config,
+  layout: Layout = outputLayout(lib, config),
+): string | null {
+  const rendering = layout.hermes;
+  if (!rendering) return null;
   const development = path.join(lib.root, ...DEVELOPMENT_PATH.split("/"));
   return under(rendering, development) || under(development, rendering)
-    ? `renderings.hermes (${hermes}) overlaps ${DEVELOPMENT_PATH}; release and development output must stay apart`
+    ? `renderings.hermes (${hermesPath(config)}) overlaps ${DEVELOPMENT_PATH}; release and development output must stay apart`
     : null;
 }
 
@@ -119,15 +125,6 @@ export function hermesPath(config: Config): string | null {
   return config.renderings?.hermes ?? null;
 }
 
-/** <rendering folder> under a library root. */
-function hermesRoot(root: string, rendering: string): string {
-  return path.join(root, ...rendering.split("/"));
-}
-
-/** <rendering folder>/<id> under a library root. */
-export function hermesDir(root: string, rendering: string, id: string): string {
-  return path.join(hermesRoot(root, rendering), id);
-}
 /** What the ChatGPT interface and the Codex catalog say every package is; the hosts enumerate neither value in their docs. */
 /** The category every Codex catalog entry of the Library carries. */
 export const CATEGORY = "Developer Tools";
@@ -211,23 +208,22 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     unusedRules: [],
   };
   if (result.off) return result;
-  const overlap = renderingOverlap(lib, config);
+  const layout = outputLayout(lib, config, opts.layout);
+  const overlap = renderingOverlap(lib, config, layout);
   if (overlap) {
-    const rendering = hermesRoot(lib.root, hermesPath(config)!);
-    report.add({ kind: "conflict", path: rendering, note: `${overlap}; nothing built` });
-    if (opts.check) result.drift = [path.relative(lib.root, rendering).split("\\").join("/")];
+    report.add({ kind: "conflict", path: layout.hermes!, note: `${overlap}; nothing built` });
+    if (opts.check) result.drift = [layout.rel(layout.hermes!)];
     return result;
   }
   const changes = new Report();
   const artifacts = opts.artifacts && !opts.check;
   const built: Built[] = [];
-  const rendering = hermesPath(config);
   const empty = emptyGroups(lib, config);
   result.skipped = [...empty.keys()];
   const ids = Object.keys(config.plugins).filter((id) => !empty.has(id));
   if (opts.plugins || artifacts) {
     for (const [id, note] of empty) {
-      const dir = path.join(lib.plugins, id);
+      const dir = layout.package(id);
       if (!opts.plugins || !lexists(dir)) changes.add({ kind: "note", path: dir, note });
       else
         changes.add(
@@ -235,7 +231,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
             ? { kind: "conflict", path: dir, note: `${note}; a link, not a package built here; left alone` }
             : { kind: "delete", path: dir, note },
         );
-      const hermes = rendering ? hermesDir(lib.root, rendering, id) : null;
+      const hermes = layout.rendering(id);
       if (opts.plugins && hermes && lexists(hermes))
         changes.add(
           isLink(hermes)
@@ -244,13 +240,13 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
         );
     }
     for (const id of ids) {
-      const dir = path.join(lib.plugins, id);
-      const pkg = resolvePackage(lib, config, id, changes);
+      const dir = layout.package(id);
+      const pkg = resolvePackage(lib, config, id, dir, changes);
       if (!pkg) continue;
       if (pkg.origin.kind === "source") {
         const source = pkg.origin.id;
         for (const { rel, ...h } of pkg.forbidden)
-          result.forbidden.push({ source, path: `plugins/${id}/${rel}`, ...h });
+          result.forbidden.push({ source, path: layout.rel(path.join(dir, ...rel.split("/"))), ...h });
         for (const u of pkg.unused)
           if (!result.unusedRules.some((x) => x.source === u.source && x.rule === u.rule)) result.unusedRules.push(u);
       }
@@ -260,7 +256,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
           changes.add({
             kind: "conflict",
             path: path.join(dir, l),
-            note: `a link inside plugins/${id}; build never follows or writes through one; package left alone`,
+            note: `a link inside ${layout.rel(dir)}; build never follows or writes through one; package left alone`,
           });
         continue;
       }
@@ -274,15 +270,17 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
         continue;
       }
       const target = { ...head, version };
+      const ownCommit = layout.ownCommit ? undefined : null;
       const prior = priorHead(lib.root, disk.files, target, pkg.origin.kind === "own");
-      const atPrior = render(pkg, config, prior);
+      const atPrior = render(pkg, config, prior, ownCommit);
       const unchanged = sameFiles(disk.files, atPrior);
       const at = unchanged ? prior : target;
-      const files = unchanged ? atPrior : render(pkg, config, at);
+      const files = unchanged ? atPrior : render(pkg, config, at, ownCommit);
       result.versions[id] = at.version;
       if (opts.plugins) {
         reconcile(changes, dir, disk.files, files, opts.check);
-        if (rendering) hermesRendering(lib, rendering, id, files, changes, opts.check);
+        const rendering = layout.rendering(id);
+        if (rendering) hermesRendering(layout, rendering, files, changes, opts.check);
       }
       built.push({
         id,
@@ -294,7 +292,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     }
   }
   if (opts.plugins) {
-    for (const root of [lib.plugins, ...(rendering ? [hermesRoot(lib.root, rendering)] : [])]) {
+    for (const root of [layout.plugins, ...(layout.hermes ? [layout.hermes] : [])]) {
       if (!isDir(root)) continue;
       for (const n of fs.readdirSync(root).sort(cmp)) {
         const p = path.join(root, n);
@@ -305,7 +303,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     }
   }
   if (opts.catalogs) {
-    const files = catalogs(config, lib, ids);
+    const files = catalogs(config, lib, layout, ids);
     for (const [file, bytes] of files) {
       const have = fs.existsSync(file) ? fs.readFileSync(file) : null;
       if (have && asBuilt(have, bytes)) changes.add({ kind: "skip", path: file, note: "ok" });
@@ -321,9 +319,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
   if (artifacts) archives(lib, config, built, changes);
   report.merge(changes);
   if (opts.check)
-    result.drift = changes.actions
-      .filter((a) => a.kind !== "skip" && a.kind !== "note")
-      .map((a) => path.relative(lib.root, a.path).split("\\").join("/"));
+    result.drift = changes.actions.filter((a) => a.kind !== "skip" && a.kind !== "note").map((a) => layout.rel(a.path));
   else apply(changes, opts.plan);
   return result;
 }
@@ -348,7 +344,7 @@ export function developmentPackage(lib: Library, config: Config, id: string): De
   if (!config.plugins[id]) return { ok: false, id, errors: [`${id} is not a plugin in skills-sync.json`], notes: [] };
   const empty = emptyGroups(lib, config).get(id);
   if (empty) return { ok: false, id, errors: [empty], notes: [] };
-  const pkg = resolvePackage(lib, config, id, report);
+  const pkg = resolvePackage(lib, config, id, path.join(lib.plugins, id), report);
   if (!pkg) return { ok: false, id, errors: errors(), notes: notes() };
   const own = pkg.origin.kind === "own";
   const version = pkg.origin.kind === "source" ? pkg.origin.version : (config.library?.version ?? null);
@@ -371,10 +367,12 @@ function emptyGroups(lib: Library, config: Config): Map<string, string> {
   return out;
 }
 
-/** The plugin's skills, license and origin; null (reported) when the config names a source that yields nothing (an empty group never gets here). */
-function resolvePackage(lib: Library, config: Config, id: string, report: Report): Package | null {
+/**
+ * The plugin's skills, license and origin; null (reported against `where`, its package folder) when the config names a
+ * source that yields nothing (an empty group never gets here).
+ */
+function resolvePackage(lib: Library, config: Config, id: string, where: string, report: Report): Package | null {
   const plugin = config.plugins[id];
-  const where = path.join(lib.plugins, id);
   const groups = groupsOf(plugin);
   if (groups.length) {
     const own = lib.scanOwn().skills.filter((s) => s.plugin !== null && groups.includes(s.plugin));
@@ -510,21 +508,19 @@ function resolvePackage(lib: Library, config: Config, id: string, report: Report
  * folder name that is not a valid skill name) is a note, the copy is written all the same so its siblings load.
  */
 function hermesRendering(
-  lib: Library,
-  rendering: string,
-  id: string,
+  layout: Layout,
+  dir: string,
   files: Map<string, Buffer>,
   changes: Report,
   check: boolean,
 ): void {
-  const dir = hermesDir(lib.root, rendering, id);
   const disk = diskFiles(dir);
   if (disk.links.length) {
     for (const l of disk.links)
       changes.add({
         kind: "conflict",
         path: path.join(dir, l),
-        note: `a link inside ${rendering}/${id}; build never follows or writes through one; rendering left alone`,
+        note: `a link inside ${layout.rel(dir)}; build never follows or writes through one; rendering left alone`,
       });
     return;
   }
@@ -559,8 +555,11 @@ export function renderHermes(files: Map<string, Buffer>): Map<string, Buffer> {
   return out;
 }
 
-/** Every file of the package, relative path (/ separators) -> bytes, for the given version and library commit. */
-function render(pkg: Package, config: Config, head: Head, commitLine?: string): Map<string, Buffer> {
+/**
+ * Every file of the package, relative path (/ separators) -> bytes, for the given version and library commit.
+ * `ownCommit` replaces what an own package's NOTICE says of the library commit; null leaves the line out.
+ */
+function render(pkg: Package, config: Config, head: Head, ownCommit?: string | null): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   const text = (s: string) => Buffer.from(s, "utf8");
   const { portable, legacy, claude } = manifests(pkg, config, head.version);
@@ -568,7 +567,7 @@ function render(pkg: Package, config: Config, head: Head, commitLine?: string): 
   out.set(".codex-plugin/plugin.json", text(jsonText(legacy)));
   out.set(".claude-plugin/plugin.json", text(jsonText(claude)));
   if (pkg.license) out.set("LICENSE", pkg.license);
-  out.set("NOTICE.md", text(notice(pkg, config, head, commitLine)));
+  out.set("NOTICE.md", text(notice(pkg, config, head, ownCommit)));
   for (const [name, files] of pkg.skills) for (const [rel, bytes] of files) out.set(`skills/${name}/${rel}`, bytes);
   return out;
 }
@@ -638,15 +637,18 @@ function manifests(
   };
 }
 
-/** NOTICE.md: where the files came from, at which commit, under which license, and why every copy is marked internal. */
-function notice(pkg: Package, config: Config, head: Head, commitOverride?: string): string {
+/**
+ * NOTICE.md: where the files came from, at which commit, under which license, and why every copy is marked internal.
+ * `ownCommit` replaces what an own package says of the library commit; null leaves the line out.
+ */
+function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | null): string {
   const lib = config.library ?? {};
   const rendering = hermesPath(config);
   const o = pkg.origin;
   const libraryName = lib.owner && lib.name ? `${lib.owner}/${lib.name}` : (lib.name ?? "the skills library");
   const commitLine =
-    o.kind === "own" && commitOverride
-      ? commitOverride
+    o.kind === "own" && ownCommit !== undefined
+      ? ownCommit
       : o.kind === "source"
         ? `${o.commit} (${isoDate(o.date)})`
         : head.commit
@@ -678,7 +680,7 @@ function notice(pkg: Package, config: Config, head: Head, commitOverride?: strin
     "",
     `- Source: ${source}`,
     `- Version: ${head.version ?? "unversioned upstream"}`,
-    `- Commit: ${commitLine}`,
+    ...(commitLine === null ? [] : [`- Commit: ${commitLine}`]),
     `- License: ${license}`,
     `- Skills: ${skills.join(", ")}`,
     ...(o.kind === "source" && o.adapted
@@ -705,8 +707,8 @@ export function marketplaceName(config: Config, lib: Library): string {
   return l.owner ? `${l.owner}-${name}` : name;
 }
 
-/** The two root catalogs, file -> bytes: Claude Code's and Codex's, each entry pointing at ./plugins/<id> for every plugin built. */
-function catalogs(config: Config, lib: Library, ids: string[]): Map<string, Buffer> {
+/** The root catalogs the layout names, file -> bytes: Claude Code's and Codex's, each entry pointing at the package of every plugin built. */
+function catalogs(config: Config, lib: Library, layout: Layout, ids: string[]): Map<string, Buffer> {
   const l = config.library ?? {};
   const name = l.name ?? path.basename(lib.root);
   const marketplace = marketplaceName(config, lib);
@@ -715,7 +717,7 @@ function catalogs(config: Config, lib: Library, ids: string[]): Map<string, Buff
     name: marketplace,
     owner: { name: l.owner ?? name },
     description: `Plugins built from ${l.homepage ?? name} by @oneezy/skills-sync.`,
-    plugins: ids.map((id) => compact({ name: id, source: `./plugins/${id}`, description: description(id) })),
+    plugins: ids.map((id) => compact({ name: id, source: layout.source(id), description: description(id) })),
   };
   const codex = {
     name: marketplace,
@@ -723,17 +725,15 @@ function catalogs(config: Config, lib: Library, ids: string[]): Map<string, Buff
     plugins: ids.map((id) =>
       compact({
         name: id,
-        source: `./plugins/${id}`,
+        source: layout.source(id),
         description: description(id),
         policy: { installation: "AVAILABLE", authentication: "ON_USE" },
         category: CATEGORY,
       }),
     ),
   };
-  return new Map([
-    [lib.claudeCatalog, Buffer.from(jsonText(claude), "utf8")],
-    [lib.codexCatalog, Buffer.from(jsonText(codex), "utf8")],
-  ]);
+  const bodies = { claude, codex };
+  return new Map([...layout.catalogs].map(([n, file]) => [file, Buffer.from(jsonText(bodies[n]), "utf8")]));
 }
 
 /**

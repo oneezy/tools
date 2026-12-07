@@ -17,3 +17,5 @@ __pycache__/
 # pnpm workspace
 node_modules/
 dist/
+# the built Claude Code catalog; ignored beside dist/ until both are committed (#320)
+/.claude-plugin/

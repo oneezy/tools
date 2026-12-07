@@ -11,10 +11,20 @@ export default defineConfig({
         cache: false,
       },
       "package-plugins": {
-        command: "skills-sync build --repo . --plugins --catalogs",
+        command: "skills-sync build --repo . --root ../.. --plugins --catalogs",
         cache: {
-          input: [{ auto: true }, "!plugins/**", "!dist/**", "!.claude-plugin/**", "!.agents/plugins/**"],
-          output: ["plugins/**", "dist/hermes/**", ".claude-plugin/**", ".agents/plugins/**"],
+          input: [
+            { auto: true },
+            "!dist/**",
+            { pattern: "!dist/**", base: "workspace" },
+            { pattern: "!.claude-plugin/**", base: "workspace" },
+            { pattern: "!.agents/plugins/**", base: "workspace" },
+          ],
+          output: [
+            { pattern: "dist/plugins/**", base: "workspace" },
+            { pattern: "dist/hermes/**", base: "workspace" },
+            { pattern: ".claude-plugin/**", base: "workspace" },
+          ],
         },
       },
     },
