@@ -1,6 +1,8 @@
-# ADR-0027: Justin's Doc is its AGENTS v2 tab, global rule changes go there, and every AGENTS.md extends it
+# ADR-0027: Justin's Doc is its AGENTS tab, global rule changes go there, and every AGENTS.md extends it
 
 Date: 2026-12-07. Status: accepted. Decided by Justin in the Tools thread "Rewrite the global AGENTS Doc": the Doc is the one source of truth for his global rules, a global change is made there and never in agent memory (he is turning project memories off), a message of his that conflicts with it means he is unsure or wants the rule changed, and a project's `AGENTS.md` loads `oneezy-agents` first and holds only that project's additions and overrides. Amends ADR-0025.
+
+Amended the same day, in the same thread: Justin deleted the **AGENTS v1** tab and renamed **AGENTS v2** to **AGENTS** (still tab id `t.0`), so the skill, the snapshot and this record name it **AGENTS**. He also had every heading and item numbered (`1`, `1.1`, `1.1.1`, `1.1.1.1`) so any rule can be cited, and every decision written as its own bold `If (condition):`, `Else If (condition):` or `Else:` item with the action one level under it; the tab's **1.4.4 Every edit follows these** holds both, and a test keeps the snapshot numbered.
 
 ## Context
 
@@ -8,7 +10,7 @@ ADR-0025 made the Doc the source of Justin's rules, but the Doc still held only 
 
 ## Decision
 
-1. **One tab.** `/oneezy-agents` reads only the first tab, **AGENTS v2** (tab id `t.0`). A Drive read is cut at the next tab's heading. The tab's own opening says to follow it and nothing in the other tabs.
+1. **One tab.** `/oneezy-agents` reads only the tab **AGENTS** (tab id `t.0`). A Drive read is cut at the next tab's heading. The tab's own opening says to follow it and nothing in the other tabs.
 2. **Rules go to the Doc, never to memory.** A rule for every project goes into the tab, through its **Changing a rule** section: Justin's yes to the wording is the approval for the write. A rule for one project goes into that repo's `AGENTS.md` through a pull request. Agent memory holds no rules.
 3. **A conflict is a question.** When Justin's message conflicts with the Doc or a repo's `AGENTS.md`, the agent quotes the rule and asks whether to change it, before acting on the part that conflicts.
 4. **Every `AGENTS.md` extends the Doc.** A repo's root `AGENTS.md` opens with one paragraph that loads `oneezy-agents`; the rest is that repo's own rules, which win inside that repo only. The relationship is written once, in the Doc's **Where rules live**, with the opening paragraph as a template. A `CLAUDE.md` holds only `@AGENTS.md`.
@@ -18,11 +20,11 @@ ADR-0025 made the Doc the source of Justin's rules, but the Doc still held only 
 ## Considered options
 
 - **Keep reading the whole Doc:** the old tab's step to load Oneezy Agents and its play-era rules would come back in every session.
-- **Delete the old tab:** Justin keeps it, and the tab's own opening plus the skill's one-tab read make it harmless.
+- **Delete the old tab:** Justin first kept it, since the tab's own opening plus the skill's one-tab read made it harmless, then deleted it once the new tab had settled.
 - **Write the extends rule into every `AGENTS.md`:** the same meaning in many files; each file carries only the one opening paragraph.
 
 ## Consequences
 
 - Rules that lived only in memories and project instructions (one thread per feature, ticket lists with number and title, models per kind of work, bare minimum, pictures only for a big change) now apply in every project.
 - Project instructions shrink to the Session start text; a repo's project-only rules move into its `AGENTS.md`.
-- A Doc reader that cuts at the wrong heading would follow the old tab too; the tab's opening line is the second guard.
+- With the old tab gone, a Doc reader can't follow it by mistake; the one-tab read and the tab's opening line still guard against any tab added later.
