@@ -396,7 +396,7 @@
   "plugins": {
     "oneezy": {
       "displayName": "Oneezy",
-      "description": "Justin's own skills: agents, apps, ask-oneezy, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out.",
+      "description": "Justin's own skills: agents, apps, ask-oneezy, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out.",
       "group": [
         "oneezy",
         "dev"

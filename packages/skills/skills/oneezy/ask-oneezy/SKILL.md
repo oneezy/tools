@@ -32,6 +32,7 @@ A **flow** is a path through several skills that one kind of work travels.
 3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After a skill change, or a sync that installed a new release, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-git merge release`, which runs the same check across his repos first.
 4. **Run a repo's board.** `/oneezy-tasks` sets up or repairs the backlog, board and roadmap, updates the board, sizes and ranks the tickets on it (`estimate`; the board's workflow runs this as issues open), and says what to do next.
 5. **Brain.** `/oneezy-brain` is the Brain's only reader and writer. `/oneezy-status` renders its agenda, and `/oneezy-meeting` reads Brain through it.
+6. **Two AIs on one question.** He types `/oneezy-bots` once in each AI's session, with the prompt in one of them. The bots then take turns in his Bots Chat Google Doc with no nudge from him, and each reports what they agreed on.
 
 ## Skills
 
@@ -41,6 +42,7 @@ A **flow** is a path through several skills that one kind of work travels.
 |---|---|---|
 | `/oneezy-agents` | agent | session start; reload my instructions; "how do I work"; changing a global rule |
 | `/oneezy-apps` | Justin | apps and CLIs on his Windows PC and its WSL: what is installed, updates, installs |
+| `/oneezy-bots` | Justin | a Bots Chat: two AIs talk a question through in his Bots Chat Google Doc until they agree |
 | `/oneezy-brain` | agent | remember this, today's agenda, an ID, mark done, update memory or context |
 | `/oneezy-code` | agent | write code: add, change, move or remove a component, utility, helper, route, remote function, state module or prototype |
 | `/oneezy-debug` | agent | what the agent did: the skills it used and a timed table of its steps |
