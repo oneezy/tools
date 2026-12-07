@@ -137,7 +137,7 @@ test("Justin's rules land work on the integration branch, next where origin has 
 });
 
 test("skills only Justin starts stay user-only in every harness", () => {
-  for (const name of ["ask-oneezy", "oneezy-apps", "oneezy-git", "oneezy-remote", "oneezy-tasks"]) {
+  for (const name of ["ask-oneezy", "oneezy-apps", "oneezy-bots", "oneezy-git", "oneezy-remote", "oneezy-tasks"]) {
     assert.match(read(`skills/oneezy/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
     assert.match(read(`skills/oneezy/${name}/agents/openai.yaml`), /allow_implicit_invocation: false/, name);
   }
