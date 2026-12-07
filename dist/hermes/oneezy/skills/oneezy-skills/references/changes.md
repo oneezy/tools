@@ -4,11 +4,11 @@ Every change below is made in a fresh clone and ends with **Land**. Run the libr
 
 ## Land
 
-1. **Clone.** Clone `https://github.com/oneezy/tools` at `dev` into a temporary folder, create a branch named with `/oneezy-naming`, and stay at the clone's root: the library is `packages/skills`. Run the script with `refresh --frozen --repo packages/skills` before any build: the third-party snapshots under `upstream/` are not committed, and this restores them without moving a pin. Edit only in this clone. Never edit a checkout Justin works in, a harness's folders, or oneezy/skills.
+1. **Clone.** Clone `https://github.com/oneezy/tools` at `dev` into a temporary folder, create a branch named with `/oneezy-naming`, and stay at the clone's root: the library is `packages/skills`. Run the script with `refresh --frozen --repo packages/skills` before any build: the third-party snapshots under `upstream/` are not committed, and this restores them without moving a pin. Edit only in this clone. Never edit a checkout Justin works in or a harness's folders.
 2. **Build and check.** For an authored change, set the version as `docs/agents/release.md` in the clone says. A pure upstream update keeps the source's locked version. Then run the script with `build --repo packages/skills`, then `check --repo packages/skills`, and for an authored change also `pnpm --filter @oneezy/skills check`. Done when every check exits 0. If `git status` is clean, there is nothing to land: say so and stop.
 3. **Pull request.** Commit with a conventional subject and the harness's attribution lines, push, and open a ready pull request into `dev` (a draft for a review-only request, which stops here). Automerge lands it once checks are green; no session merges it.
 4. **Wait.** Poll over REST (`gh api`) until the pull request is merged into `dev`. The release follows Justin's next `/oneezy-git merge release`; tell him the change waits for that, with the line in a code block. Done when the pull request is merged.
-5. **Take it here.** Once `repos/oneezy/skills/releases/latest` is the new release, run the script with no arguments, then delete the temporary folder.
+5. **Take it here.** Once `repos/oneezy/tools/releases/latest` is the new release, run the script with no arguments, then delete the temporary folder.
 6. **Migrate.** Run `/oneezy-migrate` with the update report (the `--json` output of the change), or with no input after an add, a playground or an authored change. Hand its report to **Finish** in `SKILL.md`.
 
 ## Change

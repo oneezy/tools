@@ -3,8 +3,8 @@
   "library": {
     "name": "skills",
     "owner": "oneezy",
-    "homepage": "https://github.com/oneezy/skills",
-    "version": "0.58.1"
+    "homepage": "https://github.com/oneezy/tools",
+    "version": "0.59.0"
   },
   "generate": {
     "skills": true,

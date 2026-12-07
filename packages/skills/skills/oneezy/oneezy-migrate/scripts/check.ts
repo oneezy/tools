@@ -23,8 +23,8 @@ a repository's Markdown still names one. A script, no model: agents act on its J
                        0 checks every one)
   --since <ref>        with --library, the released commit its renames are read from (default: origin/main)
   --release-repo <o/n> the library's release repository (default: the one this plugin was built from)
-  --release-base <url>, --raw-base <url>, --git-base <url> and --gh-files <dir>: where releases, their files, clones
-                       and GitHub's answers (<dir>/<endpoint path>.json, in place of gh api) come from (tests)
+  --release-base <url>, --git-base <url> and --gh-files <dir>: where releases and their assets, clones and GitHub's
+                       answers (<dir>/<endpoint path>.json, in place of gh api) come from (tests)
 
 Exit 0 with a report, findings or not; exit 1 when the release cannot be read.`;
 
@@ -217,15 +217,7 @@ function releaseRepoOf(start: string): string | null {
 
 const read = (file: string) => orNull(() => fs.readFileSync(file, "utf8"));
 
-interface Bases {
-  releases: string;
-  raw: string;
-}
-
-const basesFor = (repo: string): Bases => ({
-  releases: `https://github.com/${repo}/releases`,
-  raw: `https://raw.githubusercontent.com/${repo}`,
-});
+const releasesOf = (repo: string) => `https://github.com/${repo}/releases`;
 
 interface ReleaseJson {
   release?: string;
@@ -235,24 +227,23 @@ interface ReleaseJson {
 }
 
 /**
- * The latest release and what it no longer ships: its record (skill-changes.json at the release's commit), or, for a
- * release cut before records existed, what it dropped from the release before it.
+ * The latest release and what it no longer ships: its record (the skill-changes.json asset beside its release.json),
+ * or, for a release without one, what it dropped from the release before it.
  */
-function latestRelease(repo: string, bases: Bases = basesFor(repo)): Release {
-  const latest = parseJson<ReleaseJson>(download(`${bases.releases}/latest/download/release.json`));
-  if (!latest?.plugins) throw new Error(`cannot read the latest release of ${repo} (${bases.releases})`);
+function latestRelease(repo: string, releases = releasesOf(repo)): Release {
+  const latest = parseJson<ReleaseJson>(download(`${releases}/latest/download/release.json`));
+  if (!latest?.plugins) throw new Error(`cannot read the latest release of ${repo} (${releases})`);
   const names = namesFromRelease(latest);
   const tag = latest.release ?? "latest";
   const commit = latest.source?.commit ?? null;
   const warnings: string[] = [];
-  const record = commit
-    ? parseJson<{ changes?: SkillChange[] }>(download(`${bases.raw}/${commit}/skill-changes.json`))
-    : null;
+  const assets = latest.release ? `${releases}/download/${latest.release}` : `${releases}/latest/download`;
+  const record = parseJson<{ changes?: SkillChange[] }>(download(`${assets}/skill-changes.json`));
   let changes = record?.changes;
   if (!changes) {
     changes = [];
     if (latest.previous) {
-      const previous = parseJson<ReleaseJson>(download(`${bases.releases}/download/${latest.previous}/release.json`));
+      const previous = parseJson<ReleaseJson>(download(`${releases}/download/${latest.previous}/release.json`));
       if (previous?.plugins) changes.push({ ...diffNames(namesFromRelease(previous), names, tag) });
       else warnings.push(`no record of ${tag}'s dropped skills, and ${latest.previous} could not be read`);
     }
@@ -614,7 +605,6 @@ function main(argv: string[]): number {
       cache: { type: "string" },
       "release-repo": { type: "string" },
       "release-base": { type: "string" },
-      "raw-base": { type: "string" },
       "git-base": { type: "string", default: "https://github.com" },
       "gh-files": { type: "string" },
       owned: { type: "boolean", default: false },
@@ -645,12 +635,8 @@ function main(argv: string[]): number {
     const here = path.dirname(fileURLToPath(import.meta.url));
     const repo = values["release-repo"] ?? releaseRepoOf(here);
     if (!repo) return fail("cannot tell which repository releases this library; pass --release-repo");
-    const defaults = basesFor(repo);
     try {
-      release = latestRelease(repo, {
-        releases: values["release-base"] ?? defaults.releases,
-        raw: values["raw-base"] ?? defaults.raw,
-      });
+      release = latestRelease(repo, values["release-base"] ?? releasesOf(repo));
     } catch (error) {
       return fail((error as Error).message);
     }

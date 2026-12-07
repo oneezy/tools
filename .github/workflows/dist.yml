@@ -1,13 +1,14 @@
-# dist: the built plugins committed at the root (dist/plugins, dist/hermes, .claude-plugin/marketplace.json) are what a
-# fresh build of this commit writes. Every harness installs those files straight from this repository, so a stale or
-# hand-edited copy would ship. On Linux, about two minutes, beside the other checks.
+# dist: the built plugins committed at the root (dist/plugins, dist/hermes, and the Claude and Codex catalogs,
+# .claude-plugin/marketplace.json and .agents/plugins/marketplace.json) are what a fresh build of this commit writes.
+# Every harness installs those files straight from this repository, so a stale or hand-edited copy would ship. On
+# Linux, about two minutes, beside the other checks.
 #
 #   - A pull request into dev: automerge.yml calls this workflow when the pull request touches the skills, Skills Sync
 #     or the built files, and merges nothing while it is red.
 #   - A pull request into main (a release): run here, since a push to dev needs no pull request and so no check.
 #
-# The fix for a red run is always the same: `pnpm --filter @oneezy/skills build` at the root, then commit dist/ and
-# .claude-plugin/ with the change.
+# The fix for a red run is always the same: `pnpm --filter @oneezy/skills build` at the root, then commit dist/,
+# .claude-plugin/ and .agents/plugins/ with the change.
 name: dist
 
 on:
@@ -19,6 +20,7 @@ on:
       - packages/skills-sync/**
       - dist/**
       - .claude-plugin/**
+      - .agents/plugins/**
       - .github/workflows/dist.yml
 
 permissions: {}
@@ -48,6 +50,6 @@ jobs:
           vp install --frozen-lockfile
           pnpm --filter @oneezy/skills-sync build
           if ! pnpm --filter @oneezy/skills build:check; then
-            echo "::error title=dist is stale::Run 'pnpm --filter @oneezy/skills build' at the repo root and commit dist/ and .claude-plugin/ with this change."
+            echo "::error title=dist is stale::Run 'pnpm --filter @oneezy/skills build' at the repo root and commit dist/, .claude-plugin/ and .agents/plugins/ with this change."
             exit 1
           fi

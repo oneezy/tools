@@ -6,7 +6,7 @@ metadata:
   internal: true
 ---
 
-Justin's skills live in one library, `packages/skills` in oneezy/tools. Each release is published through oneezy/skills, a generated mirror nobody edits, and every harness installs the latest release. So a change always lands in the library first, and each harness follows the release.
+Justin's skills live in one library, `packages/skills` in oneezy/tools. Each release is cut in oneezy/tools, and every harness installs the latest release. So a change always lands in the library first, and each harness follows the release.
 
 ## Run the tool
 
@@ -56,7 +56,7 @@ A `<source>` is a source id from `skills-sync.json`; Matt Pocock's skills are `m
 The ChatGPT line, for Justin to type in a ChatGPT chat:
 
 ```
-@oneezy-skills update my ChatGPT plugins to the latest oneezy/skills release
+@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release
 ```
 
 Inside ChatGPT no script runs. There, sync, update and missing-skill requests all follow `references/chatgpt-update.md`. "What is installed" or "am I done" runs its steps 1 to 4 and 7 with no writes. For a library change, tell Justin to say the same words in Claude Code or Codex, then type the ChatGPT line here once that release is out.

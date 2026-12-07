@@ -17,7 +17,7 @@ pull request's head; reads files and git, and leaves both as they are.
   --npm-versions   the output of \`npm view @oneezy/skills-sync versions --json\`
   --release-json   the release.json of the library's latest release
   --release-repo   the library's release repository, handed to the skill name check
-  --release-base <url>, --raw-base <url>   handed to the skill name check (tests)
+  --release-base <url>   handed to the skill name check (tests)
 
 Versions: Skills Sync source (packages/skills-sync/src) changed at a version npm already has, or authored skills
 (packages/skills/skills) changed at the library version the latest release carries; and each package's two version
@@ -153,7 +153,6 @@ function main(argv: string[]): number {
       "release-json": { type: "string" },
       "release-repo": { type: "string" },
       "release-base": { type: "string" },
-      "raw-base": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -165,7 +164,7 @@ function main(argv: string[]): number {
     process.stderr.write(`${USAGE}\n`);
     return 2;
   }
-  const checkArgs = (["release-repo", "release-base", "raw-base"] as const).flatMap((name) =>
+  const checkArgs = (["release-repo", "release-base"] as const).flatMap((name) =>
     values[name] ? [`--${name}`, values[name]] : [],
   );
 

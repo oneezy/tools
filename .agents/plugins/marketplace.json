@@ -1,0 +1,58 @@
+{
+  "name": "oneezy-skills",
+  "interface": {
+    "displayName": "oneezy/skills"
+  },
+  "plugins": [
+    {
+      "name": "oneezy",
+      "source": "./dist/plugins/oneezy",
+      "description": "Justin's own skills: agents, apps, ask-oneezy, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "matt-pocock",
+      "source": "./dist/plugins/matt-pocock",
+      "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "pstack",
+      "source": "./dist/plugins/pstack",
+      "description": "Lauren Tan's PStack skills from cursor/plugins (pstack/), with tdd and teach as pstack-tdd and pstack-teach.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "diagram-design",
+      "source": "./dist/plugins/diagram-design",
+      "description": "Cathryn Lavery's diagram-design skill from cathrynlavery/diagram-design: 42 editorial diagram types as HTML/SVG.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "frontend-design",
+      "source": "./dist/plugins/frontend-design",
+      "description": "Anthropic's frontend-design skill from anthropics/skills: distinctive UI that avoids the generic AI look.",
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_USE"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
