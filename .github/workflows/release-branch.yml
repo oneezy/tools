@@ -1,0 +1,42 @@
+# release-branch: deletes a release branch once its promotion pull request into main closes, merged or not.
+# /oneezy-git merge release promotes from release/<sha>, a branch cut at the dev commit it releases, so a merge into dev
+# during the release leaves the promotion's head and checks alone. Cloud agent sessions cannot delete a branch, so this
+# workflow does it.
+#
+# Only a pull request into main whose head is a branch of this repository named release/<hex sha> (7 to 40 digits);
+# dev, main and every other branch are never named in a request. A branch already gone is fine.
+name: release-branch
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  delete:
+    if: github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.event.pull_request.head.ref, 'release/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # through the environment, never inline: a branch name is text a pusher chose
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [[ ! "$BRANCH" =~ ^release/[0-9a-f]{7,40}$ ]]; then
+            echo "::notice title=release branch kept::$BRANCH is not named release/<sha>; nothing deleted"
+            exit 0
+          fi
+          err="$RUNNER_TEMP/delete.err"
+          if gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" 2> "$err"; then
+            echo "deleted $BRANCH"
+          elif grep -q 'Reference does not exist' "$err"; then
+            echo "$BRANCH was already deleted"
+          else
+            cat "$err" >&2
+            exit 1
+          fi
