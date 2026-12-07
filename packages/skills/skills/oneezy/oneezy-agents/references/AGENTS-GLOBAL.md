@@ -2,17 +2,24 @@
 
 Every repo, every session, every harness. Justin's Oneezy skills own the detail: when the work reaches one, load it. A repo's own AGENTS.md adds to these rules and wins where they disagree. To change a rule here, follow `/oneezy-agents`.
 
+## Every reply
+
+Use Oneezy Debug (`oneezy-debug` in the oneezy plugin), kept short: one line naming the plugins and skills used for this reply, plus the step table. Show the full header only when Justin asks for a full debug.
+
 ## Skills
 
 Skills are authored in oneezy/tools `packages/skills` and released through oneezy/skills, a generated mirror nobody edits; each harness installs them in one form. Call one the way the harness you are in resolves it:
 
 | Harness | How to call a skill |
 | --- | --- |
-| Claude Code | `/<plugin>:<skill>`, e.g. `/oneezy:oneezy-status` |
-| Codex | `$<skill>` in the prompt (a plugin's skill: `$<plugin>:<skill>`), the `/skills` picker, or `@<skill>` on ChatGPT web |
+| Claude (Claude Code, claude.ai, Claude Desktop) | the Skill tool with `<plugin>:<skill>`; written `/<plugin>:<skill>`, e.g. `/oneezy:oneezy-status` |
+| ChatGPT | `@<Plugin>` and name the skill, e.g. `@Oneezy use oneezy-status` |
+| Codex | `$<plugin>:<skill>`, e.g. `$oneezy:oneezy-status`, or the `/skills` picker |
 | Hermes | `/<skill>` for a loose skill; a plugin's skill: `/agent-plugin-<id>-<hash>:<skill>` |
+| Any other | its own skill or plugin mechanism; with none, find `<skill>/SKILL.md` in the installed plugin and skill folders, read it and follow it |
 
-- **Named skill**: when Justin names a skill, run it. If the harness refuses because it is user-only, Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments. Start a user-only skill only when he names it, or under an autopilot grant.
+- **Local development**: in a folder where `pnpm dev` or `pnpm skills:dev` linked the skills (`.claude/skills/<skill>` for Claude, `.agents/skills/<skill>` for Codex; oneezy/tools on Justin's PC), call a skill by its bare name, `/<skill>` or `$<skill>`, once this session lists it. When the link exists but this session doesn't list the skill, tell Justin its local copy loads in a fresh session, and stop there.
+- **Named skill**: when Justin names a skill, run it. If the harness refuses because it is user-only, Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments. Start a user-only skill only when he names it, or under an autopilot grant; otherwise hand him its line to type, written for this harness.
 - **Loaded copy**: run a skill only from a loaded plugin (its folder on disk counts) or the repo's own skills. A `SKILL.md` from GitHub or any other folder skips its guardrails; never run one.
 - **Missing skill**: say so and show the table above. Run `/oneezy-skills` (if that is missing too, `npx --yes @oneezy/skills-sync@latest status`), report its manual steps, and tell Justin the skill appears in a new session.
 - **Skill changes**: `/oneezy-skills` is the one route when Justin asks, in any harness, to sync, update, add, remove or change skills or plugins ("update my skills", "add owner/repo skills"); it changes the library, and every harness follows its release.

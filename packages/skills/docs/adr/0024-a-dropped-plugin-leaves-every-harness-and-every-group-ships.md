@@ -1,6 +1,6 @@
 # ADR-0024: A dropped plugin leaves every harness, and every group ships in exactly one plugin
 
-Date: 2026-12-05. Status: accepted. Decided in the Tools thread on Justin's plugin screenshots: Trident, gone from the library since 0.53.0, was still on his ChatGPT account; the `dev` skills never shipped; he expects `/dev-loop-1`, `/oneezy-status` and `/play-hi` all from the one `@oneezy` plugin, and exactly one copy of each library plugin anywhere, with no leftovers (12-05).
+Date: 2026-12-05. Status: accepted; ADR-0026 later retired the `play` group, so oneezy takes `oneezy` and `dev`. Decided in the Tools thread on Justin's plugin screenshots: Trident, gone from the library since 0.53.0, was still on his ChatGPT account; the `dev` skills never shipped; he expects `/dev-loop-1`, `/oneezy-status` and `/play-hi` all from the one `@oneezy` plugin, and exactly one copy of each library plugin anywhere, with no leftovers (12-05).
 
 ## Context
 
@@ -21,6 +21,6 @@ A group under `skills/` shipped only when a plugin in `skills-sync.json` shared 
 
 ## Consequences
 
-- Folding a plugin into another makes the old one dropped: when Play joined oneezy, every harness removes `play`, and instructions that load `play:play-agents` must say `oneezy:play-agents` (Codex `$oneezy:play-agents`, ChatGPT `@Oneezy`).
+- Folding a plugin into another makes the old one dropped: when Play joined oneezy, every harness removes `play`, and instructions that load `play:play-agents` must say `oneezy:play-agents` (Codex `$oneezy:play-agents`, ChatGPT `@Oneezy`). ADR-0025 later retired `play-agents`: the session start loads `oneezy:oneezy-agents`.
 - A ChatGPT row OpenAI refuses to delete stays listed by `status`; uninstalling it keeps it from loading.
 - The ChatGPT update a release brings runs the procedure installed before it, so dropped plugins are handled from the run after the one that installs this procedure.

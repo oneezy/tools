@@ -282,7 +282,7 @@ function libraryNames(dir: string): { names: Names; version: string | null; grou
   const names: Names = {};
   const groups = new Map<string, string>();
   for (const [id, plugin] of Object.entries(config.plugins)) {
-    // one plugin can take several groups (oneezy takes oneezy, play and dev)
+    // one plugin can take several groups (oneezy takes oneezy and dev)
     const taken = plugin.group === undefined ? [] : [plugin.group].flat();
     if (taken.length) {
       names[id] = sorted(

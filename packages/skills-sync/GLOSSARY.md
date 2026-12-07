@@ -163,7 +163,7 @@ The one managed block `sync` writes into a Harness's global instructions file (`
 _Avoid_: entrypoint (the per-library manifest, retired in 0.15.0), instructions block, brain block (its old id)
 
 **Shared text**:
-Retired in 0.16.0: `SHARED.md` at the root of the Library, which 0.12.0 to 0.15.0 wrote as the Global block. Justin's rules are now `skills/oneezy/agents.md`, loaded by `/oneezy-agents`; the tool reads no text from the Library for the block.
+Retired in 0.16.0: `SHARED.md` at the root of the Library, which 0.12.0 to 0.15.0 wrote as the Global block. Justin's rules are now his Google Doc, loaded by `/oneezy-agents` (with its `references/AGENTS-GLOBAL.md` snapshot when the Doc can't be read; ADR-0025 in the library); the tool reads no text from the Library for the block.
 _Avoid_: brain routing (its Brain section replaced the retired `brain-routing.md`), shared instructions file
 
 **Stamp**:

@@ -22,7 +22,7 @@ AGENTS-GLOBAL already covers the harness's invocation form, a missing or refused
 
 A **flow** is a path through several skills that one kind of work travels.
 
-1. **Start a session.** His start instructions load `/play-agents`, which reads his Google Doc, and `/oneezy-agents`, which loads his global rules. A reload runs them again.
+1. **Start a session.** His start instructions load `/oneezy-agents`, which reads his rules from his Google Doc, or from its snapshot when the Doc can't be read. A reload runs it again.
 2. **Ship work: idea to merged.** Most work travels this one.
    1. **Shape** it with Matt's flow (`/ask-matt`): a foggy effort through `/wayfinder`, a buildable one through `/to-spec` and `/to-tickets`. `/oneezy-naming` titles every ticket, branch, commit and pull request.
    2. **Build** it. A component, utility, route, remote function or state module: `/oneezy-component`, which plans in the chat and builds after his A. Other code: Matt's `/implement`.
@@ -39,7 +39,7 @@ A **flow** is a path through several skills that one kind of work travels.
 
 | Skill | Starts | Reach for it when |
 |---|---|---|
-| `/oneezy-agents` | agent | session start; "how do I work"; changing a global rule |
+| `/oneezy-agents` | agent | session start; reload my instructions; "how do I work"; changing a global rule |
 | `/oneezy-apps` | Justin | apps and CLIs on his Windows PC and its WSL: what is installed, updates, installs |
 | `/oneezy-brain` | agent | remember this, today's agenda, an ID, mark done, update memory or context |
 | `/oneezy-component` | agent | add, change, move or remove a component, utility, route, remote function or state module |
@@ -54,7 +54,7 @@ A **flow** is a path through several skills that one kind of work travels.
 | `/oneezy-status` | agent | a read-only report on a branch or pull request, a skills sync, or the Brain agenda |
 | `/oneezy-task-manager` | Justin | set up or repair a repo's GitHub backlog, board and roadmap |
 
-Besides `/play-agents`, this plugin holds his playground (`play-*`, skills he is trying out) and his dev skills (`dev-*`); route to one only when he names it.
+This plugin also holds his dev skills (`dev-*`), the playground where he tries a skill out; route to one only when he names it.
 
 ## Reply
 
