@@ -1,0 +1,26 @@
+{
+  "name": "frontend-design",
+  "description": "Anthropic's frontend-design skill from anthropics/skills: distinctive UI that avoids the generic AI look.",
+  "author": {
+    "name": "anthropics",
+    "url": "https://github.com/anthropics"
+  },
+  "homepage": "https://github.com/oneezy/skills",
+  "repository": "https://github.com/anthropics/skills",
+  "keywords": [
+    "skills",
+    "frontend-design",
+    "anthropic"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Frontend Design",
+    "shortDescription": "Anthropic's frontend-design",
+    "longDescription": "Anthropic's frontend-design skill from anthropics/skills: distinctive UI that avoids the generic AI look.",
+    "developerName": "oneezy",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive"
+    ]
+  }
+}

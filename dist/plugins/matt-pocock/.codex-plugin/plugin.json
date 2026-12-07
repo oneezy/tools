@@ -1,0 +1,27 @@
+{
+  "name": "matt-pocock",
+  "version": "1.3.2",
+  "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+  "author": {
+    "name": "mattpocock",
+    "url": "https://github.com/mattpocock"
+  },
+  "homepage": "https://github.com/oneezy/skills",
+  "repository": "https://github.com/mattpocock/skills",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "matt-pocock"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Matt Pocock",
+    "shortDescription": "Matt Pocock's skills from",
+    "longDescription": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+    "developerName": "oneezy",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive"
+    ]
+  }
+}

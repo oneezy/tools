@@ -416,9 +416,10 @@ function lineFindings(text: string, release: Release): Omit<Finding, "file" | "l
   return found;
 }
 
-const GENERATED = /(^|\/)\.(claude|agents)\/skills\//;
+/** Linked skills, and the plugins a workspace builds at its root: copies of a source that is searched itself. */
+const GENERATED = /(^|\/)\.(claude|agents)\/skills\/|^dist\/(plugins|hermes)\//;
 
-/** Each Markdown file git knows in a repository (tracked or new, never ignored), searched line by line. */
+/** Each Markdown file git knows in a repository (tracked or new, never ignored or generated), searched line by line. */
 function scanRepo(dir: string, release: Release): RepoReport {
   const top = git(dir, "rev-parse", "--show-toplevel");
   if (!top) return { path: path.resolve(dir), origin: null, findings: [], error: "not a git repository" };

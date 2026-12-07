@@ -17,5 +17,12 @@ __pycache__/
 # pnpm workspace
 node_modules/
 dist/
-# the built Claude Code catalog; ignored beside dist/ until both are committed (#320)
-/.claude-plugin/
+# The built plugins are committed (AGENTS.md, Agent skills). Only the build writes them:
+# pnpm --filter @oneezy/skills build
+!/dist/
+/dist/*
+!/dist/plugins/
+!/dist/hermes/
+# whatever a skill ships, even a name ignored above
+!/dist/plugins/**
+!/dist/hermes/**

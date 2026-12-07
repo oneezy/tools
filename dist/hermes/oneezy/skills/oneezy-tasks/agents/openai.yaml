@@ -1,0 +1,6 @@
+interface:
+  display_name: "Oneezy Tasks"
+  short_description: "Run a GitHub project: set up, update, estimate, what next"
+  default_prompt: "Use oneezy-tasks to tell me what to do next in this repository."
+policy:
+  allow_implicit_invocation: false
