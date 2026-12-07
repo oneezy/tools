@@ -3,7 +3,7 @@
   "private": true,
   "description": "Justin's tools as one pnpm workspace: Vite Plus runs build, test, check and dev across packages and serves the app that has a dev server.",
   "scripts": {
-    "task-manager": "node packages/skills/skills/oneezy/oneezy-task-manager/scripts/main.ts",
+    "task-manager": "node packages/skills/skills/oneezy/oneezy-tasks/scripts/main.ts",
     "skills": "vp run --cache @oneezy/skills-sync#build && pnpm --filter @oneezy/skills dev",
     "skills:watch": "pnpm skills",
     "skills:dev": "vp run --cache @oneezy/skills-sync#build && pnpm --filter @oneezy/skills restore && pnpm --filter @oneezy/skills develop",

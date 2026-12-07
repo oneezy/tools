@@ -12,7 +12,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node ../skills/skills/oneezy/oneezy-task-manager/scripts/main.ts",
+    "start": "node ../skills/skills/oneezy/oneezy-tasks/scripts/main.ts",
     "check": "tsc -p tsconfig.json",
     "test": "pnpm check && vp test run",
     "test:legacy": "node ../../scripts/git-bash.mjs scripts/status.test.sh"

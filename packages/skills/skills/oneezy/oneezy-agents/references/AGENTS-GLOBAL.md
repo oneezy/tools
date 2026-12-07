@@ -99,19 +99,19 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 
 ## Git
 
-- **Landing, merging, promoting `main`**: `/oneezy-merge`, when Justin asks ("oneezy merge to dev", "release", "dev and main"). `main` changes only through `/oneezy-merge` or a repo's own documented landing workflow.
-- **Release needed**: when landed work reaches Justin's harnesses or the cloud only through a release (a skill or Skills Sync change), tell him and give him the line to type, `/oneezy-merge release`. That line alone runs the whole release.
+- **Landing, merging, promoting `main`**: `/oneezy-git`, when Justin asks ("oneezy git merge to dev", "merge release", "merge dev and main"). `main` changes only through `/oneezy-git` or a repo's own documented landing workflow.
+- **Release needed**: when landed work reaches Justin's harnesses or the cloud only through a release (a skill or Skills Sync change), tell him and give him the line to type, `/oneezy-git merge release`. That line alone runs the whole release.
 - **Integration branch**: `next` when the repo's origin has one, else `dev`. Cut new branches and worktrees from it, up to date; inside an autopilot run, from the autopilot branch; in a repo with neither, from the default branch.
 - **Git writes by reach**: Justin's ask for the work covers its feature branch and its landing in the integration branch: commit, push, and open a ready pull request into it, which lands once checks are green. Open it as a draft when he asked to see the work first. `main` and any `--force` wait for his typed yes in this session; branch and tag deletions follow **Branch deletion**. Read-only git runs freely. A skill Justin runs carries the git permissions its `SKILL.md` states; an autopilot grant covers its run.
-- **Branch deletion**: ask Justin every time, unless he already said yes: `/oneezy-merge into <branch>` deletes the branch it landed, an autopilot grant deletes landed ticket branches, the daily cleanup workflow deletes merged ones on GitHub, and the session start deletes local ones already on the integration branch. `main`, `dev`, `next`, `*-keep`, `research/*` and `prototype/*` branches are kept forever.
+- **Branch deletion**: ask Justin every time, unless he already said yes: `/oneezy-git merge into <branch>` deletes the branch it landed, an autopilot grant deletes landed ticket branches, the daily cleanup workflow deletes merged ones on GitHub, and the session start deletes local ones already on the integration branch. `main`, `dev`, `next`, `*-keep`, `research/*` and `prototype/*` branches are kept forever.
 - **Session start** on Justin's machines (the Skills Sync hook) syncs the skills in the background, keeps `main`, `dev` and `next` current in the session's repo and the repos beside it, keeps a clean main folder on the integration branch, installs packages where a lockfile changed, deletes local branches whose work landed (each tip kept in `.git/oneezy-deleted-branches.log`), and warns when the repo names a skill the latest release dropped or renamed. It never moves a folder off a feature branch or tracked changes; untracked files come along. Its lines open the session: act on each `warning:` line.
 - **Stash** only with a message (`git stash push -m "<why>"`), or make a WIP commit.
 - **Preview URLs**: after a push, give Justin the preview URLs it produced.
 
 ## Autopilot
 
-- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** cut from the integration branch and named with `/oneezy-naming`. Ticket branches are cut from it and land back in it. It reaches the integration branch only through Justin's own `/oneezy-merge into <integration branch>`.
-- An **autopilot grant** in the run's starting prompt, naming its autopilot branch, counts as Justin's ask for every agent in the run. Each may run `/implement` and `/oneezy-merge into <autopilot branch>` from the loaded plugin, commit, push, open pull requests, close the landed ticket and delete its ticket branch. Changes outside the repo wait until the autopilot branch lands in the integration branch.
+- An **autopilot run** builds one spec's tickets with no human in the loop, on an **autopilot branch** cut from the integration branch and named with `/oneezy-naming`. Ticket branches are cut from it and land back in it. It reaches the integration branch only through Justin's own `/oneezy-git merge into <integration branch>`.
+- An **autopilot grant** in the run's starting prompt, naming its autopilot branch, counts as Justin's ask for every agent in the run. Each may run `/implement` and `/oneezy-git merge into <autopilot branch>` from the loaded plugin, commit, push, open pull requests, close the landed ticket and delete its ticket branch. Changes outside the repo wait until the autopilot branch lands in the integration branch.
 
 ## Names
 
@@ -139,7 +139,7 @@ Skills are authored in oneezy/tools `packages/skills` and released through oneez
 ## Code
 
 - **Monorepo root**: in a monorepo, work from the repo root and reach an app or package with the package manager's filter (`pnpm --filter <name>`). Never `cd` into one: the root is where `AGENTS.md`, `GLOSSARY-MAP.md`, the glossaries, the ADRs and `CODING_STANDARDS.md` are read from.
-- **Design first**: design every module (a command, a skill's script, a component) with Matt Pocock's `/codebase-design`, a deep module that passes its deletion test. Before a component, utility, route or remote function is created or changed, show Justin the plan as a chat reply with `/oneezy-component`, never as a file, and wait for his yes.
+- **Design first**: design every module (a command, a skill's script, a component) with Matt Pocock's `/codebase-design`, a deep module that passes its deletion test. Before a component, utility, route or remote function is created or changed, show Justin the plan as a chat reply with `/oneezy-code`, never as a file, and wait for his yes.
 - **One owner per meaning**: a rule, a template or a script lives in one place, and whatever else needs it calls the owner. A skill invokes the skill that owns a meaning; code imports from the package that owns the behaviour.
 - **Script first**: when a script can get the answer (a static check, a search, a diff), get it from the script, then let agents decide and act on its result. A list a script needs (plugins, skills, repos) comes from the data that owns it, never written out by hand.
 - **Scripts**:

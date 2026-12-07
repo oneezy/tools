@@ -1,16 +1,14 @@
----
-name: oneezy-estimate
-description: "Estimate the current repo's GitHub project: Estimate, Priority and Type on every unsized issue, open or closed, one comment each. Run by the task-manager workflow after issues open, or by hand to backfill a repo."
-disable-model-invocation: true
----
+# Estimate
 
-An **AFK** run: no questions, no waiting, no human in the loop. Justin never edits the board, so this skill is the only thing that sets Estimate, Priority and Type. Every write goes through `scripts/set.sh`, which refuses anything outside the rules below and names the rule it applied.
+Size the target repo's GitHub project: Estimate, Priority and Type on every unsized issue, open or closed, one comment each. The task-manager workflow runs this after issues open; Justin runs it with `/oneezy-tasks estimate` to backfill a repo.
+
+An **AFK** run: no questions, no waiting, no human in the loop. Justin never edits the board, so this job is the only thing that sets Estimate, Priority and Type. Every write goes through the skill's `scripts/set.sh`, which refuses anything outside the rules below and names the rule it applied.
 
 The whole backlog is in context on every run, so each size is **relative** to its neighbours, never absolute: a 3 is smaller than every 5 on the board.
 
 ## Steps
 
-1. **Load the backlog.** Run `scripts/backlog.sh` (beside this file) from the repo clone. It prints the project first, then one JSON line per issue on the board, open or closed. `gh` needs a token that can reach the project: in CI that is `PROJECT_PAT`, a classic PAT with `project` and `repo`. Done when every line is read.
+1. **Load the backlog.** Run the skill's `scripts/backlog.sh` from the repo clone. It prints the project first, then one JSON line per issue on the board, open or closed. `gh` needs a token that can reach the project: in CI that is `PROJECT_PAT`, a classic PAT with `project` and `repo`. Done when every line is read.
 2. **List the work.** Write two lists in your reply:
    - **Unsized**: issues with no Estimate, open or closed, in any Status, except `wayfinder:map` and `phase` issues. A closed issue is sized from what was done.
    - **Re-rank**: issues in Todo or Next Up whose Priority no longer fits their rank against the rest of the backlog.

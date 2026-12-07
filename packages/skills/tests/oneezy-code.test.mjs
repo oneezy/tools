@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const exists = (name) => fs.existsSync(path.join(root, name));
-const home = "skills/oneezy/oneezy-component";
+const home = "skills/oneezy/oneezy-code";
 const skill = read(`${home}/SKILL.md`);
 const reply = read(`${home}/references/examples/plan-reply.md`);
 
@@ -61,7 +61,7 @@ function countLine(files) {
   return [n("✏️"), n("❓"), ...(files["🗑️"] ? [n("🗑️")] : [])].join("  ");
 }
 
-test("oneezy-component is model-invoked, project-agnostic, and designs with codebase-design", () => {
+test("oneezy-code is model-invoked, project-agnostic, and designs with codebase-design", () => {
   assert.doesNotMatch(skill, /disable-model-invocation/);
   assert.doesNotMatch(skill, /Trident|tridentcubed|packages\/ui|apps\/app|apps\/site|component-plans\.md|saveRows/);
   assert.doesNotMatch(skill, /references\/capabilities|flow\.yaml/);

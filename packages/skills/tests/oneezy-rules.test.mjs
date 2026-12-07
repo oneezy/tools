@@ -101,12 +101,12 @@ test("Justin's rules land work on the integration branch, next where origin has 
   const rules = read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md");
   assert.match(rules, /\*\*Integration branch\*\*: `next` when the repo's origin has one, else `dev`/);
   assert.match(rules, /autopilot branch\*\* cut from the integration branch/);
-  assert.match(rules, /reaches the integration branch only through Justin's own `\/oneezy-merge into <integration branch>`/);
+  assert.match(rules, /reaches the integration branch only through Justin's own `\/oneezy-git merge into <integration branch>`/);
   assert.doesNotMatch(rules, /cut from `dev`|merge to `dev`|lands in `dev`/);
 });
 
 test("skills only Justin starts stay user-only in every harness", () => {
-  for (const name of ["ask-oneezy", "oneezy-apps", "oneezy-estimate", "oneezy-merge", "oneezy-remote", "oneezy-task-manager"]) {
+  for (const name of ["ask-oneezy", "oneezy-apps", "oneezy-git", "oneezy-remote", "oneezy-tasks"]) {
     assert.match(read(`skills/oneezy/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
     assert.match(read(`skills/oneezy/${name}/agents/openai.yaml`), /allow_implicit_invocation: false/, name);
   }
@@ -134,7 +134,7 @@ test("every meeting type the menu offers has its template, and Brain evidence co
 });
 
 test("an Estimate is write-once and Priority freezes at In Progress", () => {
-  const estimate = read("skills/oneezy/oneezy-estimate/SKILL.md");
+  const estimate = read("skills/oneezy/oneezy-tasks/references/estimate.md");
   assert.match(estimate, /Estimate is \*\*write-once\*\*/);
   assert.match(estimate, /In Progress and later are frozen/);
 });
@@ -165,22 +165,22 @@ test("the report shapes have one owner: oneezy-status holds the manual steps, an
   const sync = read("skills/oneezy/oneezy-status/references/skills-sync.md");
   assert.match(sync, /No manual steps open\./);
   assert.match(read("skills/oneezy/oneezy-skills/SKILL.md"), /end with `\/oneezy-status` in Skills Sync mode/);
-  assert.match(read("skills/oneezy/oneezy-merge/SKILL.md"), /run `\/oneezy-status` exactly once/);
-  assert.match(read("skills/oneezy/oneezy-merge/SKILL.md"), /the skill name check's counts and `\/oneezy-migrate`'s report/);
+  assert.match(read("skills/oneezy/oneezy-git/SKILL.md"), /run `\/oneezy-status` exactly once/);
+  assert.match(read("skills/oneezy/oneezy-git/SKILL.md"), /the skill name check's counts and `\/oneezy-migrate`'s report/);
   assert.match(read("skills/oneezy/oneezy-status/STATUS.md"), /\*\*Release skill names\*\*: .*\*\*Skill names\*\* line .*shaped by `references\/skills-sync\.md`/);
   assert.match(sync, /^## Skill names$/m);
   assert.match(read("skills/oneezy/oneezy-brain/SKILL.md"), /report it with `\/oneezy-status` in Brain mode/);
 });
 
 test("release all lists every repo the account reaches and promotes one Justin does not own only when he names it", () => {
-  const release = read("skills/oneezy/oneezy-merge/references/release.md");
+  const release = read("skills/oneezy/oneezy-git/references/release.md");
   assert.match(release, /affiliation=owner,organization_member,collaborator/);
   assert.match(release, /A repo he collaborates on without owning it, or a repo whose `AGENTS\.md` keeps `main` for Justin's own word \(layerdbiz\/tridentcubed\), is promoted only when his message names that repo/);
   assert.match(release, /Wait for Justin's yes in this session before touching any repo; anything but a yes is a no\./);
 });
 
 test("merge reads a release before Trident's next move, and a commit subject carries its ticket number", () => {
-  const merge = read("skills/oneezy/oneezy-merge/SKILL.md");
+  const merge = read("skills/oneezy/oneezy-git/SKILL.md");
   const row = (mode) => merge.indexOf(`| ${mode} |`);
   assert.ok(row("release all") < row("release") && row("release") < row("next move") && row("next move") < row("land") && row("land") < row("open"));
   assert.match(merge, /a subject named with `\/oneezy-naming` that carries the ticket number/);

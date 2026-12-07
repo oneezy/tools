@@ -11,7 +11,7 @@
 - The copied `library.yml` assumes committed generated Plugins/catalogs, standalone paths and the published Skills Sync CLI. The workspace package currently generates ignored output and uses its workspace dependency. This mismatch needs an explicit migration design.
 - The nested `task-manager.yml` calls `oneezy/tools/.github/workflows/task-manager.yml@main`; the root file is the reusable implementation. They are not interchangeable duplicates.
 - Both trees contain `actions/skills-sync-cli/action.yml`. Their executable content differs: the root copy disables setup-node's package-manager cache, while the nested copy does not. Consolidation must preserve the workspace-compatible behavior.
-- The copied `oneezy-merge` skill describes Git merge/promotion and delegates package publication to repository workflows or a release skill. A successful merge/promotion alone does not prove skill plugin distribution from tools is configured.
+- The copied merge skill (now `oneezy-git`) describes Git merge/promotion and delegates package publication to repository workflows or a release skill. A successful merge/promotion alone does not prove skill plugin distribution from tools is configured.
 - `.github/scripts/release.mjs`, `run.sh`, `run-report.mjs` and their tests contain behavior needed by the imported release system. The workspace skills package test script currently names `tests/*.test.mjs` and the capability test, not the copied `.github/scripts/*.test.mjs` tests.
 
 ## Investigations to carry into the spec

@@ -23,17 +23,17 @@ Frontmatter, configuration ids, paths and URLs keep their native formats; the to
 
 ```json
 {
-  "id": "oneezy-merge",
+  "id": "oneezy-git",
   "kind": "own",
   "plugin": "oneezy",
   "source": null,
-  "path": "skills/oneezy/oneezy-merge",
+  "path": "skills/oneezy/oneezy-git",
   "modelInvocable": false,
   "invoke": {
-    "claude-code": "/oneezy-merge",
-    "claude-code-plugin": "/oneezy:oneezy-merge",
-    "codex": "$oneezy-merge",
-    "codex-plugin": "$oneezy:oneezy-merge"
+    "claude-code": "/oneezy-git",
+    "claude-code-plugin": "/oneezy:oneezy-git",
+    "codex": "$oneezy-git",
+    "codex-plugin": "$oneezy:oneezy-git"
   },
   "relationships": [
     { "token": "/oneezy-status", "id": "oneezy-status", "need": "required", "confidence": "confirmed", "when": "report" },
@@ -53,4 +53,4 @@ From the flow review (`docs/research/flow-review.md`) and Justin's third set of 
 - Code fences are exempt from the token rule: `@render`, `@sveltejs/kit` and the like inside a fenced block are code, not references.
 - In a multi-word backticked span (`/wayfinder Work through map #<map> …`) the first word is the token; the rest is argument text.
 - A path in another repository is written bare (Trident's `packages/ui/AGENTS.md` names a file this library does not hold); a bare path is never a token.
-- `need: mention` joins the taxonomy for a skill named as a boundary or as a thing never called (`/wayfinder` in `oneezy-brain`, `/oneezy-merge` in `oneezy-status`). `example` stays for a skill named only as an example.
+- `need: mention` joins the taxonomy for a skill named as a boundary or as a thing never called (`/wayfinder` in `oneezy-brain`, `/oneezy-git` in `oneezy-status`). `example` stays for a skill named only as an example.
