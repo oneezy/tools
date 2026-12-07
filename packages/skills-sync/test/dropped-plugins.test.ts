@@ -162,7 +162,8 @@ test("Codex: a dropped plugin its plugin list leaves out, still switched on in c
     ["trident@created-by-me-remote"],
   );
   const prompt = () => JSON.stringify(fakeCli(m, "codex", ["debug", "prompt-input"]).json);
-  assert.ok(prompt().includes(`${path.join(library, "skills", "oneezy-app-route")}`), prompt());
+  const loads = (folder: string) => prompt().includes(JSON.stringify(folder).slice(1, -1));
+  assert.ok(loads(path.join(library, "skills", "oneezy-app-route")), prompt());
 
   const before = await cli(m, ["status", "--json"]);
   const codex = (
@@ -196,7 +197,7 @@ test("Codex: a dropped plugin its plugin list leaves out, still switched on in c
   });
   assert.equal(at(r, "Codex: plugin trident@created-by-me-remote")?.kind, "note");
   assert.ok(!fs.existsSync(library), "its cache copy is gone");
-  assert.ok(!prompt().includes(library), prompt());
+  assert.ok(!loads(library) && loads(account), prompt());
   const toml = fs.readFileSync(path.join(m.codexHome, "config.toml"), "utf8");
   assert.ok(!toml.includes('"trident@oneezy-skills"') && toml.includes('"trident@created-by-me-remote"'), toml);
   assert.ok(fs.existsSync(account), "the ChatGPT account's copy stays");
