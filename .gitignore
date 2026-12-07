@@ -17,8 +17,8 @@ __pycache__/
 # pnpm workspace
 node_modules/
 dist/
-# The built plugins are committed: every harness reads them from this repository (ADR-0021's last stage).
-# Skills Sync writes them (pnpm --filter @oneezy/skills build); never edit them by hand.
+# The built plugins are committed (AGENTS.md, Agent skills). Only the build writes them:
+# pnpm --filter @oneezy/skills build
 !/dist/
 /dist/*
 !/dist/plugins/
