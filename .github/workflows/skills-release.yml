@@ -1,0 +1,132 @@
+# skills-release: cuts release-<n> on oneezy/tools from every main commit that changes a built plugin, with the same
+# release.json (schema 3) and one archive per plugin as oneezy/skills' library.yml release job. On Linux, beside
+# publish-skills-sync.yml and never after it: the archives come from the workspace's own Skills Sync, not npm.
+#
+#   - Runs on a push to main that touches dist/, the root catalog, or the library's config or lock, and by hand
+#     (workflow_dispatch) to retry.
+#   - The committed plugins must be a fresh build (`build:check`, as dist.yml checks every pull request), then
+#     `pnpm --filter @oneezy/skills artifacts` writes the archives and artifacts/releases.json under
+#     packages/skills/artifacts/ (ignored by git).
+#   - packages/skills/.github/scripts/release.mjs writes release.json against tools' own latest release-<n>, or the
+#     mirror's latest before tools has one. Numbers continue the mirror's: at least release-45 and the mirror's latest
+#     plus one. A push that changes no package releases nothing (a notice says why); a plugin whose version would go
+#     backwards fails the job and releases nothing.
+#   - skill-changes.json, the record of dropped and renamed skills, is a release asset beside release.json: the
+#     mirror's record at its release-44 (packages/skills/.github/mirror-skill-changes.json), then every skill the
+#     history of dist/plugins dropped or renamed. The full history is checked out for it.
+#   - The release is a draft until every asset is up, then published; a draft left by a failed run is deleted and
+#     redone. A published release is never edited or deleted here.
+#
+# Nothing reads these releases yet: every machine still syncs from oneezy/skills (DEFAULT_REPO in
+# packages/skills-sync/src/release.ts) until every harness switches to tools.
+#
+# The same plan without GitHub, from the repo root, with the two release.json files downloaded by hand:
+#
+#   pnpm --filter @oneezy/skills artifacts
+#   node packages/skills/.github/scripts/release.mjs packages/skills --plugins dist/plugins --first 45 \
+#     --mirror <oneezy/skills latest release.json> [--previous <oneezy/tools latest release.json>] \
+#     --changes packages/skills/.github/mirror-skill-changes.json --repo oneezy/tools --dry-run
+name: skills-release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - dist/**
+      - .claude-plugin/**
+      - packages/skills/skills-sync.json
+      - packages/skills/skills-sync.lock.json
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: skills-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MIRROR_REPO: oneezy/skills
+      ARTIFACTS: packages/skills/artifacts
+    steps:
+      # the whole history: skill-changes.json reads every commit that touched dist/plugins
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Vite Plus, then Node from .node-version and pnpm from packageManager (as vp env does on a PC)
+      - uses: voidzero-dev/setup-vp@v1.9.0
+        with:
+          version: 1.0.0
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+
+      - name: The committed plugins are a fresh build, then the archives
+        run: |
+          vp install --frozen-lockfile
+          pnpm --filter @oneezy/skills-sync build
+          if ! pnpm --filter @oneezy/skills build:check; then
+            echo "::error title=dist is stale::main's dist/ is not what this commit builds; nothing is released."
+            exit 1
+          fi
+          pnpm --filter @oneezy/skills artifacts
+
+      # tools' own latest release-<n>, if any, and the mirror's latest, which must be readable while it exists
+      - name: The previous releases
+        id: previous
+        run: |
+          dir="$RUNNER_TEMP/previous"
+          mkdir -p "$dir/own" "$dir/mirror"
+          own=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^release-[0-9]+$")) | ltrimstr("release-") | tonumber] | max // empty')
+          if [[ -n "$own" ]]; then
+            gh release download "release-$own" --pattern release.json --dir "$dir/own"
+            echo "own=$dir/own/release.json" >> "$GITHUB_OUTPUT"
+            echo "previous release: release-$own"
+          else
+            echo "no release on $GH_REPO yet"
+          fi
+          mirror=$(gh api "repos/$MIRROR_REPO/releases/latest" --jq .tag_name)
+          gh release download "$mirror" --repo "$MIRROR_REPO" --pattern release.json --dir "$dir/mirror"
+          echo "mirror=$dir/mirror/release.json" >> "$GITHUB_OUTPUT"
+          echo "mirror's latest release: $mirror"
+
+      - name: The release record
+        id: plan
+        env:
+          OWN: ${{ steps.previous.outputs.own }}
+          MIRROR: ${{ steps.previous.outputs.mirror }}
+        run: |
+          args=()
+          if [[ -n "$OWN" ]]; then args+=(--previous "$OWN"); fi
+          version=$(node -p "require('./packages/skills-sync/package.json').version")
+          node packages/skills/.github/scripts/release.mjs packages/skills --plugins dist/plugins "${args[@]}" \
+            --mirror "$MIRROR" --first 45 --changes packages/skills/.github/mirror-skill-changes.json \
+            --tool-version "$version" --repo "$GH_REPO"
+
+      - name: Publish the release
+        if: steps.plan.outputs.release == 'true'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          # a draft left by a failed run is not a release yet: delete it and start again
+          if gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null | grep -qx true; then
+            gh release delete "$TAG" --yes
+          fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" --notes-file "$ARTIFACTS/release-notes.md" \
+            "$ARTIFACTS"/*.zip "$ARTIFACTS/release.json" "$ARTIFACTS/skill-changes.json"
+          gh release edit "$TAG" --draft=false --latest
+          echo "::notice title=released::$TAG at $GITHUB_SHA, $(gh release view "$TAG" --json url --jq .url)"
+
+      - name: Nothing to release
+        if: steps.plan.outputs.release != 'true'
+        env:
+          REASON: ${{ steps.plan.outputs.reason }}
+        run: echo "::notice title=no release::$REASON"
