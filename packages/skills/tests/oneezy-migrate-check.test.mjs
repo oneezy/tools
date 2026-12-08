@@ -336,7 +336,8 @@ test('the check, migrate and the session start derive plugins, skills and reposi
   ];
   for (const file of files) {
     const text = readFileSync(join(root, file), 'utf8');
-    for (const plugin of plugins) assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${plugin}(?![\\w-])`, 'i'), `${file} names the ${plugin} plugin`);
+    // Case matters: a plugin id is lowercase, and "Matt 1.3.1" is the source's name as Justin says it.
+    for (const plugin of plugins) assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${plugin}(?![\\w-])`), `${file} names the ${plugin} plugin`);
     for (const skill of skills.filter((s) => s.includes('-')))
       assert.doesNotMatch(text, new RegExp(`(?<![\\w-])${skill}(?![\\w-])`), `${file} names the third-party skill ${skill}`);
     for (const skill of skills.filter((s) => !s.includes('-')))
