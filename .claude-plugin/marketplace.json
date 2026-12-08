@@ -11,8 +11,8 @@
       "description": "Justin's own skills: agents, apps, ask-oneezy, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out."
     },
     {
-      "name": "matt-pocock",
-      "source": "./dist/plugins/matt-pocock",
+      "name": "matt",
+      "source": "./dist/plugins/matt",
       "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned."
     },
     {

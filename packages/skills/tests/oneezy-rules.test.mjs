@@ -146,7 +146,7 @@ test("/ask-oneezy routes and hands over: a help question starts nothing, and Mat
   const router = read("skills/oneezy/ask-oneezy/SKILL.md");
   assert.match(router, /\*\*A help question starts nothing\.\*\*/);
   assert.match(router, /A \*\*Justin\*\* skill starts on his word, as AGENTS-GLOBAL's \*\*Named skill\*\* rule says: hand him its line and stop there/);
-  assert.match(router, /read `\/ask-matt` in the loaded matt-pocock plugin/);
+  assert.match(router, /read `\/ask-matt` in the loaded matt plugin/);
   assert.match(router, /for pstack's, `\/poteto-help`/);
   assert.match(router, /read that skill's `SKILL\.md` in the loaded plugin/);
   assert.match(read("skills/oneezy/oneezy-agents/references/AGENTS-GLOBAL.md"), /suggest Justin run `\/ask-oneezy`/);

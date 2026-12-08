@@ -15,8 +15,8 @@
       "category": "Developer Tools"
     },
     {
-      "name": "matt-pocock",
-      "source": "./dist/plugins/matt-pocock",
+      "name": "matt",
+      "source": "./dist/plugins/matt",
       "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
       "policy": {
         "installation": "AVAILABLE",
