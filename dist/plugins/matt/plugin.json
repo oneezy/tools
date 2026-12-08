@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "matt-pocock",
+  "name": "matt",
   "version": "1.3.2",
   "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
   "author": {
@@ -12,6 +12,7 @@
   "license": "MIT",
   "keywords": [
     "skills",
+    "matt",
     "matt-pocock"
   ],
   "extensions": {

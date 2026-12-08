@@ -1,5 +1,5 @@
 {
-  "name": "matt-pocock",
+  "name": "matt",
   "displayName": "Matt Pocock",
   "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
   "author": {
@@ -11,6 +11,7 @@
   "repository": "https://github.com/mattpocock/skills",
   "keywords": [
     "skills",
+    "matt",
     "matt-pocock"
   ]
 }

@@ -10,7 +10,7 @@ Justin doesn't remember every skill, so he asks. Answer with the skill or flow t
 - **Read before you route.** Before you say what a skill does, or that a step can be skipped, read that skill's `SKILL.md` in the loaded plugin. The lines here orient; where a skill disagrees with them, the skill wins.
 - **A help question starts nothing.** "Which skill…", "how do I…" gets the answer and the line to type, and Justin runs it.
 - **A work request runs the flow.** "Update my skills" sent with `/ask-oneezy`: put the flow's steps in your todo list and run each step's skill in order. A **Justin** skill starts on his word, as AGENTS-GLOBAL's **Named skill** rule says: hand him its line and stop there.
-- **Another library.** For Matt Pocock's skills, read `/ask-matt` in the loaded matt-pocock plugin and answer from its map; for pstack's, `/poteto-help`.
+- **Another library.** For Matt Pocock's skills, read `/ask-matt` in the loaded matt plugin and answer from its map; for pstack's, `/poteto-help`.
 
 ## Find what he needs
 

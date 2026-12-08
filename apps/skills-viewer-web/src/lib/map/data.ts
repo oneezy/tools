@@ -59,16 +59,7 @@ export interface MapData {
 }
 
 export const PALETTE_SIZE = 8;
-const LIBRARY_COLORS = [
-  "pstack",
-  "matt-pocock",
-  "oneezy",
-  "play",
-  "trident",
-  "diagram-design",
-  "frontend-design",
-  "dev",
-];
+const LIBRARY_COLORS = ["pstack", "matt", "oneezy", "play", "trident", "diagram-design", "frontend-design", "dev"];
 export function libraryColor(key: string): number {
   const known = LIBRARY_COLORS.indexOf(key);
   if (known >= 0) return known;

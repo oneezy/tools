@@ -4,7 +4,7 @@
     "name": "skills",
     "owner": "oneezy",
     "homepage": "https://github.com/oneezy/tools",
-    "version": "0.59.0"
+    "version": "0.60.0"
   },
   "generate": {
     "skills": true,
@@ -402,7 +402,7 @@
         "dev"
       ]
     },
-    "matt-pocock": {
+    "matt": {
       "displayName": "Matt Pocock",
       "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
       "source": "matt-pocock"
