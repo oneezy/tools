@@ -194,6 +194,49 @@ test('start opens a new chat in three passes: the date tab, the chat tab, then e
   assert.deepEqual([index.tableCellLocation.tableStartLocation.tabId, index.tableCellLocation.rowIndex, index.insertBelow], [HOME, 1, false], 'newest first');
 });
 
+test('a built tab matches its template: no stray borders, tables at the left margin', () => {
+  const files = {prompt: 'Which order should the tabs take?', message: 'Newest date first.'};
+  const flags = {bot: 'Claude', title: 'Order of the tabs', now: '2026-12-09T15:05:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, HOME).childTabs.unshift(emptyTab(doc, 't.date', '2026-12-09', HOME));
+  tab(doc.tabs, 't.date').childTabs = [emptyTab(doc, 't.chat', 'Order of the tabs (@9:05am)', 't.date')];
+  const {requests} = bots(doc, 'start', flags, files).out;
+
+  for (const id of ['t.chat', 't.date']) {
+    const pages = of(requests, 'updateDocumentStyle').filter((style) => style.tabId === id);
+    assert.deepEqual(pages.map((style) => style.documentStyle.documentFormat?.documentMode), ['PAGES', 'PAGELESS'], id);
+    const first = requests.findIndex((request) => request.updateDocumentStyle?.tabId === id);
+    const table = requests.findIndex((request) => request.insertTable?.location.tabId === id);
+    const last = requests.findLastIndex((request) => request.updateDocumentStyle?.tabId === id);
+    assert.ok(first < table && table < last, `${id}: pages, then tables, then pageless`);
+  }
+
+  const built = of(requests, 'updateTableCellStyle').filter((style) => ['t.chat', 't.date'].includes(style.tableRange.tableCellLocation.tableStartLocation.tabId));
+  assert.ok(built.length > 0);
+  for (const style of built) {
+    for (const side of ['borderTop', 'borderBottom', 'borderLeft', 'borderRight']) assert.ok(style.fields.split(',').includes(side), side);
+    assert.equal(style.tableCellStyle.borderLeft.width.magnitude, 0);
+    assert.equal(style.tableCellStyle.borderRight.width.magnitude, 0);
+  }
+
+  const reply = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message: 'Swirl.'}).out;
+  for (const style of of(reply.requests, 'updateTableCellStyle')) {
+    assert.equal(style.tableCellStyle.borderLeft.width.magnitude, 0, 'a new post has no side borders');
+  }
+});
+
+test('two bots of one app keep the emoji, and the one that did not start takes the next colour', () => {
+  const head = (requests) => of(requests, 'updateTextStyle').find((style) => style.textStyle.bold && style.textStyle.foregroundColor && style.textStyle.fontSize?.magnitude === 12);
+  const doc = post(fixture(), OPEN, 4, '✳️ Claude Tools (2026-12-08 @2:38pm):', 'Hi Claude Trident,', '', 'Barrels.');
+  tab(doc.tabs, OPEN).documentTab.body.content.findLast((element) => element.table).table.tableRows.splice(2);
+  const trident = bots(doc, 'reply', {bot: 'Claude Trident', chat: OPEN}, {message: 'A watcher.'}).out;
+  assert.match(written(trident.requests)[0], /^✳️ Claude Trident/);
+  assert.deepEqual(head(trident.requests).textStyle.foregroundColor, {color: {rgbColor: {red: 0, green: 0, blue: 1}}});
+
+  const claude = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message: 'Swirl.'}).out;
+  assert.deepEqual(head(claude.requests).textStyle.foregroundColor.color.rgbColor.green, 0.62352943, 'Claude beside Codex keeps green');
+});
+
 test('start on a day that has chats adds its tab and rows after them', () => {
   const files = {prompt: 'Which colour for Codex?', message: 'Orange.'};
   const flags = {bot: 'Claude', to: 'Codex', title: 'Colour for Codex', now: '2026-12-08T21:00:00Z'};
