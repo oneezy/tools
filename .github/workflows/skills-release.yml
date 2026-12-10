@@ -1,6 +1,7 @@
 # skills-release: cuts release-<n> of the skills library on oneezy/tools from every main commit that changes a built
-# plugin: release.json (schema 3) and one archive per plugin, which every machine's Skills Sync reads. On Linux, beside
-# publish-skills-sync.yml and never after it: the archives come from the workspace's own Skills Sync, not npm.
+# plugin: release.json (schema 3) and one archive per plugin, which the ChatGPT update, the release check and the skill
+# name check read. On Linux, beside publish-skills-sync.yml and never after it: the archives come from the workspace's
+# own Skills Sync, not npm.
 #
 #   - Runs on a push to main that touches dist/, a root catalog, or the library's config or lock, and by hand
 #     (workflow_dispatch) to retry.
@@ -13,7 +14,7 @@
 #     unreadable or archived mirror is a notice, never a failure. A push that changes no package releases nothing (a
 #     notice says why); a plugin whose version would go backwards fails the job and releases nothing.
 #   - skill-changes.json, the record of dropped and renamed skills, is a release asset beside release.json:
-#     oneezy-migrate's check reads it. It starts with the mirror's record at its release-44
+#     oneezy:migrate's check reads it. It starts with the mirror's record at its release-44
 #     (packages/skills/.github/mirror-skill-changes.json), then every skill the history of dist/plugins dropped or
 #     renamed. The full history is checked out for it.
 #   - The release is a draft until every asset is up, then published; a draft left by a failed run is deleted and
@@ -33,7 +34,6 @@ on:
     paths:
       - dist/**
       - .claude-plugin/**
-      - .agents/plugins/**
       - packages/skills/skills-sync.json
       - packages/skills/skills-sync.lock.json
   workflow_dispatch:
