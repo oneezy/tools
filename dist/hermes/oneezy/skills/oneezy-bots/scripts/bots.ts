@@ -945,28 +945,48 @@ function main(argv: string[]): Json {
     }
     const homeTable = tables(home)[0] ?? refuse("the Bots Chat tab has no table");
     if (!homeTable.table.tableRows.some((row: Json) => linksTo(row, target.id))) {
-      const data = (homeTable.table.tableRows as Json[]).slice(1);
+      const [header, ...data] = homeTable.table.tableRows as Json[];
+      const columns = rowText(header).map((label) => label.trim().toUpperCase());
+      // "#" counts every chat the Doc has held: the new chat takes the highest number plus one and goes on top.
+      const counted = columns.indexOf("#");
+      const count = Math.max(data.length, ...data.map((row) => Number(rowText(row)[counted]) || 0)) + 1;
       const newer = (row: Json) => {
-        const [day, at] = rowText(row);
-        return DATE_TAB.test(day) && TIME.test(at) && stamp(day, at) > stamp(date.title, time);
+        const cells = rowText(row);
+        const [day, at] = [cells.find((cell) => DATE_TAB.test(cell)), cells.find((cell) => TIME.test(cell))];
+        return !!day && !!at && stamp(day, at) > stamp(date.title, time);
       };
-      // The Bots Chat table has no template: its date and time cells copy the date tab's time cell.
+      // The Bots Chat table has no template: each cell copies the date tab's cell for the same column, and the date
+      // copies its time cell.
       const holds = (name: string) =>
         (listRow.tableCells as Json[]).findIndex((cell) => cellText(cell).includes(`<${name}>`));
-      const [timeAt, linkAt] = [holds("time"), holds("prompt_title_link")];
-      const filled = rowSegments(listRow, values);
-      const dateCell = segments(cellParagraphs(listRow.tableCells[timeAt]), {
-        ...values,
-        text: { ...text, time: date.title },
-      });
-      const cells = [listRow.tableCells[timeAt], listRow.tableCells[timeAt], listRow.tableCells[linkAt]];
-      const wide = { ...listRow, tableCells: cells };
+      const homeValues = { ...values, text: { ...text, number: String(count) } };
+      const filled = rowSegments(listRow, homeValues);
+      const look: Record<string, [number, Segment[]]> = {
+        "#": [holds("number"), filled[holds("number")]],
+        DATE: [
+          holds("time"),
+          segments(cellParagraphs(listRow.tableCells[holds("time")]), {
+            ...values,
+            text: { ...text, time: date.title },
+          }),
+        ],
+        TIME: [holds("time"), filled[holds("time")]],
+        CHATS: [holds("prompt_title_link"), filled[holds("prompt_title_link")]],
+      };
+      const picked = columns.map(
+        (label) => look[label] ?? refuse(`the Bots Chat table has a column "${label}" the skill does not fill`),
+      );
+      const wide = { ...listRow, tableCells: picked.map(([at]) => listRow.tableCells[at]) };
+      const position = counted >= 0 ? 1 : 1 + data.filter(newer).length;
       requests.push(
-        ...insertRow(home, homeTable, 1 + data.filter(newer).length, wide, wide, [
-          dateCell,
-          filled[timeAt],
-          filled[linkAt],
-        ]),
+        ...insertRow(
+          home,
+          homeTable,
+          position,
+          wide,
+          wide,
+          picked.map(([, parts]) => parts),
+        ),
       );
     }
     return send(`fill "${title}"`, requests);

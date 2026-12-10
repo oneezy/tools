@@ -255,6 +255,19 @@ test('start on a day that has chats adds its tab and rows after them', () => {
   assert.equal(of(fill.requests, 'insertTable').filter((table) => table.location.tabId === TODAY).length, 0);
 });
 
+test('a # column in Bots Chat counts every chat, and the new chat takes the next number on top', () => {
+  const files = {prompt: 'Which colour for Codex?', message: 'Orange.'};
+  const flags = {bot: 'Claude', to: 'Codex', title: 'Colour for Codex', now: '2026-12-08T21:00:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', '3. Colour for Codex (@3:00pm)', TODAY));
+  const rows = tab(doc.tabs, HOME).documentTab.body.content.find((element) => element.table).table.tableRows;
+  rows.forEach((row, index) => row.tableCells.unshift(cell(index ? String(rows.length - index) : '#')));
+  const fill = bots(doc, 'start', flags, files).out;
+  const home = of(fill.requests, 'insertTableRow').find((row) => row.tableCellLocation.tableStartLocation.tabId === HOME);
+  assert.equal(home.tableCellLocation.rowIndex, 1, 'the new chat goes directly under the header');
+  assert.deepEqual(written(fill.requests).slice(-4), ['Colour for Codex', '3:00pm', '2026-12-08', '7'], 'the home row: #, date, time, link');
+});
+
 test('a post in Markdown becomes real lists and formatted text', () => {
   const message = 'Two things:\n\n1. Run `pnpm dev`.\n2. Save a **component**.\n\n- one *maybe*\n- two';
   const {requests} = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message}).out;
