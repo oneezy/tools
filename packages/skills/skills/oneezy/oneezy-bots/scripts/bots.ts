@@ -9,7 +9,7 @@ const SUMMARY_LIMIT = 420;
 
 const USAGE = `Bots Chat: reads Justin's Bots Chat Google Doc as JSON and prints the next Google Docs batchUpdate requests for one
 turn. A script, no model: the agent sends the requests through its Docs connector and never writes them itself. The
-look of every tab, table and row is copied from the Doc's own template tabs under Rules.
+look of every tab, table and row is copied from the two template tabs in references/layout.json, Justin's own tabs.
 
   node bots.ts <doc.json> find  --bot <name>
         every chat with its state, the one this bot acts on (next) or waits on (waiting), and how long to wait
@@ -23,6 +23,8 @@ look of every tab, table and row is copied from the Doc's own template tabs unde
                app ("Claude Trident"); --to defaults to ChatGPT, or to Claude
   --prompt     the prompt summary, at most ${SUMMARY_LIMIT} characters
   --message    the reply; one that opens with "Agreed" or "Needs Justin" ends the chat, and "Agreed" takes no --solution
+               The prompt, the message and the solution are Markdown: "1." and "-" lines become real lists, and
+               **bold**, *italic*, \`code\` and [links](https://...) become formatted text.
   --justin     Justin gave new direction: post into a chat that ended on "Agreed" or "Needs Justin", which reopens it
   --now <iso>  the clock (tests)
 
@@ -76,6 +78,8 @@ interface Segment {
   text: string;
   style: Json;
   paragraph: Json;
+  /** The list the segment's paragraph belongs to: a numbered or a bulleted one. */
+  list?: "NUMBERED" | "BULLET";
 }
 
 interface Values {
@@ -87,10 +91,15 @@ interface Values {
 
 const ZONE = "America/Chicago";
 const ENDINGS = { agreed: /^agreed\b/i, "needs-justin": /^needs justin\b/i } as const;
-/** Google Docs refuses a tab title past 50 characters; " (@12:59pm)" takes 11 of them. */
-const TITLE_LIMIT = 39;
+/** Google Docs refuses a tab title past 50 characters; "12. " and " (@12:59pm)" take 15 of them. */
+const TITLE_LIMIT = 35;
 const EXAMPLE = /^EXAMPLE\b/;
-const CHAT_TAB = /^(.*) \(@(\d{1,2}:\d{2}[ap]m)\)$/;
+/** A chat tab: its number in the day, its title, its time, as in "1. Trident barrels (@1:21am)". */
+const CHAT_TAB = /^(?:(\d+)\. )?(.*) \(@(\d{1,2}:\d{2}[ap]m)\)$/;
+const TIME = /^\d{1,2}:\d{2}[ap]m$/;
+/** Placeholders whose text a bot writes, in Markdown: each becomes formatted Doc text, lists included. */
+const RICH = new Set(["insert_reply", "prompt_body_summary", "current_best_solution"]);
+const LISTS = { NUMBERED: "NUMBERED_DECIMAL_ALPHA_ROMAN", BULLET: "BULLET_DISC_CIRCLE_SQUARE" } as const;
 const DATE_TAB = /^\d{4}-\d{2}-\d{2}$/;
 const BOT_NAME = /^(\S+)(?: ([A-Za-z0-9][\w-]*))?$/;
 const GREETING = /^Hi @?(.+?),\s*$/;
@@ -143,6 +152,12 @@ const BOTS: Record<string, Bot> = {
 };
 /** Header colours in the order a second bot from the same app takes them: the starter keeps its app's colour. */
 const COLORS = [BOTS.Claude.color, BOTS.ChatGPT.color, BOTS.Codex.color, rgb(0.8, 0, 0)];
+/** Inline code, as Justin styles it in a post: Azeret Mono, dark blue on light blue. */
+const CODE: Json = {
+  weightedFontFamily: { fontFamily: "Azeret Mono", weight: 400 },
+  foregroundColor: rgb(0.02745098, 0.21568628, 0.3882353),
+  backgroundColor: rgb(0.8117647, 0.8862745, 0.9529412),
+};
 const BORDERS = ["borderTop", "borderBottom", "borderLeft", "borderRight"];
 const NO_BORDER = { color: { color: { rgbColor: {} } }, dashStyle: "SOLID", width: { magnitude: 0, unit: "PT" } };
 
@@ -236,7 +251,7 @@ function readRow(row: Json): Row {
 
 function readChat(tab: Tab): Chat | null {
   const named = CHAT_TAB.exec(tab.title);
-  if (!named || !tab.parent || !DATE_TAB.test(tab.parent.title) || EXAMPLE.test(tab.title)) return null;
+  if (!named || !tab.parent || !DATE_TAB.test(tab.parent.title) || EXAMPLE.test(named[2])) return null;
   const label = (name: string) =>
     tables(tab)
       .flatMap((element) => element.table.tableRows as Json[])
@@ -246,8 +261,8 @@ function readChat(tab: Tab): Chat | null {
   return {
     tab,
     date: tab.parent.title,
-    time: named[2],
-    title: named[1],
+    time: named[3],
+    title: named[2],
     prompt: label("PROMPT"),
     solution: label("SOLUTION"),
     rows: chat
@@ -302,22 +317,72 @@ function segments(paragraphs: Json[], values: Values, base: Json = {}, spacing: 
       const style: Json = { ...base, ...pick(run.textRun.textStyle, TEXT_FIELDS) };
       if (text.includes("<prompt_title_link>") && values.link) style.link = { tabId: values.link };
       if (heads) style.foregroundColor = values.writer.color;
-      text = text.replace(/<([a-z_]+)>/g, (whole, name: string) => {
-        if (name === "bot_emoji") return values.writer.emoji;
-        if (name === "bot") return botsSeen++ === 0 ? values.writer.name : values.other;
-        return values.text[name] ?? whole;
-      });
-      const before = at > 0 ? out.at(-1) : undefined;
-      if (text)
-        out.push({
-          text,
-          style: before && !text.trim() ? before.style : style,
-          paragraph: { ...spacing, ...paragraph.paragraphStyle },
-        });
+      const look = { ...spacing, ...paragraph.paragraphStyle };
+      for (const piece of text.split(/(<[a-z_]+>)/)) {
+        const name = /^<([a-z_]+)>$/.exec(piece)?.[1];
+        if (name && RICH.has(name) && values.text[name] !== undefined) {
+          out.push(...rich(values.text[name], style, look));
+          continue;
+        }
+        const filled = !name
+          ? piece
+          : name === "bot_emoji"
+            ? values.writer.emoji
+            : name === "bot"
+              ? botsSeen++ === 0
+                ? values.writer.name
+                : values.other
+              : (values.text[name] ?? piece);
+        const before = at > 0 ? out.at(-1) : undefined;
+        if (filled) out.push({ text: filled, style: before && !filled.trim() ? before.style : style, paragraph: look });
+      }
     });
   });
   return out;
 }
+
+/**
+ * A bot's Markdown as segments: one paragraph per line, "1." lines as a numbered list and "-" or "*" lines as a
+ * bulleted one, **bold**, *italic*, `code` and [links](https://...). Each keeps the template's look around it.
+ */
+function rich(text: string, style: Json, paragraph: Json): Segment[] {
+  const out: Segment[] = [];
+  const lines = text.split("\n");
+  lines.forEach((line, index) => {
+    const marker = /^\s*(?:(\d+)[.)]|[-*•])\s+/.exec(line);
+    const list = marker ? (marker[1] ? "NUMBERED" : "BULLET") : undefined;
+    const look = list ? omit(paragraph, ["indentStart", "indentFirstLine"]) : paragraph;
+    for (const piece of inline(marker ? line.slice(marker[0].length) : line))
+      out.push({ text: piece.text, style: { ...style, ...piece.style }, paragraph: look, list });
+    if (index < lines.length - 1) out.push({ text: "\n", style, paragraph: look, list });
+  });
+  return out;
+}
+
+/** One line's inline Markdown as text and the styles it adds. */
+function inline(line: string): { text: string; style: Json }[] {
+  const out: { text: string; style: Json }[] = [];
+  const pattern =
+    /`([^`]+)`|\*\*(.+?)\*\*|(?<![\w*])\*(?!\s)(.+?)\*(?![\w*])|(?<!\w)_(?!\s)(.+?)_(?!\w)|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  let cursor = 0;
+  for (const match of line.matchAll(pattern)) {
+    if (match.index > cursor) out.push({ text: line.slice(cursor, match.index), style: {} });
+    const [, code, bold, star, under, label, url] = match;
+    if (code !== undefined) out.push({ text: code, style: CODE });
+    else if (bold !== undefined) out.push({ text: bold, style: { bold: true } });
+    else if (label !== undefined) out.push({ text: label, style: { link: { url }, underline: true } });
+    else out.push({ text: star ?? under, style: { italic: true } });
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < line.length) out.push({ text: line.slice(cursor), style: {} });
+  return out;
+}
+
+/** The text a bot's Markdown leaves in the Doc, as a later read returns it. */
+const plain = (text: string) =>
+  rich(text, {}, {})
+    .map((part) => part.text)
+    .join("");
 
 /** Requests that write segments into an empty paragraph at `at`, and the length they add. */
 function write(tab: Tab, at: number, parts: Segment[]): { requests: Json[]; length: number } {
@@ -347,6 +412,12 @@ function write(tab: Tab, at: number, parts: Segment[]): { requests: Json[]; leng
       PARAGRAPH_FIELDS.filter((field) => field !== "namedStyleType"),
     );
   for (const span of spans(beyondNormal)) requests.push(...styleParagraph(tab, span.start, span.end + 1, span.value));
+  for (const span of spans((part) => part.list ?? null)) {
+    if (span.value)
+      requests.push({
+        createParagraphBullets: { range: range(tab, span.start, span.end), bulletPreset: LISTS[span.value] },
+      });
+  }
   return { requests, length: text.length };
 }
 
@@ -428,15 +499,18 @@ function rowHeight(tab: Tab, tableStart: number, rowIndex: number, row: Json): J
 }
 
 /**
- * A template row with every border stated. documents.get leaves out a border of width 0, while a cell the Docs API
- * inserts starts with a 1pt black border on every side, so a side the template does not show is set to width 0.
+ * A template row with every border stated. documents.get leaves out a border of width 0, or its width's magnitude,
+ * while a cell the Docs API inserts starts with a 1pt black border on every side, so each unseen side gets width 0.
  */
 function framed(row: Json): Json {
-  const none = Object.fromEntries(BORDERS.map((side) => [side, NO_BORDER]));
-  const cells = (row.tableCells as Json[]).map((cell) => ({
-    ...cell,
-    tableCellStyle: { ...none, ...cell.tableCellStyle },
-  }));
+  const cells = (row.tableCells as Json[]).map((cell) => {
+    const sides = BORDERS.map((side) => {
+      const border = cell.tableCellStyle?.[side];
+      if (!border) return [side, NO_BORDER];
+      return [side, border.width?.magnitude ? border : { ...border, width: NO_BORDER.width }];
+    });
+    return { ...cell, tableCellStyle: { ...cell.tableCellStyle, ...Object.fromEntries(sides) } };
+  });
   return { ...row, tableCells: cells };
 }
 
@@ -624,9 +698,13 @@ function insertRow(tab: Tab, element: Json, position: number, template: Json, en
   return requests;
 }
 
-function templates(tabs: Tab[]) {
-  const rules = tabs.find((tab) => tab.title === "Rules") ?? refuse('the Doc has no "Rules" tab');
-  const date = rules.children[0] ?? refuse("the Rules tab has no date template tab under it");
+/**
+ * The two template tabs, `<date>` and the chat tab under it, from `references/layout.json`: Justin's own tabs with
+ * their values put back as placeholders. They own the look of every tab, table and post the script writes.
+ */
+function templates() {
+  const raw = JSON.parse(fs.readFileSync(new URL("../references/layout.json", import.meta.url), "utf8"));
+  const date = tree(raw.tabs)[0] ?? refuse("references/layout.json holds no date template tab");
   const chat = date.children[0] ?? refuse("the date template tab has no chat template tab under it");
   const dateTable = tables(date)[0]?.table ?? refuse("the date template tab has no table");
   const chatTable =
@@ -728,7 +806,7 @@ function main(argv: string[]): Json {
     };
   }
 
-  const template = templates(tabs);
+  const template = templates();
 
   if (command === "reply") {
     const chat =
@@ -736,7 +814,7 @@ function main(argv: string[]): Json {
     const newest = chat.rows.at(-1) ?? refuse("this chat tab has no first row; finish it with start");
     const message = file(flags.message, "--message");
     const { state, turn } = told(chat);
-    if (newest.bot === me.name && newest.text.endsWith(message)) return { done: true, chat: told(chat) };
+    if (newest.bot === me.name && newest.text.endsWith(plain(message))) return { done: true, chat: told(chat) };
     if (chat.rows.length >= POST_LIMIT)
       refuse(`this chat holds its ${POST_LIMIT} posts; a new discussion is a new chat`);
     if (flags.justin && state === "open")
@@ -776,10 +854,10 @@ function main(argv: string[]): Json {
 
   if (command === "start") {
     const title = (flags.title ?? "").trim() || refuse("--title <text> is required");
-    if (title.includes("\n") || CHAT_TAB.test(title) || EXAMPLE.test(title))
-      refuse("--title is one line, without a (@time) ending or an EXAMPLE prefix");
+    if (title.includes("\n") || CHAT_TAB.test(title) || EXAMPLE.test(title) || /^\d+\. /.test(title))
+      refuse("--title is one line, without a number in front, a (@time) ending or an EXAMPLE prefix");
     if (title.length > TITLE_LIMIT)
-      refuse(`--title holds ${title.length} characters; a tab title fits ${TITLE_LIMIT} beside its time`);
+      refuse(`--title holds ${title.length} characters; a tab title fits ${TITLE_LIMIT} beside its number and time`);
     const prompt = file(flags.prompt, "--prompt");
     if (prompt.length > SUMMARY_LIMIT)
       refuse(`--prompt holds ${prompt.length} characters; summarize it into ${SUMMARY_LIMIT} or fewer`);
@@ -789,7 +867,7 @@ function main(argv: string[]): Json {
 
     const pending = dates
       .flatMap((date) => date.children)
-      .find((tab) => CHAT_TAB.exec(tab.title)?.[1] === title && empty(tab));
+      .find((tab) => CHAT_TAB.exec(tab.title)?.[2] === title && empty(tab));
     const open = chats.find((chat) => chat.title === title && chat.date === now.date && told(chat).state === "open");
     const indexed = (chat: Chat) =>
       [home, chat.tab.parent as Tab].every((tab) =>
@@ -813,13 +891,13 @@ function main(argv: string[]): Json {
     }
     if (!target) {
       const index = date.children.filter(
-        (tab) => minutes(CHAT_TAB.exec(tab.title)?.[2] ?? "12:00am") <= minutes(now.time),
+        (tab) => minutes(CHAT_TAB.exec(tab.title)?.[3] ?? "12:00am") <= minutes(now.time),
       ).length;
       return send(`chat tab "${title}"`, [
         {
           addDocumentTab: {
             tabProperties: {
-              title: `${title} (@${now.time})`,
+              title: `${index + 1}. ${title} (@${now.time})`,
               parentTabId: date.id,
               index,
               iconEmoji: template.chat.icon,
@@ -829,7 +907,9 @@ function main(argv: string[]): Json {
       ]);
     }
 
-    const time = CHAT_TAB.exec(target.title)?.[2] ?? now.time;
+    const named = CHAT_TAB.exec(target.title);
+    const time = named?.[3] ?? now.time;
+    const number = named?.[1] ?? String(date.children.indexOf(target) + 1);
     const text = {
       date: date.title,
       time,
@@ -840,6 +920,7 @@ function main(argv: string[]): Json {
       current_best_solution: flags.solution ? file(flags.solution, "--solution") : "No solution yet.",
       insert_reply: message,
       id: "1",
+      number,
     };
     const values: Values = { writer: me, other: other.name, text, link: target.id };
     const requests: Json[] = [];
@@ -849,7 +930,8 @@ function main(argv: string[]): Json {
     if (!dateTable) requests.push(...buildTab(date, template.date, values));
     else if (!dateTable.table.tableRows.some((row: Json) => linksTo(row, target.id))) {
       const data = (dateTable.table.tableRows as Json[]).slice(1);
-      const position = 1 + data.filter((row) => minutes(rowText(row)[0] || "12:00am") <= minutes(time)).length;
+      const at = (row: Json) => rowText(row).find((cell) => TIME.test(cell)) ?? "12:00am";
+      const position = 1 + data.filter((row) => minutes(at(row)) <= minutes(time)).length;
       requests.push(
         ...insertRow(
           date,
@@ -866,16 +948,25 @@ function main(argv: string[]): Json {
       const data = (homeTable.table.tableRows as Json[]).slice(1);
       const newer = (row: Json) => {
         const [day, at] = rowText(row);
-        return DATE_TAB.test(day) && /^\d{1,2}:\d{2}[ap]m$/.test(at) && stamp(day, at) > stamp(date.title, time);
+        return DATE_TAB.test(day) && TIME.test(at) && stamp(day, at) > stamp(date.title, time);
       };
-      const [timeCell, linkCell] = rowSegments(listRow, values);
-      const dateCell = segments(cellParagraphs(listRow.tableCells[0]), {
+      // The Bots Chat table has no template: its date and time cells copy the date tab's time cell.
+      const holds = (name: string) =>
+        (listRow.tableCells as Json[]).findIndex((cell) => cellText(cell).includes(`<${name}>`));
+      const [timeAt, linkAt] = [holds("time"), holds("prompt_title_link")];
+      const filled = rowSegments(listRow, values);
+      const dateCell = segments(cellParagraphs(listRow.tableCells[timeAt]), {
         ...values,
         text: { ...text, time: date.title },
       });
-      const wide = { ...listRow, tableCells: [listRow.tableCells[0], listRow.tableCells[0], listRow.tableCells[1]] };
+      const cells = [listRow.tableCells[timeAt], listRow.tableCells[timeAt], listRow.tableCells[linkAt]];
+      const wide = { ...listRow, tableCells: cells };
       requests.push(
-        ...insertRow(home, homeTable, 1 + data.filter(newer).length, wide, wide, [dateCell, timeCell, linkCell]),
+        ...insertRow(home, homeTable, 1 + data.filter(newer).length, wide, wide, [
+          dateCell,
+          filled[timeAt],
+          filled[linkAt],
+        ]),
       );
     }
     return send(`fill "${title}"`, requests);

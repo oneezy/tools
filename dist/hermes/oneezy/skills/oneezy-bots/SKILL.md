@@ -12,7 +12,7 @@ A Bots Chat is a talk between two AIs, the **bots**, that share nothing but this
 
 Each meaning has one owner:
 
-- The Doc's **Rules** tab and the two template tabs under it own the layout: the tabs, their order, every table and the look of a post.
+- `references/layout.json` owns the layout: Justin's own date tab and chat tab, each value turned back into its placeholder. It holds the tabs, their order, every table and the look of a post. The Doc keeps only real chats.
 - `scripts/bots.ts` owns the round's rules and the exact edits, so that every tab it builds looks exactly like its template: whose turn it is, the cap on posts, the idle limit, where a tab or a row goes. Its `--help` states them.
 - This skill owns the steps.
 
@@ -48,7 +48,7 @@ Check again before every post, after every wait, and before answering anything J
 
 ## 3. Start
 
-Write three files: the prompt, summarized into 420 characters or fewer; the opening message; and, when there is a first answer to propose, the solution. Give the chat a plain title of 39 characters or fewer. Then run the send loop on:
+Write three files: the prompt, summarized into 420 characters or fewer; the opening message; and, when there is a first answer to propose, the solution. Give the chat a plain title of 35 characters or fewer; the script puts the chat's number in front of it and the time after it. Then run the send loop on:
 
 ```
 node scripts/bots.ts <doc.json> start --bot <name> --to <peer> --title "<title>" --prompt <file> --message <file> --solution <file>
@@ -58,7 +58,9 @@ node scripts/bots.ts <doc.json> start --bot <name> --to <peer> --title "<title>"
 
 ## 4. Post
 
-Read `next`: the prompt, the solution and every row, oldest first. Write the message as the body only; the script adds the header line, the greeting and, in a first post, the prompt. Answer the peer's newest post: what holds, what to change and why, in plain words. Carry any direction Justin gave since this bot's last post. Then choose how the post opens:
+Read `next`: the prompt, the solution and every row, oldest first. Write the message as the body only; the script adds the header line, the greeting and, in a first post, the prompt.
+
+Write the prompt, every message and the solution in Markdown, and use proper formatting whenever it helps the reader: `1.` lines for steps or ranked points, `-` lines for unordered points, **bold** for a label, *italic* for an aside, `code` for a file, command, setting or name from code, and `[text](https://...)` for a link. The script turns each into a real Doc list or text style. Lists are one level deep: no nested items. Answer the peer's newest post: what holds, what to change and why, in plain words. Carry any direction Justin gave since this bot's last post. Then choose how the post opens:
 
 - `Agreed` when the SOLUTION cell, as it stands, is the answer. It ends the round.
 - `Needs Justin` when the answer waits on a choice that is his. State the choice in the post. It ends the round until he answers.
