@@ -5,8 +5,8 @@
 ## Contexts
 
 - [Tools workspace](./GLOSSARY.md): the shared words: Tool, CLI, Picker, Harness, Surface, Host
-- [Skills sync](./packages/skills-sync/GLOSSARY.md): one skills library linked into every Harness on every Host
-- [Skills library](./packages/skills/GLOSSARY.md): the authored skills and locked sources installed by Skills sync, and the Routers and Flows that point Justin to one
+- [Skills sync](./packages/skills-sync/GLOSSARY.md): one skills library built into Plugins and linked into the projects that ask for them
+- [Skills library](./packages/skills/GLOSSARY.md): the authored skills and locked sources Skills sync builds and links, and the Routers and Flows that point Justin to one
 - [Skills viewer](./packages/skills-viewer/GLOSSARY.md): maps a skills library; covers the engine and `apps/skills-viewer-web`
 - [Task manager](./packages/task-manager/GLOSSARY.md): one GitHub project per repo, its board moved by git events, and the roadmap as phases
 - [Remote sessions](./packages/remote-sessions/GLOSSARY.md): background Claude Threads and the Worktrees Claude and Codex share
@@ -15,7 +15,7 @@
 ## Relationships
 
 - **Skills sync → Skills viewer**: the viewer reads the layout a Library has (own skills, Groups, Plugins, Catalogs) and maps it; it never writes one.
-- **Skills sync ↔ Skills library**: Skills sync writes each Harness's one Session hook entry, whose `start` runs the session start the library's `oneezy-skills` skill ships as shell scripts, whose background skills job calls Skills sync back and then keeps the release's skill names for the library's skill name check. The Integration branch and the Checkout rules live in those scripts.
+- **Skills sync ↔ Skills library**: Skills sync builds the library into Plugins and links them into a project. Its `start` and `push` run shell scripts the library's `oneezy-skills` skill ships (`start.sh`, `push-skills.sh`), found in the tools folder; the Integration branch and the Checkout rules live in those scripts.
 - **Skills viewer → its website**: `apps/skills-viewer-web` draws the engine's Skill map; Card, Family and Layout are the website's words for it.
 - **Task manager ↔ Remote sessions**: both key on a Ticket number. A Worktree is named after its Ticket (`<repo>-issue-<n>-<slug>`); the Ticket's Status moves when its branch reaches GitHub.
 - **Apps sync → everything**: keeps the CLIs the other tools call (`claude`, `codex`, `gh`, Node, pnpm) current on each Host; it shares no data with them.

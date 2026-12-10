@@ -225,8 +225,8 @@ function notes(r) {
     ...(r.changes.removed.length ? [`Removed: ${r.changes.removed.join(", ")}.`, ""] : []),
     "Install or update:",
     "",
-    "- Claude Code: switch each plugin on at https://claude.ai/customize/plugins; it arrives as `<plugin>@synced` (ADR-0007). Do not `claude plugin install` it on a machine that runs Skills Sync: a CLI install hides the account plugin and `status` reports it red.",
-    "- Every machine with Skills Sync (Claude Code, Codex, Hermes): `npx --yes @oneezy/skills-sync@latest`. It reads the latest release from GitHub, clones nothing and keeps nothing of its own; `npx --yes @oneezy/skills-sync@latest status` lists the manual steps still open.",
+    "- Claude, in the cloud and on a computer: switch each plugin on at https://claude.ai/customize/plugins; it arrives as `<plugin>@synced`. Do not `claude plugin install` it: a CLI install hides the account plugin.",
+    "- A project on a computer that holds the tools folder: `skills-sync on <plugin>` there links the plugin straight from the tools folder for Claude Code and Codex, in that project only (`npx @oneezy/skills-sync --help`). Nothing is installed in a home folder.",
     "- ChatGPT: type `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release` in a ChatGPT chat (`docs/agents/chatgpt-upload.md`).",
     "",
   ].join("\n");

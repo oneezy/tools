@@ -5,11 +5,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const PACKAGE = fileURLToPath(new URL("../node_modules/@oneezy/skills-sync/", import.meta.url));
 const CLI = path.join(PACKAGE, "dist", "src", "cli.js");
-const READER = path.join(PACKAGE, "dist", "src", "release.js");
 const RELEASE = fileURLToPath(new URL("../.github/scripts/release.mjs", import.meta.url));
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 const sha256 = (b) => createHash("sha256").update(b).digest("hex");
@@ -92,27 +91,25 @@ function packageFiles(dir) {
   return out;
 }
 
-test("build --artifacts, then release.mjs, then the tool's own reader: release-1 names the plugin, its version, its skill and every file's sha256 as they are on disk, and the tool that built it", async () => {
-  const { parseRelease } = await import(pathToFileURL(READER).href);
+test("build --artifacts, then release.mjs: release-1 names the plugin, its version, its skill and every file's sha256 as they are on disk, and the tool that built it", () => {
   const lib = library();
   const commit = lib.commit("0.1.0");
   const r = lib.release(null);
   assert.equal(r.status, 0, r.out);
   assert.deepEqual(r.outputs, { release: "true", tag: "release-1", number: "1", reason: "" });
-  const read = parseRelease("oneezy/tools", r.outputs.tag, "", r.bytes);
-  assert.equal(read.tag, "release-1");
-  assert.equal(read.number, 1);
-  assert.equal(read.commit, commit);
-  assert.equal(read.tool, "0.17.0");
-  assert.deepEqual(Object.keys(read.plugins), ["oneezy"]);
-  assert.equal(read.plugins.oneezy.version, "0.1.0");
-  assert.deepEqual(read.plugins.oneezy.skills, ["own-one"]);
-  assert.deepEqual(read.plugins.oneezy.files, packageFiles(path.join(lib.root, "plugins", "oneezy")));
+  const record = JSON.parse(r.bytes.toString("utf8"));
+  assert.equal(record.release, "release-1");
+  assert.equal(record.number, 1);
+  assert.equal(record.source.commit, commit);
+  assert.equal(record.tool.version, "0.17.0");
+  assert.deepEqual(Object.keys(record.plugins), ["oneezy"]);
+  assert.equal(record.plugins.oneezy.version, "0.1.0");
+  assert.ok(record.plugins.oneezy.files["skills/own-one/SKILL.md"], "the plugin's skill");
+  assert.deepEqual(record.plugins.oneezy.files, packageFiles(path.join(lib.root, "plugins", "oneezy")));
   assert.ok(fs.existsSync(path.join(lib.root, "artifacts", "oneezy-0.1.0.zip")), "the archive the release uploads");
 });
 
-test("the next main commit: a promotion that changes no package releases nothing; changed files at the same authored version fail; a version bump is release-2 with the plugin changed", async () => {
-  const { parseRelease } = await import(pathToFileURL(READER).href);
+test("the next main commit: a promotion that changes no package releases nothing; changed files at the same authored version fail; a version bump is release-2 with the plugin changed", () => {
   const lib = library();
   lib.commit("0.1.0");
   const first = lib.release(null).bytes.toString("utf8");
@@ -135,33 +132,5 @@ test("the next main commit: a promotion that changes no package releases nothing
   assert.equal(next.outputs.tag, "release-2");
   const record = JSON.parse(next.bytes.toString("utf8"));
   assert.deepEqual(record.changes, { added: [], changed: ["oneezy"], removed: [] });
-  assert.equal(parseRelease("oneezy/tools", "release-2", "", next.bytes).plugins.oneezy.version, "0.2.0");
-});
-
-test("the release job beside Development builds: build --artifacts and release.mjs record plugins/ only and leave dist/development as it was", () => {
-  const lib = library();
-  lib.commit("0.1.0");
-  const dev = path.join(lib.root, "dist", "development");
-  const files = {
-    "plugins/oneezy/plugin.json": '{"name":"oneezy","version":"0.1.0"}\n',
-    "plugins/oneezy/skills/own-one/SKILL.md": "---\nname: own-one\ndescription: development copy\n---\nedited\n",
-    "status.json": '{"version":1,"plugins":{}}\n',
-    "projects.json": '{"version":1,"projects":{}}\n',
-    ".claude-plugin/marketplace.json": '{"name":"oneezy-skills-development","plugins":[]}\n',
-    ".agents/plugins/marketplace.json": '{"name":"oneezy-skills-dev","plugins":[]}\n',
-  };
-  for (const [rel, body] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(dev, rel)), { recursive: true });
-    fs.writeFileSync(path.join(dev, rel), body);
-  }
-  const before = packageFiles(dev);
-
-  const r = lib.release(null);
-
-  assert.equal(r.status, 0, r.out);
-  assert.deepEqual(packageFiles(dev), before);
-  const record = JSON.parse(r.bytes.toString("utf8"));
-  assert.deepEqual(Object.keys(record.plugins), ["oneezy"]);
-  assert.deepEqual(record.plugins.oneezy.files, packageFiles(path.join(lib.root, "plugins", "oneezy")));
-  assert.doesNotMatch(r.bytes.toString("utf8"), /development/);
+  assert.equal(record.plugins.oneezy.version, "0.2.0");
 });

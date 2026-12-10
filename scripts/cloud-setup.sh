@@ -7,13 +7,14 @@
 # or about every seven days. Re-saving the environment's setup script with any edit forces a rebuild.
 #
 # What it does:
-#   1. Skills Sync writes the skills block into ~/.claude/CLAUDE.md. Plugins come from the claude.ai account.
-#   2. Installs Vite+ and turns on its Node and package-manager shims.
-#   3. Moves each clean repo under /home/user onto dev, so step 4 reads dev's versions. On the default branch it
+#   1. Installs Vite+ and turns on its Node and package-manager shims.
+#   2. Moves each clean repo under /home/user onto dev, so step 3 reads dev's versions. On the default branch it
 #      switches to dev; a fresh claude/* session branch (reflog holds only its creation, tip exactly at origin's
 #      default branch, not on origin) is rebuilt on origin/dev under the same name. Anything else is left alone.
 #      Only the thread that builds the cache sees this move: later threads get a new session branch from main.
-#   4. Installs Node and pnpm from each repo's .node-version and packageManager, and links them into ~/.local/bin.
+#   3. Installs Node and pnpm from each repo's .node-version and packageManager, and links them into ~/.local/bin.
+#
+# Skills are not set up here: a cloud chat gets them from the plugins of the claude.ai account.
 #
 # Never fatal: a failed step prints one WARNING line and the session starts with everything else done.
 warn() { echo "WARNING: setup: $*" >&2; }
@@ -54,8 +55,6 @@ prepare_repo() {
 
 # Sourced (scripts/scripts.test.mjs), it only defines prepare_repo.
 (return 0 2>/dev/null) && return
-
-npx --yes --prefer-online @oneezy/skills-sync@latest --quiet || warn "skills-sync failed; the skills block may be missing"
 
 # pipefail is scoped to the installer, so a failed download is not hidden by bash reading nothing.
 (set -o pipefail; curl -fsSL https://vite.plus | VP_NODE_MANAGER=yes bash) >/dev/null 2>&1 || warn "Vite+ install failed"

@@ -12,7 +12,7 @@ What the Library brought from the standalone `oneezy/skills` repository, what st
 
 | File | Callers | Coverage |
 | --- | --- | --- |
-| `.github/scripts/release.mjs` | Root `skills-release.yml`, with `--plugins dist/plugins`, `--mirror`, `--first 45` and `--changes`. Its `release.json` (schema 3) is read by `parseRelease` and `latestRelease` in `packages/skills-sync/src/release.ts`, by every machine's `sync` and `status`, and by `/oneezy-skills` `references/chatgpt-update.md`. | `release.test.mjs`, `tests/release-chain.test.mjs` |
+| `.github/scripts/release.mjs` | Root `skills-release.yml`, with `--plugins dist/plugins`, `--mirror`, `--first 45` and `--changes`. Its `release.json` (schema 3) is read by the skill name check (`oneezy-migrate/scripts/check.ts`), by `scripts/release-ready.ts` and by `/oneezy-skills` `references/chatgpt-update.md`. | `release.test.mjs`, `tests/release-chain.test.mjs` |
 | `.github/mirror-skill-changes.json` | `skills-release.yml` (`--changes`). | The retired mirror's `skill-changes.json` at its release-44 commit, byte for byte: the start of every release's record. |
 | `scripts/check-skills.mjs` | The package `check` and `test` (ADR-0022). | `check-skills.test.mjs` |
 | `tests/` | The package `test` task, which builds `@oneezy/skills-sync` first. | Brain, provider, debug trace, rules, session start and release chain tests |
@@ -42,6 +42,6 @@ Each skill below names the release route; all read tools now (ADR-0029).
 | --- | --- | --- | --- |
 | Check | A pull request into `dev` or `main` | `dist.yml`: `pnpm --filter @oneezy/skills build:check` | Red until the committed `dist/` and catalog match a fresh build. |
 | Plugin publication | A push to `main` that changes `dist/`, the catalog, or the library's config or lock: `skills-release.yml` | `pnpm --filter @oneezy/skills artifacts`, then `release.mjs --plugins dist/plugins` | `release-<n>` on oneezy/tools with the archives, `release.json` and `skill-changes.json`. A push that changes no package releases nothing; a plugin whose version would go backwards fails the job. |
-| Machine consumption | `sync`, `status` | `parseRelease` | `release.json` read back with every file's sha256 as built. |
+| Consumption | claude.ai account plugins; the skill name check | the marketplace on `main`; `release.json` and `skill-changes.json` | The account's plugins follow the latest release. No machine installs from one (ADR-0030). |
 
 Not covered offline: the real GitHub triggers, `gh release create` and release immutability, `claude plugin validate`, and the published npm CLI.

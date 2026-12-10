@@ -1,6 +1,6 @@
 # Releases
 
-The library is edited, built and released in oneezy/tools (ADR-0029). The built plugins are committed at the root (`dist/plugins/<id>`, `dist/hermes/<id>`, `.claude-plugin/marketplace.json`), and every commit on `main` that changes a built plugin is a release, cut by `.github/workflows/skills-release.yml`. Nobody tags or uploads by hand.
+The library is edited, built and released in oneezy/tools (ADR-0029). The built plugins are committed at the root (`dist/plugins/<id>`, `.claude-plugin/marketplace.json`), and every commit on `main` that changes a built plugin is a release, cut by `.github/workflows/skills-release.yml`. Nobody tags or uploads by hand.
 
 ## What a release is
 
@@ -25,9 +25,7 @@ Asking any agent to add a library or a skill, update, upgrade or downgrade a sou
 
 ## Consuming a release
 
-- **Claude Code**: the plugins switched on in the claude.ai account arrive as `<plugin>@synced` and follow the latest release on their own; Justin's machines take nothing from the CLI (ADR-0007), because a CLI-installed plugin of the same name hides the account one. For a machine that does not run Skills Sync: `claude plugin marketplace add oneezy/tools` once, `claude plugin install <plugin>@oneezy-skills` per plugin, `claude plugin marketplace update oneezy-skills` for new releases. `main` always holds the latest release's packages; `oneezy/tools#release-<n>` pins one. Open sessions need `/reload-plugins` or a restart.
-- **claude.ai** (and Claude Code signed in to it, and cloud sessions): https://claude.ai/customize/plugins → **Add** → **Add marketplace** → `oneezy/tools`, then enable each plugin. This is the manual step `status` lists as `claude-plugins` for a plugin the account does not deliver yet.
-- **Codex**: `codex plugin marketplace add oneezy/tools`, then `codex plugin add <plugin>@oneezy-skills`.
-- **Hermes**: `hermes plugins install oneezy/tools/dist/hermes/<plugin> --ref <commit>` from the Hermes rendering the library builds because `skills-sync.json` opts in (`renderings.hermes`, `docs/agents/library.md`): every release from 0.44.0 on carries `dist/hermes/<plugin>/` at its commit. `npx --yes @oneezy/skills-sync@latest` installs it, enables and verifies the plugin, then removes the loose links the plugin replaces.
-- **Every machine at once** (Claude Code, Codex, Hermes, with the global block and the session hook): `npx --yes @oneezy/skills-sync@latest`. It reads the latest release from GitHub and clones nothing; `status` says whether the machine is done and lists the manual steps left. A release is the unit a machine follows, never a checkout; the authoring checkout is never synced from.
+- **Claude Code, claude.ai and cloud sessions**: https://claude.ai/customize/plugins → **Add** → **Add marketplace** → `oneezy/tools`, then enable each plugin. The plugins arrive as `<plugin>@synced` and follow the latest release on their own; open sessions need `/reload-plugins` or a restart. Nothing is taken from the CLI on Justin's PC, because a CLI-installed plugin of the same name hides the account one and a project's link.
+- **A linked project on the PC** (Claude Code and Codex): no release is consumed. The project's links point at `dist/plugins/<id>` in the tools folder, so it has whatever that checkout holds (ADR-0030; `DEVELOPMENT.md`).
+- **Another machine, by hand**: `claude plugin marketplace add oneezy/tools` once, `claude plugin install <plugin>@oneezy-skills` per plugin, `claude plugin marketplace update oneezy-skills` for new releases. `main` always holds the latest release's packages; `oneezy/tools#release-<n>` pins one.
 - **ChatGPT**: Justin types `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release` in ChatGPT (`docs/agents/chatgpt-upload.md`, ADR-0015).

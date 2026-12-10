@@ -2,6 +2,7 @@
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import { Duplex } from "node:stream";
 import tls from "node:tls";
 
 type Env = NodeJS.ProcessEnv | Record<string, string | undefined>;
@@ -187,7 +188,9 @@ function viaProxy(url: URL, proxy: URL, init: Init): Promise<Response> {
           path: url.pathname + url.search,
           headers,
           signal: init.signal,
-          createConnection: () => secure,
+          // Node resets a request whose new socket already has bytes waiting (its guard against an answer sent before
+          // the question), and on a TLS socket it counts the handshake's own bytes. A plain stream has no such check.
+          createConnection: () => Duplex.from({ readable: secure, writable: secure }),
         },
         answer,
       );

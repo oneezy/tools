@@ -10,9 +10,6 @@
     "skills": true,
     "plugins": true
   },
-  "renderings": {
-    "hermes": "dist/hermes"
-  },
   "sources": {
     "matt-pocock": {
       "repo": "mattpocock/skills",

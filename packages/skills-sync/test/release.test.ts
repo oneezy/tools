@@ -25,26 +25,24 @@ test("package.json, src/version.ts and the --help banner carry one version and n
   assert.equal(r.stdout.split("\n")[0], `skills-sync ${VERSION}`);
 });
 
-test("--help lists the machine commands, the library commands and every flag; an unknown option or command exits 2 with the same help; a retired command says what replaced it", () => {
-  const help = cli("--help").stdout;
-  // a library's CI reads the commands as the first word of each line indented exactly two spaces under Commands
+/** The commands a section of --help lists: the first word of each line indented exactly two spaces under its heading. */
+function commandsUnder(help: string, heading: string): string[] {
   const lines = help.split("\n");
-  const from = lines.indexOf("Commands");
+  const from = lines.indexOf(heading);
   const to = lines.findIndex((l, i) => i > from && /^[A-Z]/.test(l));
-  const commands = lines
+  return lines
     .slice(from + 1, to)
     .filter((l) => /^  [a-z]/.test(l))
     .map((l) => l.trim().split(/\s+/)[0]);
-  assert.deepEqual(commands, [
-    "develop",
-    "sync",
-    "status",
-    "branches",
-    "start",
-    "hook",
-    "unlink",
-    "migrate-aliases",
-    "rollback-aliases",
+}
+
+test("--help lists every command and flag; an unknown option or command exits 2 with the same help; a retired command says what replaced it", () => {
+  const help = cli("--help").stdout;
+  assert.deepEqual(commandsUnder(help, "Project commands"), ["list", "on", "off", "link", "unlink", "dev"]);
+  assert.deepEqual(commandsUnder(help, "Hooks"), ["start", "push"]);
+  // .github/workflows/branches.yml refuses a version whose --help has no line starting "  branches"
+  assert.deepEqual(commandsUnder(help, "GitHub"), ["branches"]);
+  assert.deepEqual(commandsUnder(help, "Library commands"), [
     "update",
     "refresh",
     "versions",
@@ -54,7 +52,7 @@ test("--help lists the machine commands, the library commands and every flag; an
     "check",
   ]);
   const flags = [
-    ["--plugins", "--catalogs", "--artifacts", "--check"],
+    ["--plugins", "--catalogs", "--catalog <names>", "--root <workspace>", "--artifacts", "--check"],
     [
       "--to <version>|previous|latest",
       "--frozen",
@@ -65,21 +63,7 @@ test("--help lists the machine commands, the library commands and every flag; an
       "--plugin <id>",
       "--retry",
     ],
-    [
-      "--plan",
-      "--quiet",
-      "--json",
-      "--library <owner/repo>",
-      "--repo <path>",
-      "--alias-file <json>",
-      "--receipt <path>",
-      "--expect-revision <sha>",
-      "--remote-ref <ref>",
-      "--symlinks",
-      "--junctions",
-      "--watch",
-      "-h, --help",
-    ],
+    ["--plan", "--quiet", "--json", "--root <project>", "--repo <path>", "--symlinks", "--junctions", "-h, --help"],
   ].flat();
   for (const f of flags)
     assert.ok(
@@ -93,32 +77,14 @@ test("--help lists the machine commands, the library commands and every flag; an
   assert.match(help, /main, dev and any \*-keep, research\/\* or prototype\/\* branch are never\s+deleted/);
   assert.match(help, /tagged\s+archive\/<name> at its head, then deleted/);
   assert.match(help, /--plan lists every tag and delete\s+without making them/);
-  assert.match(help, /same line everywhere: `npx --fetch-retries=0 @oneezy\/skills-sync@latest start`/);
-  assert.match(help, /the newest scripts\/start\.sh of the oneezy-skills skill/);
-  assert.match(help, /one warning line\s+and the quiet sync alone/);
-  assert.match(help, /Prints nothing when nothing changed; exit 0 unless the sync hit a conflict/);
-  assert.match(help, /No checkouts, no WSL distros: this machine only/);
+  assert.match(help, /`npx --fetch-retries=0 @oneezy\/skills-sync@latest start`/);
+  assert.match(help, /It installs nothing: no plugin, no file and no setting outside the project/);
   assert.match(help, /Needs no history: clean in a shallow clone/);
   assert.match(help, /Builds never bump a version or append a commit hash/);
-  assert.match(help, /no library clone, no\nanswers file, nothing remembered between runs/);
-  assert.match(help, /named in one line on stderr/);
-  assert.match(
-    help,
-    /\n  --plan\s+show what would change, touch nothing: sync, unlink, branches and the library commands/,
-  );
-  assert.match(help, /status only reads, hook and start refuse it/);
-  for (const gone of [
-    "--agents <ids>",
-    "--global / --no-global",
-    "--no-pull",
-    "-y, --yes",
-    "--ask",
-    "--adoption-file",
-    "--no-entrypoints",
-  ])
+  for (const gone of ["--library", "--alias-file", "--receipt", "--watch", "--agents"])
     assert.ok(!help.split("\n").some((l) => l.startsWith(`  ${gone}`)), `${gone} still listed`);
 
-  const bad = cli("--nope");
+  const bad = cli("build", "--nope");
   assert.equal(bad.status, 2);
   // node may put a warning of its own on stderr first
   assert.ok(bad.stderr.includes(`unknown option --nope\n${help}`));
@@ -128,28 +94,53 @@ test("--help lists the machine commands, the library commands and every flag; an
   assert.ok(unknown.stderr.includes(`unknown command frobnicate\n${help}`));
   assert.equal(unknown.stdout, "");
   for (const args of [
-    ["sync", "extra"],
-    ["status", "x", "y"],
+    ["link", "extra"],
+    ["list", "x", "y"],
     ["unlink", "now"],
-    ["hook", "x"],
-    ["start", "x"],
+    ["dev", "x"],
   ]) {
     const r = cli(...args);
     assert.equal(r.status, 2, args.join(" "));
     assert.equal(r.stderr, `${args[0]}: takes no argument (got ${args.slice(1).join(" ")})\n`);
     assert.equal(r.stdout, "");
   }
-  const retired = cli("projects");
-  assert.equal(retired.status, 2);
-  assert.equal(retired.stdout, "");
-  assert.equal(retired.stderr.trimEnd().split("\n").length, 1, retired.stderr);
-  assert.match(retired.stderr, /^projects: retired; .*run sync\n$/);
-  for (const command of ["adopt-brain", "rollback-brain"]) {
-    const r = cli(command, "--repo", PACKAGE, "--receipt", "receipt.json", "--adoption-file", "links.json");
+  for (const [command, replaced] of [
+    ["develop", /skills-sync dev/],
+    ["migrate-aliases", /nothing links skills into a harness's own folders/],
+    ["rollback-aliases", /nothing links skills into a harness's own folders/],
+    ["projects", /skills-sync dev/],
+    ["adopt-brain", /\/oneezy-brain/],
+    ["rollback-brain", /\/oneezy-brain/],
+  ] as const) {
+    const r = cli(command, "--repo", PACKAGE, "--receipt", "receipt.json", "--watch");
     assert.equal(r.status, 2, command);
     assert.equal(r.stdout, "");
     assert.equal(r.stderr.trimEnd().split("\n").length, 1, r.stderr);
-    assert.match(r.stderr, new RegExp(`^${command}: retired; .*/oneezy-agents.*/oneezy-brain.*\n$`));
+    assert.match(r.stderr, new RegExp(`^${command}: retired; `));
+    assert.match(r.stderr, replaced);
+  }
+});
+
+test("sync, hook and status, the machine install's commands, do nothing and exit 0 whatever flags an older caller passes", () => {
+  for (const args of [
+    ["hook"],
+    ["hook", "--library", "oneezy/tools"],
+    ["sync", "--quiet"],
+    ["sync", "--plan", "--json"],
+    ["status", "--json"],
+    ["sync", "--agents", "codex", "--no-wsl", "-y", "--quiet"],
+  ]) {
+    const r = cli(...args);
+    assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], args.join(" "));
+  }
+  for (const [command, instead] of [
+    ["sync", "skills-sync dev"],
+    ["status", "skills-sync list"],
+  ]) {
+    const r = cli(command);
+    assert.equal(r.status, 0, command);
+    assert.equal(r.stdout.trimEnd().split("\n").length, 1, r.stdout);
+    assert.ok(r.stdout.startsWith(`${command}: gone. `) && r.stdout.includes(instead), r.stdout);
   }
 });
 

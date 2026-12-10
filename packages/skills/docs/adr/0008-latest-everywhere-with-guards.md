@@ -1,6 +1,6 @@
 # ADR-0008: Every caller runs `@oneezy/skills-sync@latest`, guarded so a sync never leaves a broken setup
 
-Date: 2026-10-11, amended 2026-12-05. Status: accepted. Replaces the `@^0.7.x` range in `skills/oneezy/oneezy-skills/scripts/sync.ps1` and `sync.sh`. Decided in the Skills Sync repair grilling of 2026-10-10 (Q4, Q9).
+Date: 2026-10-11, amended 2026-12-05. Status: superseded on 2026-12-10 by ADR-0030; was accepted. Replaces the `@^0.7.x` range in `skills/oneezy/oneezy-skills/scripts/sync.ps1` and `sync.sh`. Decided in the Skills Sync repair grilling of 2026-10-10 (Q4, Q9).
 
 ## Context
 
