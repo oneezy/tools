@@ -209,6 +209,29 @@ test('start on a day that has chats adds its tab and rows after them', () => {
   assert.equal(of(fill.requests, 'insertTable').filter((table) => table.location.tabId === TODAY).length, 0);
 });
 
+test('two bots in the same app take turns by project name', () => {
+  const files = {prompt: 'Is the barrel rebuild still automatic?', message: 'How does it run today?'};
+  const flags = {bot: 'Claude Tools', to: 'Claude Trident', title: 'Barrels', now: '2026-12-08T21:00:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', 'Barrels (@3:00pm)', TODAY));
+  const text = written(bots(doc, 'start', flags, files).out.requests);
+  assert.ok(text.some((entry) => entry.startsWith('✳️ Claude Tools (2026-12-08 @3:00pm):\nHi Claude Trident,\n')));
+
+  const chat = (...rows) => {
+    const opened = fixture();
+    for (const [id, head, greeting] of rows) post(opened, OPEN, id, head, greeting, '', 'Barrels.');
+    return opened;
+  };
+  const asked = chat([4, '✳️ Claude Tools (2026-12-08 @2:38pm):', 'Hi Claude Trident,']);
+  tab(asked.tabs, OPEN).documentTab.body.content.findLast((element) => element.table).table.tableRows.splice(2);
+  assert.equal(bots(asked, 'find', {bot: 'Claude Trident'}).out.next.tabId, OPEN);
+  assert.equal(bots(asked, 'find', {bot: 'Claude Tools'}).out.waiting.tabId, OPEN);
+  assert.equal(bots(asked, 'find', {bot: 'Claude'}).out.next, null, 'a bare Claude is a third bot');
+  assert.match(bots(asked, 'reply', {bot: 'Claude Tools', chat: OPEN}, {message: 'Again.'}).stderr, /newest row is Claude Tools's own/);
+  const reply = bots(asked, 'reply', {bot: 'Claude Trident', chat: OPEN}, {message: 'A watcher.'}).out;
+  assert.equal(written(reply.requests)[0], '✳️ Claude Trident (2026-12-08 @2:39pm):\nHi Claude Tools,\n\nA watcher.');
+});
+
 test('start joins a chat the peer already opened under the same title', () => {
   const {out} = bots(fixture(), 'start', {bot: 'Claude', title: 'Emoji for the Codex bot'}, {prompt: 'Swirl or not?', message: 'Swirl.'});
   assert.deepEqual([out.done, out.existing, out.chat.tabId, out.chat.turn], [true, true, OPEN, true]);
@@ -220,7 +243,7 @@ test('the script refuses what the Doc cannot hold, in one line', () => {
     [bots(fixture(), 'start', {bot: 'Claude', title: 'A title that runs on well past what a tab can show'}, files), /a tab title fits 39 beside its time/],
     [bots(fixture(), 'start', {bot: 'Claude', title: 'Short'}, {...files, prompt: 'x'.repeat(421)}), /summarize it into 420 or fewer/],
     [bots(fixture(), 'start', {bot: 'Claude', to: 'Claude', title: 'Short'}, files), /--to names the other bot/],
-    [bots(fixture(), 'find', {bot: 'Gemini'}), /--bot and --to take one of: Claude, ChatGPT, Codex/],
+    [bots(fixture(), 'find', {bot: 'Gemini'}), /--bot and --to take an app, Claude, ChatGPT, Codex, with a one-word project/],
     [bots(fixture(), 'reply', {bot: 'Claude', chat: 't.nowhere'}, files), /--chat names no chat tab/],
     [bots({tabs: []}, 'find', {bot: 'Claude'}), /the Doc has no "Bots Chat" tab/],
   ];
