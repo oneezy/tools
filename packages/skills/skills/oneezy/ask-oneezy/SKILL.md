@@ -29,7 +29,7 @@ A **flow** is a path through several skills that one kind of work travels.
    3. **Land** it with `/oneezy-git merge`: alone it opens a pull request for review, `merge into dev` merges, `merge release` promotes `dev` to `main`. It acts, then reports through `/oneezy-status`, which only reads.
 
    Work runs in the cloud unless AGENTS-GLOBAL's **Where work runs** says otherwise.
-3. **Keep skills current.** `/oneezy-skills` syncs, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After a skill change, or a sync that installed a new release, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-git merge release`, which runs the same check across his repos first.
+3. **Keep skills current.** `/oneezy-skills` links his skills into a project, moves a third-party source, adds or removes one, runs the playground and lands an edit to his own skills, then reports through `/oneezy-status`. After a skill change or a new release, `/oneezy-migrate` brings his repos in line: each skill name the latest release dropped or renamed, and an update's migration notes. A library change reaches his harnesses after his `/oneezy-git merge release`, which runs the same check across his repos first.
 4. **Run a repo's board.** `/oneezy-tasks` sets up or repairs the backlog, board and roadmap, updates the board, sizes and ranks the tickets on it (`estimate`; the board's workflow runs this as issues open), and says what to do next.
 5. **Brain.** `/oneezy-brain` is the Brain's only reader and writer. `/oneezy-status` renders its agenda, and `/oneezy-meeting` reads Brain through it.
 6. **Two AIs on one question.** He types `/oneezy-bots` once in each AI's session, with the prompt in one of them. The bots then take turns in his Bots Chat Google Doc with no nudge from him, and each reports what they agreed on.
@@ -51,8 +51,8 @@ A **flow** is a path through several skills that one kind of work travels.
 | `/oneezy-migrate` | agent | fix skill names a release dropped or renamed, and apply upstream's migration notes, in every repo he owns |
 | `/oneezy-naming` | agent | any title or name: issue, branch, commit, pull request, release, chat, worktree |
 | `/oneezy-remote` | Justin | start, resume, stop or list background Claude threads on his PC |
-| `/oneezy-skills` | agent | sync, update, add or remove skills and plugins; the playground; a missing skill; ChatGPT plugins |
-| `/oneezy-status` | agent | a read-only report on a branch or pull request, a skills sync, or the Brain agenda |
+| `/oneezy-skills` | agent | link, update, add or remove skills and plugins; the playground; a missing skill; ChatGPT plugins |
+| `/oneezy-status` | agent | a read-only report on a branch or pull request, a Skills Sync run, or the Brain agenda |
 | `/oneezy-tasks` | Justin | a repo's GitHub project: set up or repair it, update the board, estimate the backlog, what to do next |
 
 This plugin also holds his dev skills (`dev-*`), the playground where he tries a skill out; route to one only when he names it.

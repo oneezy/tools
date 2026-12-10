@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Send the uncommitted skill edits in the oneezy/tools main folder, while it is on dev, to tools dev: one commit built in
-# a temporary index (the folder is never switched, staged or reverted), pushed without a force to this machine's branch
-# skills/edits-<host>, with a pull request automerge lands. A failure leaves a marker start.sh retries from.
-# Run by a project's pre-push hook through Git's own bash; never blocks the push: always exits 0.
-#   bash ../tools/packages/skills/skills/oneezy/oneezy-skills/scripts/push-skills.sh [--retry]
+# Send the uncommitted skill edits in the oneezy/tools main folder, while it is on dev, to tools dev: the skills and
+# the built plugins `skills-sync dev` rebuilt from them, as one commit built in a temporary index (the folder is never
+# switched, staged or reverted), pushed without a force to this machine's branch skills/edits-<host>, with a pull
+# request automerge lands. A failure leaves a marker start.sh retries from.
+# Run by a project's pre-push hook as `skills-sync push`; never blocks the push: always exits 0.
+#   bash push-skills.sh [--retry]
 #   --retry   the session start's retry: also runs where the project is tools itself
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -17,6 +18,8 @@ tools=$(tools_checkout "$project")
 [ -n "$tools" ] || exit 0
 [ "$tools" != "$project" ] || [ $retry = 1 ] || exit 0
 g() { git -C "$tools" "$@"; }
+# the library, and what a build of it writes
+sent_paths=(packages/skills dist/plugins .claude-plugin)
 pending=$(g rev-parse --path-format=absolute --git-path oneezy-skill-edits.pending)
 fail() {
   : >"$pending"
@@ -29,7 +32,12 @@ sent() {
   exit 0
 }
 
-[ -n "$(g status --porcelain -- packages/skills)" ] || { rm -f "$pending"; exit 0; }
+# The built plugins follow the skills even when no `skills-sync dev` ran while they were edited.
+cli=$tools/packages/skills-sync/dist/src/cli.js
+if [ -n "$(g status --porcelain -- packages/skills)" ] && [ -f "$cli" ] && command -v node >/dev/null 2>&1; then
+  with_timeout 60 node "$cli" build --own --repo "$tools/packages/skills" --root "$tools" --quiet >/dev/null 2>&1
+fi
+[ -n "$(g status --porcelain -- "${sent_paths[@]}")" ] || { rm -f "$pending"; exit 0; }
 on=$(g symbolic-ref -q --short HEAD)
 if [ "$on" != dev ]; then
   rm -f "$pending"
@@ -54,18 +62,18 @@ patch=$(mktemp "${TMPDIR:-/tmp}/oneezy-skill-edits.XXXXXX")
 trap 'rm -f "$index" "$patch"' EXIT
 rm -f "$index"
 GIT_INDEX_FILE=$index g read-tree "$base"
-g diff --binary HEAD -- packages/skills >"$patch"
+g diff --binary HEAD -- "${sent_paths[@]}" >"$patch"
 if [ -s "$patch" ] && ! GIT_INDEX_FILE=$index g apply --cached --3way "$patch" >/dev/null 2>&1; then
   fail "the skill edits in $tools conflict with tools dev; merge them there by hand"
 fi
-files=$(g diff --name-only HEAD -- packages/skills | grep -c .)
+files=$(g diff --name-only HEAD -- "${sent_paths[@]}" | grep -c .)
 while IFS= read -r -d '' f; do
   blob=$(g hash-object -w -- "$f")
   have=$(GIT_INDEX_FILE=$index g ls-files -s -- "$f" | cut -d' ' -f2)
   [ -z "$have" ] || [ "$have" = "$blob" ] || fail "the new file $f in $tools is also on tools dev with other content; merge it there by hand"
   GIT_INDEX_FILE=$index g update-index --add --cacheinfo "100644,$blob,$f"
   files=$((files + 1))
-done < <(g ls-files -z --others --exclude-standard -- packages/skills)
+done < <(g ls-files -z --others --exclude-standard -- "${sent_paths[@]}")
 tree=$(GIT_INDEX_FILE=$index g write-tree 2>/dev/null) || fail "the skill edits in $tools conflict with tools dev; merge them there by hand"
 [ "$tree" != "$(g rev-parse "$base^{tree}")" ] || { rm -f "$pending"; exit 0; }
 
@@ -91,7 +99,7 @@ if [ -n "$prev" ]; then
   g merge-base --is-ancestor "$base" "$prev" || parents+=(-p "$base")
 fi
 title="🔧 chore(skills): skill edits from $host"
-body="Skill edits made on $host through skills dev mode, sent by oneezy-skills/scripts/push-skills.sh when $(basename "$project") was pushed. automerge lands this on green checks."
+body="Skill edits made on $host while skills-sync dev ran, sent by push-skills.sh when $(basename "$project") was pushed. automerge lands this on green checks."
 commit=$(printf '%s\n\n%s\n' "$title" "$body" | g commit-tree "$tree" "${parents[@]}") || fail "could not make the commit"
 out=$(with_timeout 60 git -C "$tools" push --quiet origin "$commit:refs/heads/$branch" 2>&1) ||
   fail "push of $branch to tools failed: $(first_line "$out")"

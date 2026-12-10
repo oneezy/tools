@@ -1,6 +1,6 @@
 # ADR-0001: The launcher is the skills-sync bin, and it acts on the project it runs in
 
-Date: 2026-10-17. Status: accepted. Recorded by oneezy/tools#211 (spec #209). The Library's ADRs are in `packages/skills/docs/adr`; ADR-0020 there is the Development project exception this builds on.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. Recorded by oneezy/tools#211 (spec #209). The Library's ADRs are in `packages/skills/docs/adr`; ADR-0020 there is the Development project exception this builds on.
 
 ## Context
 

@@ -2,112 +2,72 @@
 import fs from "node:fs";
 import path from "node:path";
 import { addSource } from "./add.js";
-import { aliasLinks, migrateAliases, rollbackAliases } from "./aliases.js";
 import { build, type BuildResult } from "./build.js";
 import { parseCatalogs, type CatalogName, type LayoutOptions } from "./layout.js";
 import { check, unusedReason } from "./check.js";
 import { readLocal, writeLocal, type LinkMode, type Local } from "./config.js";
 import { isDir, linkMode, real, setLinkMode, under } from "./fs.js";
 import { runBranches } from "./commands/branches.js";
-import { runHook } from "./commands/hook.js";
-import { HOOK_COMMAND, HOOK_TIMEOUT } from "./hooks.js";
-import { runStart, START_BUDGET } from "./commands/start.js";
-import { runStatus } from "./commands/status.js";
-import { runSync, syncFacts } from "./commands/sync.js";
-import { runUnlink } from "./commands/unlink.js";
-import { develop } from "./develop.js";
-import { buildDevelopment, DEVELOPMENT_PATH, type DevelopmentBuild } from "./develop-build.js";
-import { watchDevelopment } from "./develop-watch.js";
-import { runWatcher } from "./develop-watcher.js";
-import {
-  findProject,
-  projectStatus,
-  readRecord,
-  removeProject,
-  setupProject,
-  type ProjectStatus,
-} from "./develop-project.js";
-import { harnessTable } from "./harnesses.js";
-import { findLibrary, Library, looksLikeLibrary, verifyLibraryRevision } from "./library.js";
+import { PROJECT_COMMANDS, runProject, type ProjectCommand } from "./commands/project.js";
+import { HOOK_COMMAND, runPush, runStart } from "./commands/start.js";
+import { findLibrary, Library, looksLikeLibrary } from "./library.js";
 import { apply, line, Report } from "./plan.js";
 import { byDirection, type Moved, type Position } from "./changelog.js";
+import { ownPlugins, withBuildLock } from "./dev.js";
+import { LIST_NAME } from "./project.js";
 import { refresh, type RefreshResult } from "./refresh.js";
 import { removeSource } from "./remove.js";
-import { DEFAULT_REPO, isRepoName, MIRROR_REPO } from "./release.js";
 import { lockedSource, readLock } from "./lock.js";
 import { cloneUrl, cmp, configOf, configText, readConfig, renamesOf } from "./sources.js";
 import { discard } from "./stage.js";
 import { VERSION } from "./version.js";
 import { commitsPast, releasesOf, versionLabel } from "./versions.js";
-import { runInWsl, wslDistros, type WslRun } from "./wsl.js";
 
 const HELP = `skills-sync ${VERSION}
-One skills library, every harness on this machine. Run it anywhere; it keeps nothing of its own here.
-
-Machine commands act on this machine against the latest release of ${DEFAULT_REPO} on GitHub: no library clone, no
-answers file, nothing remembered between runs. Settings come from the release's skills-sync.json; machine facts (the
-harnesses, their plugins and links, the WSL distros) are detected on every run. They take --json, --quiet and
---library, and --plan where they would write (sync, unlink, branches; status only reads, hook and start refuse it); an older
-flag is accepted, does nothing, and is named once on stderr; a word they do not expect is refused (exit 2).
+Builds Justin's skills library into plugins, and links those plugins into the projects on his computer that ask for
+them. It installs nothing: no plugin, no file and no setting outside the project it runs in and the tools folder.
 
 Usage: skills-sync [command] [options]
 
-Commands
-  develop          install live skills into --root <workspace>/.agents/skills and .claude/skills.
-                   Requires --repo <library> and --root <workspace>. Run refresh --frozen first for dependencies.
-                   Writes only inside the workspace, including Codex exclusions for external skills. --plan previews.
-                   develop build [<plugin>...] --repo <library>: Development builds of the named plugins (every
-                   plugin in skills-sync.json when none is named) into ${DEVELOPMENT_PATH}/plugins/<id>, with their
-                   normal names, apart from the release packages. Only a plugin whose output differs is rewritten,
-                   staged whole and swapped in; a failed build keeps the last successful output (stale) or writes
-                   none (failed). ${DEVELOPMENT_PATH}/status.json records each outcome. Touches no harness or
-                   project configuration. --plan previews, --json prints the status; exit 1 when any is stale or failed.
-                   develop setup <plugin>... --repo <library>: make the project you are in (--root, else the nearest
-                   folder above with a project record or .git) a Development project of that Library: the link
-                   .agents/skills-library to the Library root, so edits through it reach the one source; the record
-                   .agents/skills-sync-project.json (Library, selected Plugins, what setup made); both kept out of git
-                   by a marked block in .git/info/exclude; the project listed in ${DEVELOPMENT_PATH}/projects.json.
-                   Each Plugin is named by its exact Library id; with none named, the recorded selection. Refuses,
-                   changing nothing, an unknown, Harness-qualified or ambiguous name, a path it did not make, another
-                   Library. A verified Harness adapter builds the selection first (a failed build activates nothing)
-                   and activates it in this project only; Claude Code's (a local-scope marketplace over
-                   ${DEVELOPMENT_PATH}, the released copies off here) is not verified yet, so none runs. Repeated: no
-                   change.
-                   develop status: the project's Library, alias, each selected Plugin's development build and Harness
-                   activation, and the Library's connected projects (--json; exit 1 on a problem); writes nothing.
-                   develop remove: take back exactly what setup made, keeping anything changed since and the source.
-                   develop watch: the Library's one Development watcher, in this terminal's foreground: it builds the
-                   Plugins the connected projects select as their source changes (edits through any project's alias
-                   are one edit of the one source; identical saves and generated output do nothing) and once as it
-                   starts, which catches up on edits made while none ran. The first terminal owns it; a later launch
-                   names that owner (pid, project, start) and exits 0, starting nothing. Ctrl+C or closing the
-                   terminal stops it; nothing detaches, nothing starts it with the machine. Stopping keeps the builds;
-                   develop status shows the watcher running or stopped and the builds it is behind.
-                   Run them from any project through a global install (npm install --global, pnpm skills:dev:launcher).
-  sync (default)   bring every detected harness to its one form (ADR-0007): Claude Code the account plugins claude.ai
-                   delivers, Codex the library's plugins from GitHub, Hermes its plugins (a marketplace or plugin
-                   from ${MIRROR_REPO}, the archived mirror, moves to the release repo); and the skills block in each
-                   harness's global instructions file (~/.claude/CLAUDE.md, ~/.codex/AGENTS.md): the tool's pointer
-                   to the /oneezy-agents skill, which loads Justin's rules, plus the skill invocation table, its start
-                   marker stamped with the text's sha256; written with or without GitHub. Before a file's content
-                   changes it is copied beside itself (CLAUDE-backup-<UTC yyyymmdd-HHMMSS>.md, AGENTS-backup-...),
-                   never over an earlier backup. HTTPS_PROXY and NO_PROXY are honoured. Never a repository file; a block an older version left in one is reported,
-                   as is the clone an older version kept at ~/.skills-sync. Outside the cloud
-                   also one session-start hook entry per harness (~/.claude/settings.json, ~/.codex/hooks.json), the
-                   same line everywhere: \`${HOOK_COMMAND}\` (start, below);
-                   an older form of the entry is rewritten where it stands, other entries are never touched, the old
-                   sync-dev.sh entry goes once the new one is in, Codex asks you to trust it once (and again after a
-                   rewrite). In a cloud session (CLAUDE_CODE_REMOTE=true) the block is the whole sync. On Windows the
-                   same sync runs inside every WSL distro (through npx there; a distro without Node is one note, not a
-                   failure)
-  status           is this machine done: against the latest release of ${DEFAULT_REPO} on GitHub (no library needed),
-                   per harness its form, each plugin's version against the release, every skill name listed twice, the
-                   session hook entry and the global block (current, stale: another text than this tool's pointer,
-                   or hand-edited: its text no longer matches its stamp); then the checkouts of oneezy/skills and
-                   oneezy/tools among the repositories in reach (on dev and clean, or not); then the manual
-                   steps only you can take, step by step (a plugin to switch on at claude.ai, the Codex hook trust,
-                   the cloud setup line). --json for scripts; exit 1 on any red line, never for a manual step alone.
-                   Reads only: nothing cloned, linked or written
+A project command runs in a project on a computer that has the tools folder, the checkout of oneezy/tools, or in the
+tools folder itself. The tools folder is $ONEEZY_TOOLS, else the project itself, else a folder named tools beside the
+project or beside a folder above it. Every project command runs the tools folder's own build of this tool, so the
+links always match the library they point into. In a cloud session, or with no tools folder, dev and link do nothing
+and print nothing (exit 0), so a project's own scripts can call them anywhere; chats there use the released plugins.
+A library command runs inside the skills library (packages/skills in oneezy/tools), or with --repo.
+
+Project commands
+  list (default)   this project's plugins: on, off, and what link would still change (--json). Reads only
+  on <plugin>...   turn plugins on in this project: add them to ${LIST_NAME} and link
+  off <plugin>...  turn plugins off in this project: a library plugin loses its links; any other account plugin
+                   is switched off for this project in Claude Code
+  link             make this project match ${LIST_NAME}, the list of plugins that are on here. Per plugin on:
+                   .claude/skills/<plugin> (Claude Code) and .agents/skills/<plugin> (Codex), each one link to the
+                   tools folder's dist/plugins/<plugin>, so its skills are called <plugin>:<skill>. A skills folder at
+                   the project root, one link per plugin: Justin's own groups to their source (edits there are edits
+                   of the library), the others to their built skills ("view": false in the list leaves it out; the
+                   tools folder never gets one; a project's own skills folder is left alone). In
+                   .claude/settings.local.json, "<plugin>@synced": false for every library plugin that is not on and
+                   every name under "off", so the account's copy stays out of this project's chats. All of it,
+                   the list included, is kept out of git by a marked block in .git/info/exclude. A link from an older
+                   version of this tool is replaced; a path this tool did not make is reported and left alone
+                   (exit 1). --plan shows the changes and makes none
+  unlink           take all of that back out of this project; the list stays
+  dev              link, then watch the tools folder's skills: a saved change to one of Justin's own skills rebuilds
+                   its plugin into dist/plugins, the same bytes a release build writes, and links again; a change to
+                   ${LIST_NAME} links again. First it brings the tools folder's branches and its install up
+                   to date. Ctrl+C stops it. An open Claude chat picks a change up with /reload-plugins; Codex with
+                   a new chat. Never fails: a project runs it beside its own dev tasks
+
+Hooks
+  start            what the session-start entry runs (\`${HOOK_COMMAND}\`): the tools
+                   folder's start.sh, which brings the branches of the session's repository and of the ones beside it
+                   up to date. It installs and links nothing. With no tools folder it does nothing. Always exit 0
+  push             what a project's pre-push hook runs: the tools folder's push-skills.sh, which sends the skill edits
+                   waiting in the tools folder (its skills and their rebuilt plugins) to its dev branch as a pull
+                   request. With no tools folder it does nothing. Always exit 0, so it never blocks a push
+
+GitHub
   branches [owner/repo ...]
                    the branch rules on GitHub (no library needed), for each repository named or, with none, every
                    repository the token owns: main, dev and any *-keep, research/* or prototype/* branch are never
@@ -117,27 +77,8 @@ Commands
                    are never touched: the head or the base of an open one stays. --plan lists every tag and delete
                    without making them; --json carries the same lists; a repository the token cannot read or write is
                    reported and skipped. Exit 1 when anything was reported, 2 without a token to list your repositories
-  start            the session start the hook entry runs: the newest scripts/start.sh of the oneezy-skills skill
-                   any harness installed (Claude Code's account plugin, Codex's cache, Hermes's plugins), run by Git
-                   Bash on Windows (by its full path, never WSL's bash) and bash elsewhere, with the harness's
-                   SessionStart JSON on stdin: the quiet sync (hook) detached in the background, the branches and
-                   install of the session's repository and of those beside it, a stale skill name warning, inside
-                   ${START_BUDGET} s of the entry's ${HOOK_TIMEOUT} s. With no start.sh installed yet, or no Git Bash, one warning line
-                   and the quiet sync alone, which installs it. Takes no flags but --library; exit as start.sh (0)
-  hook             the machine sync above, quietly: only what changed or went wrong is printed. The session start
-                   runs it in the background, beside the branch job and the install job.
-                   No checkouts, no WSL distros: this machine only. Takes no flags but --library (any other flag is
-                   refused, exit 2). Prints nothing when nothing changed; exit 0 unless the sync hit a conflict
-  unlink           take away what this tool put on this machine, and only that: the plugins it installed from the
-                   library's catalog (and the catalog's registration once none is left), its loose links in every
-                   harness skills folder (to a library copy, or dangling), its session hook entry in each harness's user
-                   hooks file, the skills block in each global instructions file (either file too when it held nothing
-                   else; a file that keeps your text is backed up beside itself first, as sync does). Account plugins,
-                   other marketplaces, real folders, other links, other hook entries, Codex's trust record and
-                   repository files are never touched. Offline; exit 1 on a conflict. This machine only: on Windows
-                   run it inside each WSL distro too (the sync there put a block and a hook entry)
-  migrate-aliases  back up only explicit historical Skills/Status aliases after verifying installed native replacements
-  rollback-aliases restore unchanged aliases from --receipt; keep the installed plugins
+
+Library commands
   update [<source>...]
                    resolve the named sources (every one when none is named) at the tip of their ref, or at the version
                    skills-sync.json holds them at (a pinned skill at its pin), and their upstream version (release tag,
@@ -160,25 +101,26 @@ Commands
                    skills-sync.json, then update that one source (every other one stays at the lock)
   remove <source>  add in reverse: take a source (its id, or the owner/repo or GitHub URL of exactly one source) and
                    the plugins that package it out of skills-sync.json, its entry out of skills-sync.lock.json, its
-                   snapshot under upstream/ and its working-set copies, then build: its packages, their Hermes
-                   renderings and its catalog entries go, so check is clean and the next release drops it from every
-                   harness. An authored group or a plugin without a source is never taken; a source a machine's plugin
-                   list or a ChatGPT upload record still names is refused (exit 1, saying where); an unknown or
-                   ambiguous one is exit 2. Nothing written on a refusal; offline
+                   snapshot under upstream/ and its working-set copies, then build: its packages and its catalog
+                   entries go, so check is clean and the next release drops it. An authored group or a plugin
+                   without a source is never taken; a source a ChatGPT upload record still names is refused (exit 1,
+                   saying where); an unknown or ambiguous one is exit 2. Nothing written on a refusal; offline
   build            write the plugin form into the library (with --root, at the root of the workspace that holds it) when
                    skills-sync.json has generate.plugins on: --plugins and --catalogs pick the committed outputs (both
                    when neither is named), --artifacts writes the upload archives; --check diffs instead of writing.
+                   --own writes only the plugins made of the library's own skills, which needs no third-party
+                   working set (what dev runs at each save, and push-skills.sh before it sends).
                    A source's adapt rules (find/replace, in order) are applied to the Markdown and text files of its
                    skills as they are copied (never a script, the snapshot or the working set); a forbid term left
                    after them is a "forbidden <path>:<line>" line and fails --check; a rule that matches nothing is a
                    note
   check            is what is committed consistent? every own skill's frontmatter (name is its folder's name and a
-                   valid id, description present), every skill under skills/play/ named play-<name>, every flow.yaml
-                   beside one (schemas/flow.schema.json, unique step ids, after/parallel/join naming steps that exist),
-                   and generated-file drift (what build --check computes, plus skills-sync.lock.json against the snapshots,
-                   and a version skills-sync.json holds a source at that the lock does not have), and every forbid term
-                   a source's adapt rules leave in a package file (file, line, term; an allow pattern accepts a line);
-                   an adapt rule that matches nothing is a note.
+                   valid id, description present), every flow.yaml beside one (schemas/flow.schema.json, unique step
+                   ids, after/parallel/join naming steps that exist), and generated-file drift (what build --check
+                   computes, plus skills-sync.lock.json against the snapshots, and a version skills-sync.json holds a
+                   source at that the lock does not have), and every forbid term a source's adapt rules leave in a
+                   package file (file, line, term; an allow pattern accepts a line); an adapt rule that matches
+                   nothing is a note.
                    One line per problem, path then reason; exit 1 on any, 0 when clean. Reads only: no network,
                    nothing written (CI, and before committing)
 
@@ -193,11 +135,10 @@ Build
   --catalog <names>      which catalogs --catalogs writes and checks: claude, codex or claude,codex (default: both; claude
                          alone with --root)
   --root <workspace>     build, for a library inside a monorepo: write at the root of the workspace that holds it, not
-                         in the library: dist/plugins/<id>/, the Hermes rendering under renderings.hermes resolved
-                         there (dist/hermes/<id>/), and the catalogs listing ./dist/plugins/<id>. An own package's
-                         NOTICE.md then names no library commit, so the same inputs build the same bytes at any HEAD;
-                         a source package keeps its locked commit. --check, and check, check that layout, paths
-                         relative to it
+                         in the library: dist/plugins/<id>/ and the catalogs listing ./dist/plugins/<id>. An own
+                         package's NOTICE.md then names no library commit, so the same inputs build the same bytes at
+                         any HEAD; a source package keeps its locked commit. --check, and check, check that layout,
+                         paths relative to it
   --artifacts            artifacts/<id>-<version>.zip per plugin for the ChatGPT upload (stored, fixed timestamps, sorted:
                          the same input gives the same bytes), artifacts/releases.json (archive, sha256, version, source
                          commit, files, the release the config records), and artifacts/<id>.changes.md when that
@@ -223,65 +164,48 @@ Update, refresh and add
   --plugin <id>          add: the plugin entry's id (default: the source id); --no-plugin declares none
 
 Options
-  --plan                 show what would change, touch nothing: sync, unlink, branches and the library commands
+  --plan                 show what would change, touch nothing
   --quiet                for scripts: print only changes and problems
   --json                 machine output
-  --library <owner/repo> machine commands: the release repo to read (default ${DEFAULT_REPO})
+  --root <project>       project commands: the project (default: the repository the current folder is in)
   --repo <path>          library commands: the skills library checkout (default: $SKILLS_REPO, else a library folder
-                         above here). Never cloned: a machine command needs no library
-  --alias-file <json>    version 1 manifest of exact historical Skills/Status alias paths and expectedTarget values
-  --receipt <path>       durable migration/rollback receipt (required for the alias commands)
-  --expect-revision <sha> verify library HEAD and origin's --remote-ref before migrate-aliases moves a link
-  --remote-ref <ref>     exact remote branch/tag for that verification (default refs/heads/main)
-  --symlinks             library commands: make directory symlinks only (default: a symlink, or a junction when Windows
-                         refuses one)
-  --junctions            library commands, Windows: make junctions only
-  --watch                develop: watch local skill changes; ignored by legacy machine commands
-                         develop setup, status, remove, watch: --root <project> names the project; --repo <library> the Library
-                         (setup only, the first time; later the project record names it; $SKILLS_REPO is the default)
+                         above here). Never cloned
+  --symlinks             make directory symlinks only (default: a symlink, or a junction when Windows refuses one)
+  --junctions            Windows: make junctions only
   -h, --help
 
-Older flags (-y, --agents, --global, --no-projects, --no-wsl, --links, --plugins, --no-pull, --no-remember, --watch,
---ask, --no-entrypoints, --adoption-file, ...) are accepted on a machine command (hook and start excepted: they take no
-flags but --library), do nothing there, and are named in one line on stderr. The projects command is retired: nothing links
-skills into projects any more (ADR-0007). adopt-brain and rollback-brain are retired: the global block points at
-/oneezy-agents, and the /oneezy-brain skill owns Brain routing.
+Gone
+  sync, hook and status did the machine install this tool no longer has. They do nothing and exit 0, so an older
+  session-start script or setup line that still calls one keeps working. develop is now dev.
 `;
 
-/**
- * The machine commands: against GitHub, nothing of their own on the machine (start is the session start, hook the quiet
- * sync it runs).
- */
-const MACHINE_COMMANDS = new Set(["sync", "status", "start", "hook", "branches", "unlink"]);
 /** The library commands: inside a checkout. */
-const LIBRARY_COMMANDS = new Set([
-  "develop",
-  "update",
-  "refresh",
-  "versions",
-  "add",
-  "remove",
-  "build",
-  "check",
-  "migrate-aliases",
-  "rollback-aliases",
-]);
+const LIBRARY_COMMANDS = new Set(["update", "refresh", "versions", "add", "remove", "build", "check"]);
+/**
+ * The machine install's commands. Older session-start scripts, setup lines and skill copies still call them, so each
+ * does nothing and exits 0, whatever flags it is given.
+ */
+const GONE: Record<string, string> = {
+  sync: "sync: gone. Skills Sync installs nothing on a machine any more. In a project, run: skills-sync dev",
+  status: "status: gone. Skills Sync installs nothing on a machine any more. In a project, run: skills-sync list",
+  hook: "",
+};
 /** Retired commands: one line saying what replaced each. */
 const RETIRED: Record<string, string> = {
-  projects:
-    "projects: retired; nothing links skills into projects any more (ADR-0007), every harness reads its own plugins or user folder: run sync",
-  "adopt-brain":
-    "adopt-brain: retired; the global block points at /oneezy-agents and the /oneezy-brain skill owns Brain routing: run sync",
-  "rollback-brain":
-    "rollback-brain: retired; the global block points at /oneezy-agents and the /oneezy-brain skill owns Brain routing: run sync",
+  develop: "develop: retired; run skills-sync dev in the project (on <plugin> and off <plugin> pick its plugins)",
+  "migrate-aliases": "migrate-aliases: retired; nothing links skills into a harness's own folders any more",
+  "rollback-aliases": "rollback-aliases: retired; nothing links skills into a harness's own folders any more",
+  projects: "projects: retired; a project links its own plugins: run skills-sync dev there",
+  "adopt-brain": "adopt-brain: retired; the /oneezy-brain skill owns Brain routing",
+  "rollback-brain": "rollback-brain: retired; the /oneezy-brain skill owns Brain routing",
 };
 
 interface Args {
   command: string;
-  /** what follows the command: the source for add, the sources for update, the source for versions, the repos for branches */
+  /** what follows the command: the source for add, the sources for update, the source for versions, the repos for branches, the plugins for on and off */
   positional: string[];
-  /** every flag given that a machine command ignores (any but --plan, --json, --quiet, --library), as spelled, once, in order */
-  given: string[];
+  /** every option this version does not know, as spelled */
+  unknown: string[];
   frozen: boolean;
   /** update: a plain version, previous or latest, for the one source named */
   to?: string;
@@ -299,60 +223,33 @@ interface Args {
   artifacts: boolean;
   /** build: diff in memory, write nothing, exit 1 on drift */
   check: boolean;
+  /** build: only the plugins made of the library's own skills */
+  own: boolean;
   repo?: string;
-  library?: string;
-  aliasFile?: string;
-  receipt?: string;
-  expectRevision?: string;
-  remoteRef?: string;
-  /** --symlinks or --junctions, for the links a library command makes in the checkout */
+  /** --symlinks or --junctions, for the links a command makes */
   links?: LinkMode;
   retry: boolean;
   plan: boolean;
   quiet: boolean;
   json: boolean;
-  watch: boolean;
 }
-
-/** Older flags that take a value: accepted and skipped with it. */
-const OLD_VALUED = new Set(["--agents", "--projects", "--dev", "--wsl", "--adoption-file"]);
-/** Older flags without a value: accepted and ignored. */
-const OLD_BARE = new Set([
-  "--links",
-  "--global",
-  "--no-global",
-  "--no-projects",
-  "--copy",
-  "--no-wsl",
-  "--no-pull",
-  "--pull",
-  "--no-restore",
-  "--sidecars",
-  "--no-layers",
-  "--no-remember",
-  "--watch",
-  "-y",
-  "--yes",
-  "--ask",
-  "--no-entrypoints",
-]);
 
 function parseArgs(argv: string[]): Args {
   const a: Args = {
-    command: "sync",
+    command: "list",
     positional: [],
-    given: [],
+    unknown: [],
     frozen: false,
     as: {},
     plugins: false,
     catalogs: false,
     artifacts: false,
     check: false,
+    own: false,
     retry: false,
     plan: false,
     quiet: false,
     json: false,
-    watch: false,
   };
   const list = (v: string) =>
     v
@@ -363,16 +260,12 @@ function parseArgs(argv: string[]): Args {
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i];
     const next = () => argv[++i] ?? "";
-    if (x.startsWith("-") && !["--plan", "--json", "--quiet", "--library", "-h", "--help"].includes(x))
-      if (!a.given.includes(x)) a.given.push(x);
     if (x === "-h" || x === "--help") {
       process.stdout.write(HELP);
       process.exit(0);
     } else if (x === "--plan") a.plan = true;
-    else if (x === "--watch") a.watch = true;
     else if (x === "--quiet") a.quiet = true;
     else if (x === "--json") a.json = true;
-    else if (x === "--library") a.library = next();
     else if (x === "--frozen") a.frozen = true;
     else if (x === "--to") a.to = next();
     else if (x === "--id") a.id = next();
@@ -397,21 +290,13 @@ function parseArgs(argv: string[]): Args {
       a.catalogNames = r.catalogs;
     } else if (x === "--artifacts") a.artifacts = true;
     else if (x === "--check") a.check = true;
+    else if (x === "--own") a.own = true;
     else if (x === "--repo") a.repo = next();
-    else if (x === "--alias-file") a.aliasFile = next();
-    else if (x === "--receipt") a.receipt = next();
-    else if (x === "--expect-revision") a.expectRevision = next();
-    else if (x === "--remote-ref") a.remoteRef = next();
     else if (x === "--symlinks") a.links = "symlink";
     else if (x === "--junctions") a.links = "junction";
     else if (x === "--retry") a.retry = true;
-    else if (OLD_VALUED.has(x)) next();
-    else if (OLD_BARE.has(x)) {
-      /* accepted; nothing to set */
-    } else if (x.startsWith("-")) {
-      process.stderr.write(`unknown option ${x}\n${HELP}`);
-      process.exit(2);
-    } else if (command === null) command = a.command = x;
+    else if (x.startsWith("-")) a.unknown.push(x);
+    else if (command === null) command = a.command = x;
     else a.positional.push(x);
   }
   return a;
@@ -424,54 +309,23 @@ function bail(msg: string): never {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  if (args.command in GONE) {
+    if (GONE[args.command] && !args.quiet && !args.json) process.stdout.write(GONE[args.command] + "\n");
+    return;
+  }
+  if (args.command === "start" || args.command === "push") {
+    process.exitCode = await (args.command === "start" ? runStart() : runPush());
+    return;
+  }
   if (RETIRED[args.command]) {
     process.stderr.write(RETIRED[args.command] + "\n");
     process.exit(2);
   }
-  if (MACHINE_COMMANDS.has(args.command)) return machineCommand(args);
-  if (LIBRARY_COMMANDS.has(args.command)) return libraryCommand(args);
-  process.stderr.write(`unknown command ${args.command}\n${HELP}`);
-  process.exit(2);
-}
-
-/**
- * A machine command: dispatched before anything looks for a library, a clone, ~/.skills-sync, a local file or a pull,
- * none of which it has. --library names the release repo; every older flag is named once and ignored.
- */
-async function machineCommand(args: Args): Promise<void> {
-  const repo = args.library ?? DEFAULT_REPO;
-  if (!isRepoName(repo)) {
-    process.stderr.write(`${args.command}: --library names the release repo as owner/repo, not ${repo}\n`);
+  if (args.unknown.length) {
+    process.stderr.write(`unknown option ${args.unknown[0]}\n${HELP}`);
     process.exit(2);
   }
-  if (
-    (args.command === "hook" || args.command === "start") &&
-    (args.plan || args.json || args.quiet || args.given.length)
-  ) {
-    process.stderr.write(`${args.command} takes no flags but --library\n`);
-    process.exit(2);
-  }
-  if (args.command !== "branches" && args.positional.length) {
-    process.stderr.write(`${args.command}: takes no argument (got ${args.positional.join(" ")})\n`);
-    process.exit(2);
-  }
-  if (args.given.length)
-    process.stderr.write(
-      `ignored: ${args.given.join(", ")} (settings come from the release's skills-sync.json; machine facts are detected on every run)\n`,
-    );
-  const cwd = process.cwd();
-  if (args.command === "hook") {
-    process.exitCode = await runHook({ repo, cwd });
-    return;
-  }
-  if (args.command === "start") {
-    process.exitCode = await runStart({ repo, cwd });
-    return;
-  }
-  if (args.command === "status") {
-    process.exitCode = await runStatus({ repo, json: args.json, quiet: args.quiet });
-    return;
-  }
+  if (args.links) setLinkMode(args.links);
   if (args.command === "branches") {
     process.exitCode = await runBranches({
       repos: args.positional,
@@ -481,132 +335,36 @@ async function machineCommand(args: Args): Promise<void> {
     });
     return;
   }
-  if (args.command === "unlink") {
-    const r = runUnlink({ repo, plan: args.plan, cwd });
-    if (r.report.conflicts().length) process.exitCode = 1;
-    return printReport(r.report, args, { oldLibrary: r.machine.oldLibrary, oldLocalFile: r.machine.oldLocalFile });
+  if ((PROJECT_COMMANDS as readonly string[]).includes(args.command)) {
+    const command = args.command as ProjectCommand;
+    if (command !== "on" && command !== "off" && args.positional.length) {
+      process.stderr.write(`${command}: takes no argument (got ${args.positional.join(" ")})\n`);
+      process.exit(2);
+    }
+    process.exitCode = await runProject({
+      command,
+      names: args.positional,
+      root: args.root,
+      plan: args.plan,
+      json: args.json,
+      quiet: args.quiet,
+    });
+    return;
   }
-  const r = await runSync({ repo, plan: args.plan, cwd });
-  // on Windows each WSL distro is a machine of its own
-  const wsl = r.machine.cloud ? [] : fanOut(r.report, args);
-  if (r.report.conflicts().length) process.exitCode = 1;
-  printReport(r.report, args, {
-    ...syncFacts(r),
-    wsl: wsl.map(({ distro, ok, noNode, output }) => ({ distro, ok, noNode, output })),
-  });
-}
-
-/**
- * The machine sync inside each WSL distro, with this run's flags, as one line each in the report: a note when it ran
- * (its last line), a note when the distro has no Node to run it with, a conflict when it failed.
- */
-function fanOut(report: Report, args: Args): WslRun[] {
-  const flags = [
-    ...(args.plan ? ["--plan"] : []),
-    ...(args.json ? ["--json"] : []),
-    ...(args.quiet ? ["--quiet"] : []),
-    ...(args.library ? ["--library", args.library] : []),
-  ];
-  const runs: WslRun[] = [];
-  for (const distro of wslDistros()) {
-    const r = runInWsl(distro, flags);
-    runs.push(r);
-    const last = r.output.split("\n").filter(Boolean).at(-1);
-    if (r.noNode)
-      report.add({ kind: "note", path: `WSL ${distro}`, note: "no npx in the distro; install Node there to sync it" });
-    else if (!r.ok)
-      report.add({ kind: "conflict", path: `WSL ${distro}`, note: `sync failed there${last ? `: ${last}` : ""}` });
-    else report.add({ kind: "note", path: `WSL ${distro}`, note: `synced${last && !args.json ? `: ${last}` : ""}` });
-  }
-  return runs;
+  if (LIBRARY_COMMANDS.has(args.command)) return libraryCommand(args);
+  process.stderr.write(`unknown command ${args.command}\n${HELP}`);
+  process.exit(2);
 }
 
 /** A library command: inside the checkout --repo names, or the one above the current folder. Never clones one. */
-async function libraryCommand(args: Args): Promise<void> {
-  const cwd = process.cwd();
+function libraryCommand(args: Args): void {
   const log = (m: string) => (args.json ? undefined : process.stderr.write(m + "\n"));
   const setup = new Report();
-  if (args.command === "develop" && args.positional[0] === "build") return runDevelopBuild(args);
-  if (args.command === "develop" && args.positional[0] === "watch") return runDevelopWatch(args);
-  if (args.command === "develop" && ["setup", "status", "remove"].includes(args.positional[0]))
-    return runDevelopProject(args);
-  if (args.command === "develop") {
-    if (!args.repo || !args.root) bail("develop requires --repo <library> and --root <workspace>");
-    if (args.positional.length) bail("develop takes no positional arguments");
-    if (args.given.includes("--global"))
-      bail("Global development installation is not available; develop is repo-local.");
-    if (args.watch && (args.plan || args.json)) bail("develop --watch cannot be combined with --plan or --json");
-    setLinkMode(args.links ?? "auto");
-    const lib = new Library(real(path.resolve(args.repo)));
-    const workspace = path.resolve(args.root);
-    const report = develop(lib, workspace, { plan: args.plan });
-    if (report.conflicts().length) process.exitCode = 1;
-    printReport(report, args, {});
-    if (!args.watch || report.conflicts().length) return;
-    const close = watchDevelopment(lib.root, {
-      restore: () => {
-        const result = refresh(lib, { frozen: true, plan: false, unavailable: [], log });
-        if (result.refused || result.problems.length || result.report.conflicts().length)
-          throw new Error(
-            result.refused ?? JSON.stringify({ problems: result.problems, conflicts: result.report.conflicts() }),
-          );
-      },
-      reconcile: () => {
-        const result = develop(lib, workspace, { plan: false });
-        if (result.conflicts().length) throw new Error(JSON.stringify(result.conflicts()));
-      },
-      log,
-      error: (error) => log(`Skill watcher: ${String(error)}; fix the source and save again.`),
-    });
-    const stop = () => {
-      close();
-      process.off("SIGINT", stop);
-      process.off("SIGTERM", stop);
-    };
-    process.on("SIGINT", stop);
-    process.on("SIGTERM", stop);
-    log("Watching local skills. Ctrl+C stops the watcher. Plugins are built only by pnpm build.");
-    return;
-  }
-
-  const scopedAliases = args.command === "migrate-aliases" || args.command === "rollback-aliases";
-  if (scopedAliases) {
-    if (!args.receipt) bail("Scoped alias commands require --receipt");
-    if (!args.repo || !looksLikeLibrary(path.resolve(args.repo)))
-      bail("Scoped alias commands require --repo pointing to an existing reviewed library");
-    if (args.command === "migrate-aliases" && !args.aliasFile) bail("migrate-aliases requires --alias-file");
-  }
-
-  const root = args.repo ? real(path.resolve(args.repo)) : findLibrary(cwd);
+  const root = args.repo ? real(path.resolve(args.repo)) : findLibrary(process.cwd());
   const firstAdd = args.command === "add" && !!args.repo && !!root && isDir(path.join(root, "skills"));
   if (!root || (!looksLikeLibrary(root) && !firstAdd))
     bail("no skills library found: run this inside one, or pass --repo <path>");
   const lib = new Library(root);
-  if (scopedAliases) {
-    const report = new Report();
-    try {
-      if (args.command === "rollback-aliases")
-        rollbackAliases(path.resolve(args.receipt!), aliasLinks(process.platform), report, args.plan);
-      else {
-        const reason = verifyLibraryRevision(lib.root, args.expectRevision, args.remoteRef);
-        if (reason) throw new Error(reason);
-        migrateAliases(
-          lib,
-          JSON.parse(fs.readFileSync(path.resolve(args.aliasFile!), "utf8")),
-          aliasLinks(process.platform),
-          harnessTable(),
-          path.resolve(args.receipt!),
-          report,
-          args.plan,
-        );
-      }
-    } catch (error) {
-      report.add({ kind: "conflict", path: lib.root, note: String(error) });
-    }
-    if (report.conflicts().length) process.exitCode = 1;
-    return printReport(report, args, { receipt: path.resolve(args.receipt!) });
-  }
-
   setLinkMode(args.links ?? readLocal(lib.root).links ?? "auto");
   if (args.command === "check") return runCheck(lib, args);
   if (args.command === "update" || args.command === "refresh") return runUpdate(lib, args, log, setup);
@@ -615,6 +373,7 @@ async function libraryCommand(args: Args): Promise<void> {
   if (args.command === "remove") return runRemove(lib, args, log, setup);
   return runBuild(lib, args, log, setup);
 }
+
 /**
  * update (refresh is the same command): the named sources (every one when none is named) at the tip of their ref, pins
  * and --frozen excepted; every other source stays at the lock. Gone-upstream skills are remembered like restore's.
@@ -920,127 +679,6 @@ function runRemove(lib: Library, args: Args, log: (m: string) => void, report: R
 }
 
 /**
- * develop build: Development builds of the named plugins, one line per plugin and a summary, or the status as JSON.
- * Exit 1 when the run is refused or any plugin is stale or failed.
- */
-function runDevelopBuild(args: Args): void {
-  if (!args.repo) bail("develop build requires --repo <library>");
-  if (args.watch) bail("develop build takes no --watch");
-  const lib = new Library(real(path.resolve(args.repo)));
-  if (!lib.hasConfig())
-    bail(`no ${path.basename(lib.configFile)} in ${lib.root}; develop build needs a config library`);
-  const r = buildDevelopment(lib, { plugins: args.positional.slice(1), plan: args.plan });
-  if (!r.ok) process.exitCode = 1;
-  if (args.json) {
-    process.stdout.write(JSON.stringify(r, null, 2) + "\n");
-    return;
-  }
-  process.stdout.write(developBuildText(r, args.quiet));
-}
-
-/**
- * develop setup, status and remove: the project is --root, else the nearest folder above here with a project record or
- * .git; the Library is --repo, else the one the project record names, else $SKILLS_REPO.
- */
-function runDevelopProject(args: Args): void {
-  const [verb, ...plugins] = args.positional;
-  if (args.watch) bail(`develop ${verb} takes no --watch`);
-  setLinkMode(args.links ?? "auto");
-  const project = args.root ? path.resolve(args.root) : findProject(process.cwd());
-  if (verb === "remove") {
-    if (plugins.length) bail("develop remove takes no Plugin: it removes the whole setup");
-    const report = removeProject(project, { plan: args.plan });
-    if (report.conflicts().length) process.exitCode = 1;
-    return printReport(report, args, { project });
-  }
-  const { record } = readRecord(project);
-  if (verb === "status") {
-    if (plugins.length) bail("develop status takes no Plugin");
-    const known = args.repo ?? process.env.SKILLS_REPO;
-    const s = projectStatus(project, known ? new Library(real(path.resolve(known))) : null);
-    if (s.problems.length) process.exitCode = 1;
-    process.stdout.write(args.json ? JSON.stringify(s, null, 2) + "\n" : projectStatusText(s));
-    return;
-  }
-  const repo = args.repo ?? record?.library ?? process.env.SKILLS_REPO;
-  if (!repo) bail(`develop ${verb} needs --repo <library> the first time`);
-  const lib = new Library(real(path.resolve(repo)));
-  const report = setupProject(project, lib, plugins, { plan: args.plan });
-  if (report.conflicts().length) process.exitCode = 1;
-  printReport(report, args, { project });
-}
-
-/**
- * develop watch: own the Library's one Development watcher in this terminal, or name the terminal that owns it. The
- * Library is --repo, else the one the project's record names, else $SKILLS_REPO.
- */
-async function runDevelopWatch(args: Args): Promise<void> {
-  if (args.positional.length > 1) bail("develop watch takes no Plugin: it builds what the connected projects select");
-  if (args.plan || args.json) bail("develop watch takes no --plan or --json; develop status --json shows the watcher");
-  const project = args.root ? path.resolve(args.root) : findProject(process.cwd());
-  const { record } = readRecord(project);
-  const repo = args.repo ?? record?.library ?? process.env.SKILLS_REPO;
-  if (!repo) bail("develop watch needs --repo <library>, or a Development project to run in");
-  const lib = new Library(real(path.resolve(repo)));
-  if (!lib.hasConfig())
-    bail(`no ${path.basename(lib.configFile)} in ${lib.root}; develop watch needs a config library`);
-  process.exitCode = await runWatcher(lib, {
-    project: record ? project : null,
-    print: (line) => process.stdout.write(line + "\n"),
-  });
-}
-
-function projectStatusText(s: ProjectStatus): string {
-  const out: string[] = [];
-  if (!s.registered)
-    out.push(
-      `${s.project}: not a Development project: released Plugins only; develop setup <plugin>... --repo <library> connects it`,
-    );
-  else {
-    out.push(`${s.project}: Development project of ${s.library}`);
-    if (s.alias) out.push(`  source alias ${s.alias.path}: ${s.alias.state}`);
-    for (const p of s.plugins)
-      out.push(`  plugin ${p.id}: development build ${p.build}${p.output ? ` (${p.output})` : ""}`);
-    for (const h of s.harnesses) out.push(`  ${h.harness}: ${h.state} (${h.note})`);
-  }
-  if (s.watcher) {
-    const w = s.watcher;
-    out.push(`Development watcher: ${w.state} (${w.note})`);
-    if (w.behind.length) out.push(`  not built yet: ${w.behind.join(", ")}; develop watch builds them as it starts`);
-  }
-  if (s.projects.length) {
-    out.push(`Projects connected to ${s.library}:`);
-    for (const p of s.projects) out.push(`  ${p.state.padEnd(10)} ${p.path} (${p.plugins.join(", ")})`);
-  }
-  for (const p of s.problems) out.push(`! ${p}`);
-  return out.join("\n") + "\n";
-}
-
-function developBuildText(r: DevelopmentBuild, quiet: boolean): string {
-  if (r.refused) return `develop build: refused: ${r.refused}\n`;
-  const out: string[] = [];
-  const where = (p: string | null) => (p ? path.relative(r.library, p).split("\\").join("/") : "no output");
-  const verb = { built: r.plan ? "would build" : "built", unchanged: "unchanged", stale: "stale", failed: "failed" };
-  for (const p of r.plugins) {
-    if (quiet && p.state === "unchanged") continue;
-    const tail =
-      p.state === "stale"
-        ? "  (the last successful output is kept)"
-        : p.state === "failed"
-          ? "  (nothing written)"
-          : "";
-    out.push(`${verb[p.state].padEnd(12)} ${p.id.padEnd(16)} ${where(p.output)}${tail}`);
-    for (const e of p.errors) out.push(`  ! ${e}`);
-    if (!quiet) for (const n of p.notes) out.push(`  . ${n}`);
-  }
-  const count = (s: string) => r.plugins.filter((p) => p.state === s).length;
-  out.push(
-    `${r.plan ? "plan: " : ""}develop build: ${count("built")} ${r.plan ? "to build" : "built"}, ${count("unchanged")} unchanged, ${count("stale")} stale, ${count("failed")} failed`,
-  );
-  return out.join("\n") + "\n";
-}
-
-/**
  * build: the plugin form from skills-sync.json, every output computed in memory and written only where disk differs.
  * --check reports the differences instead and exits 1 when there are any; CI runs it on every push. A package that
  * cannot be built (a source not in the config or without a snapshot, a link inside the package) is a conflict: left
@@ -1051,15 +689,30 @@ function developBuildText(r: DevelopmentBuild, quiet: boolean): string {
 function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Report): void {
   if (!lib.hasConfig()) bail(`no ${path.basename(lib.configFile)} in ${lib.root}; add <source> writes one`);
   const none = !args.plugins && !args.catalogs && (args.check || !args.artifacts);
-  const r = build(lib, {
-    plugins: args.plugins || none,
-    catalogs: args.catalogs || none,
-    artifacts: args.artifacts,
-    check: args.check,
-    plan: args.plan,
-    log,
-    layout: buildLayout(lib, args),
-  });
+  const layout = buildLayout(lib, args);
+  const whole = () =>
+    build(lib, {
+      plugins: args.plugins || none,
+      catalogs: args.catalogs || none,
+      artifacts: args.artifacts,
+      check: args.check,
+      plan: args.plan,
+      log,
+      layout,
+    });
+  const own = () =>
+    build(lib, {
+      plugins: true,
+      catalogs: false,
+      artifacts: false,
+      check: args.check,
+      plan: args.plan,
+      log,
+      layout,
+      only: ownPlugins(readConfig(lib.configFile)),
+    });
+  // a watcher of the same workspace may be writing the same files
+  const r = args.own ? withBuildLock(layout.root ?? lib.root, own) : whole();
   report.merge(r.report);
   if (r.off && !args.quiet)
     log(`generate.plugins is false in ${path.basename(lib.configFile)}: nothing built, nothing checked`);

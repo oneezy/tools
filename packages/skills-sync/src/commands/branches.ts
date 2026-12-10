@@ -1,5 +1,9 @@
 import { github, GitHubError, type GitHub } from "../github.js";
-import { isRepoName } from "../release.js";
+
+/** `owner/repo`, the only form a repository name takes. */
+function isRepoName(value: string): boolean {
+  return /^[\w.-]+\/[\w.-]+$/.test(value);
+}
 
 export interface BranchLine {
   /** "-" a delete (with its tag, when one is made), "!" a problem, "." a branch left alone or a note, "=" the kept names */

@@ -1,6 +1,8 @@
 # Plugin management per harness
 
-For a request to install, update or connect a plugin through a harness's own command, or to check one delivery. A plain sync needs none of this: the tool installs the library's plugins itself.
+For a request to install, update or connect a plugin through a harness's own command, or to check one delivery. The library's own plugins need none of this: they reach Claude through Justin's claude.ai account, ChatGPT through `references/chatgpt-update.md`, and a project on his computer through Skills Sync's links.
+
+An install through `claude plugin` or `codex plugin` writes into that harness's home folder (`~/.claude`, `~/.codex`), which Justin keeps free of plugins. Say so and get his yes to that one install before you run it, and never install one of the library's plugins that way.
 
 Before acting, read the CLI's current `--help` and list what is installed; the help wins where it differs from the routes below. Make the actual structured tool call or shell command. Each destination is done when the action ran and its readback agrees: the list or details, the returned version, and a fresh session's loaded skills. Report each one as verified, held, unsupported or failed.
 
@@ -8,7 +10,7 @@ Install or connect only what this request needs. Leave sharing, permissions, sch
 
 ## Claude Code
 
-- Justin's machines take their Claude Code plugins from the claude.ai account, as `<id>@synced`. A CLI install of the same name hides the account copy, so install a library plugin through the CLI only on a machine that does not run Skills Sync.
+- Justin's Claude Code takes the library's plugins from the claude.ai account, as `<id>@synced`, and in a linked project from the tools folder, as `<id>@skills-dir`. A CLI install of the same name hides both.
 - `/plugin` is the panel inside an interactive session. It is not a shell command and does not exist under `claude -p`. In a shell, use `claude plugin`.
 - Inspect: `claude plugin list --json`, `claude plugin details <id>`, `claude plugin marketplace list`.
 - Install: `claude plugin marketplace add <source>` only when the marketplace is missing, then `claude plugin install <plugin>@<marketplace> --scope <scope> --json`.

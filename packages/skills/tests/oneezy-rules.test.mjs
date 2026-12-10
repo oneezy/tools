@@ -191,9 +191,10 @@ test("plugin management keeps each harness's route and its approval boundaries",
   assert.match(chatgpt, /delete_paths/);
 });
 
-test("the report shapes have one owner: oneezy-status holds the manual steps, and the skills that end with it hand over only their output", () => {
+test("the report shapes have one owner: oneezy-status holds the steps left for Justin, and the skills that end with it hand over only their output", () => {
   const sync = read("skills/oneezy/oneezy-status/references/skills-sync.md");
-  assert.match(sync, /No manual steps open\./);
+  assert.match(sync, /^## Left for Justin$/m);
+  assert.match(sync, /Nothing left for you\./);
   assert.match(read("skills/oneezy/oneezy-skills/SKILL.md"), /end with `\/oneezy-status` in Skills Sync mode/);
   assert.match(read("skills/oneezy/oneezy-git/SKILL.md"), /run `\/oneezy-status` exactly once/);
   assert.match(read("skills/oneezy/oneezy-git/SKILL.md"), /the skill name check's counts and `\/oneezy-migrate`'s report/);

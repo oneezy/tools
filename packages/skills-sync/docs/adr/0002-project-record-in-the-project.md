@@ -1,6 +1,6 @@
 # ADR-0002: The project record lives in the project; the Library keeps a list of its projects
 
-Date: 2026-10-17. Status: accepted. Recorded by oneezy/tools#211. Chooses the record format that ADR-0020 (decision 3, in `packages/skills/docs/adr`) left open.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. Recorded by oneezy/tools#211. Chooses the record format that ADR-0020 (decision 3, in `packages/skills/docs/adr`) left open.
 
 ## Context
 

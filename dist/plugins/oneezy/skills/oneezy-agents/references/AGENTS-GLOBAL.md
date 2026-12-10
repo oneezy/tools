@@ -139,7 +139,7 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 6.4 **Loaded copy**: run a skill only from a loaded plugin (its folder on disk counts) or the repo's own skills. A `SKILL.md` from GitHub or any other folder skips its guardrails; never run one.
 
-6.5 **Missing skill**: say so and show 6.1. Run `/oneezy-skills` (if that is missing too, `npx --yes @oneezy/skills-sync@latest status`), report its manual steps, and tell Justin the skill appears in a new session.
+6.5 **Missing skill**: say so and show 6.1. Run `/oneezy-skills`, which finds where this chat gets its skills (if that is missing too, tell Justin to switch the plugin on at claude.ai/customize/plugins), and tell Justin the skill appears in a new session.
 
 6.6 **Justin's skills**: when it is unclear which of his skills or flows fits, suggest Justin run `/ask-oneezy`.
 
@@ -239,7 +239,7 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 9.6 **Branch deletion**: ask Justin every time, unless he already said yes: `/oneezy-git merge into <branch>` deletes the branch it landed, an autopilot grant deletes landed ticket branches, the daily cleanup workflow deletes merged ones on GitHub, and the session start deletes local ones already on the integration branch. `main`, `dev`, `next`, `*-keep`, `research/*` and `prototype/*` branches are kept forever.
 
-9.7 **Session start** on Justin's machines (the Skills Sync hook) syncs the skills in the background, keeps `main`, `dev` and `next` current in the session's repo and the repos beside it, keeps a clean main folder on the integration branch, installs packages where a lockfile changed, deletes local branches whose work landed (each tip kept in `.git/oneezy-deleted-branches.log`), and warns when the repo names a skill the latest release dropped or renamed. It never moves a folder off a feature branch or tracked changes; untracked files come along. Its lines open the session: act on each `warning:` line.
+9.7 **Session start** on Justin's machines (the Skills Sync hook) keeps `main`, `dev` and `next` current in the session's repo and the repos beside it, keeps a clean main folder on the integration branch, installs packages where a lockfile changed, and deletes local branches whose work landed (each tip kept in `.git/oneezy-deleted-branches.log`). It installs no plugin and links no skill. It never moves a folder off a feature branch or tracked changes; untracked files come along. Its lines open the session: act on each `warning:` line.
 
 9.8 **Stash** only with a message (`git stash push -m "<why>"`), or make a WIP commit.
 
@@ -267,7 +267,7 @@ Load Justin's global rules first: run the `oneezy-agents` skill once per session
 
 12.3 **One writer on the PC**: an ask that would touch open local work goes to Justin first.
 
-12.4 **Skills dev mode** on the PC: `pnpm dev` in tools, or in a project whose `pnpm dev` runs `oneezy-skills/scripts/dev.sh`, points that project's chats at the tools checkout's skills. An edit there is an edit in tools, and the project's next push sends it to tools `dev` as a pull request; leave those edits uncommitted.
+12.4 **Skills on the PC**: a project gets only the plugins on its list (`skills-sync on <plugin>`), linked from the tools checkout; nothing is installed in a home folder. `pnpm dev` in tools, or in a project whose `pnpm dev` runs `skills-sync dev`, rebuilds a plugin when one of its skills is saved, and Justin types `/reload-plugins` to load it. An edit there is an edit in tools, and the project's next push sends it to tools `dev` as a pull request; leave those edits uncommitted.
 
 ## 13 Work
 

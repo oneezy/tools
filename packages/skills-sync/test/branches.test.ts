@@ -42,7 +42,7 @@ afterEach(() => {
 
 /** The command needs no harness: a bare pretend machine with the fake GitHub. */
 function machine(): PretendMachine {
-  const m = pretendMachine({ harnesses: [], clis: [], github: gh });
+  const m = pretendMachine({ github: gh });
   machines.push(m);
   return m;
 }

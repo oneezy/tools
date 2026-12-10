@@ -1,6 +1,6 @@
 # ADR-0007: One form per harness, installed from GitHub or the account, with no library on the machine
 
-Date: 2026-10-11. Status: accepted. Amends ADR-0003 ("both forms stay") for machines; the library still builds both forms. Decided in Justin's Skills Sync repair grilling of 2026-10-10 (Q1, Q3, Q6, Q10, Q13, Q17).
+Date: 2026-10-11. Status: superseded on 2026-12-10 by ADR-0030; was accepted. Amends ADR-0003 ("both forms stay") for machines; the library still builds both forms. Decided in Justin's Skills Sync repair grilling of 2026-10-10 (Q1, Q3, Q6, Q10, Q13, Q17).
 
 Amended 2026-10-17 by ADR-0020, for Development projects only: an opted-in local project may install Project plugins from the Development build. The text below is unchanged and holds everywhere else.
 

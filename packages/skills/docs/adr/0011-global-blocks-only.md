@@ -1,6 +1,6 @@
 # ADR-0011: The tool writes instructions only into each harness's global file
 
-Date: 2026-10-11. Status: accepted. Decided in the Skills Sync repair grilling of 2026-10-10 (Q8, Q15, and Justin's rule of 22:55).
+Date: 2026-10-11. Status: superseded on 2026-12-10 by ADR-0030; was accepted. Decided in the Skills Sync repair grilling of 2026-10-10 (Q8, Q15, and Justin's rule of 22:55).
 
 ## Decision
 

@@ -1,12 +1,12 @@
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { CONFIG_NAME, configKind, LOCAL_NAME } from "./config.js";
 import { isDir, isSkillDir, real } from "./fs.js";
-import { RESERVED } from "./harnesses.js";
 import { LOCK_NAME, NPX_LOCK_NAME, readLock, type Lock } from "./lock.js";
 import { readConfig } from "./sources.js";
+
+/** Names a harness must never see as a skill folder. */
+export const RESERVED = new Set(["synced", ".system"]);
 
 export class Library {
   constructor(public root: string) {}
@@ -144,11 +144,6 @@ function folders(dir: string): string[] {
 
 export type { LockEntry } from "./sources.js";
 
-/** ~/.skills-sync: where older versions kept the library clone, or a link to it. Detected by the probe; never read or made. */
-export function homeLibrary(home = os.homedir()): string {
-  return path.join(home, ".skills-sync");
-}
-
 /**
  * Where the library is, for a library command run without --repo: $SKILLS_REPO, else a library folder above the
  * current directory. null when there is none. ~/.skills-sync is not looked at: nothing keeps a clone there any more.
@@ -163,33 +158,6 @@ export function findLibrary(from: string, env = process.env): string | null {
     if (parent === dir) break;
     dir = parent;
   }
-  return null;
-}
-
-/** Verify a clean library checkout at the exact, currently advertised remote revision (migrate-aliases). */
-export function verifyLibraryRevision(root: string, expected?: string, ref = "refs/heads/main"): string | null {
-  if (!expected || !/^[a-f0-9]{40}$/i.test(expected) || !/^refs\/(heads|tags)\/[\w./-]+$/.test(ref))
-    return "revision verification requires a full commit SHA and an exact refs/heads or refs/tags remote ref";
-  const head = spawnSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" });
-  if (head.status !== 0 || head.stdout.trim().toLowerCase() !== expected.toLowerCase())
-    return `library HEAD does not match expected revision ${expected}; links left alone`;
-  const dirty = spawnSync("git", ["-C", root, "status", "--porcelain", "--untracked-files=normal"], {
-    encoding: "utf8",
-  });
-  const changed = dirty.stdout?.split(/\r?\n/).filter((line) => line && line !== "?? skills-sync.local.json") ?? [];
-  if (dirty.status !== 0 || changed.length) return "library source differs from the expected commit; links left alone";
-  const remote = spawnSync("git", ["-C", root, "ls-remote", "--exit-code", "origin", ref, `${ref}^{}`], {
-    encoding: "utf8",
-    timeout: 20_000,
-  });
-  const refs =
-    remote.stdout
-      ?.trim()
-      .split("\n")
-      .map((line) => line.split(/\s+/)) ?? [];
-  const revision = (refs.find(([, name]) => name === `${ref}^{}`) ?? refs.find(([, name]) => name === ref))?.[0];
-  if (remote.status !== 0 || revision?.toLowerCase() !== expected.toLowerCase())
-    return `origin ${ref} does not match expected revision ${expected}, or is unavailable; links left alone`;
   return null;
 }
 

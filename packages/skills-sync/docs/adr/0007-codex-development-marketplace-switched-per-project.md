@@ -1,6 +1,6 @@
 # ADR-0007: Codex loads Development builds from a development marketplace, switched on per project
 
-Date: 2026-10-17. Status: accepted for implementation; the adapter stays unverified until the Windows proof in Codex in the ChatGPT desktop app (#217). Recorded by oneezy/tools#214.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted for implementation; the adapter stays unverified until the Windows proof in Codex in the ChatGPT desktop app (#217). Recorded by oneezy/tools#214.
 
 ## Context
 

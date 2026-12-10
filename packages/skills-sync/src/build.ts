@@ -1,11 +1,11 @@
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { adaptFiles, compileAdapt, forbiddenInFiles, type Compiled, type Hit } from "./adapt.js";
 import { archives, type Built } from "./artifacts.js";
 import { isDir, isLink, isSkillDir, lexists, under } from "./fs.js";
-import { hermesNamespace } from "./hermes.js";
 import { outputLayout, type Layout, type LayoutOptions } from "./layout.js";
 import { Library } from "./library.js";
 import { apply, Report } from "./plan.js";
@@ -41,6 +41,11 @@ export interface BuildOptions {
   config?: Config;
   /** where the output goes: inside the library (the default), or at the root of the workspace it sits in */
   layout?: LayoutOptions;
+  /**
+   * the plugin ids to write, for a rebuild while Justin edits; every other package, and the folder of a plugin that
+   * left the config or holds no skill yet, stays as it is until a whole build
+   */
+  only?: string[];
 }
 
 export interface BuildResult {
@@ -88,38 +93,11 @@ export interface Head {
 /** The Agent Plugins 1.0 schema the portable manifest declares. */
 export const PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
 /**
- * Where the Hermes rendering of every package lives in the library, / separators: dist/hermes/<id>, the value
- * `renderings.hermes` in skills-sync.json takes to opt in. `dist` is in the skills CLI's SKIP_DIRS, so `npx skills add
- * owner/repo` never lists these copies; Claude Code and Codex read plugins/ through the catalogs and never look here.
- * `hermes plugins install owner/repo/dist/hermes/<id>` is the install, and this is the folder the machine sync installs
- * from when the release's config names none (release.ts reads `renderings.hermes` from the release's skills-sync.json).
+ * Where a Hermes rendering of every package goes when a library opts in, / separators: dist/hermes/<id>, the value
+ * `renderings.hermes` in skills-sync.json takes. Justin's library does not opt in; no command installs from it.
  */
 export const HERMES_PATH = "dist/hermes";
 const SKILL_MD = /^skills\/([^/]+)\/SKILL\.md$/;
-/**
- * Where Development builds go inside the Library (develop-build.ts), / separators: under dist/, which git ignores and the
- * skills CLI never scans. The release build never writes there.
- */
-export const DEVELOPMENT_PATH = "dist/development";
-
-/**
- * Why the config's Hermes rendering cannot be built: its folder holds the development output or lies inside it, so the
- * release build would delete the Development builds as packages no longer in the config, or write release files among
- * them (tools#215). Null when the two stay apart or the library has not opted in. Both builds refuse it.
- */
-export function renderingOverlap(
-  lib: Library,
-  config: Config,
-  layout: Layout = outputLayout(lib, config),
-): string | null {
-  const rendering = layout.hermes;
-  if (!rendering) return null;
-  const development = path.join(lib.root, ...DEVELOPMENT_PATH.split("/"));
-  return under(rendering, development) || under(development, rendering)
-    ? `renderings.hermes (${hermesPath(config)}) overlaps ${DEVELOPMENT_PATH}; release and development output must stay apart`
-    : null;
-}
-
 /** The folder the config sends the Hermes rendering to, / separators; null when the library has not opted in. */
 export function hermesPath(config: Config): string | null {
   return config.renderings?.hermes ?? null;
@@ -209,20 +187,15 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
   };
   if (result.off) return result;
   const layout = outputLayout(lib, config, opts.layout);
-  const overlap = renderingOverlap(lib, config, layout);
-  if (overlap) {
-    report.add({ kind: "conflict", path: layout.hermes!, note: `${overlap}; nothing built` });
-    if (opts.check) result.drift = [layout.rel(layout.hermes!)];
-    return result;
-  }
   const changes = new Report();
   const artifacts = opts.artifacts && !opts.check;
   const built: Built[] = [];
   const empty = emptyGroups(lib, config);
   result.skipped = [...empty.keys()];
   const ids = Object.keys(config.plugins).filter((id) => !empty.has(id));
+  const whole = opts.only === undefined;
   if (opts.plugins || artifacts) {
-    for (const [id, note] of empty) {
+    for (const [id, note] of whole ? empty : []) {
       const dir = layout.package(id);
       if (!opts.plugins || !lexists(dir)) changes.add({ kind: "note", path: dir, note });
       else
@@ -239,7 +212,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
             : { kind: "delete", path: hermes, note },
         );
     }
-    for (const id of ids) {
+    for (const id of whole ? ids : ids.filter((id) => opts.only!.includes(id))) {
       const dir = layout.package(id);
       const pkg = resolvePackage(lib, config, id, dir, changes);
       if (!pkg) continue;
@@ -291,7 +264,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
       });
     }
   }
-  if (opts.plugins) {
+  if (opts.plugins && whole) {
     for (const root of [layout.plugins, ...(layout.hermes ? [layout.hermes] : [])]) {
       if (!isDir(root)) continue;
       for (const n of fs.readdirSync(root).sort(cmp)) {
@@ -322,37 +295,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     result.drift = changes.actions.filter((a) => a.kind !== "skip" && a.kind !== "note").map((a) => layout.rel(a.path));
   else apply(changes, opts.plan);
   return result;
-}
-
-/** One package rendered for a Development build: its files, or why it cannot be built. */
-export type DevelopmentPackage =
-  | { ok: true; id: string; own: boolean; files: Map<string, Buffer>; notes: string[] }
-  | { ok: false; id: string; errors: string[]; notes: string[] };
-
-/**
- * The files of one plugin as the release build renders them (same manifests, normal identity, same skill copies), from
- * the working Library and never from disk output: an own Group's NOTICE names the working tree instead of a library
- * commit, so a commit that changes no input changes no file. Writes nothing; a package the release build would refuse
- * (a missing snapshot, an unversioned own Group, an empty Group) comes back with its reasons.
- */
-export function developmentPackage(lib: Library, config: Config, id: string): DevelopmentPackage {
-  const report = new Report();
-  const where = (p: string) =>
-    p === path.join(lib.plugins, id) ? id : path.relative(lib.root, p).split("\\").join("/");
-  const notes = () => report.actions.filter((a) => a.kind === "note").map((a) => `${where(a.path)}: ${a.note}`);
-  const errors = () => report.conflicts().map((a) => a.note ?? "cannot be built");
-  if (!config.plugins[id]) return { ok: false, id, errors: [`${id} is not a plugin in skills-sync.json`], notes: [] };
-  const empty = emptyGroups(lib, config).get(id);
-  if (empty) return { ok: false, id, errors: [empty], notes: [] };
-  const pkg = resolvePackage(lib, config, id, path.join(lib.plugins, id), report);
-  if (!pkg) return { ok: false, id, errors: errors(), notes: notes() };
-  const own = pkg.origin.kind === "own";
-  const version = pkg.origin.kind === "source" ? pkg.origin.version : (config.library?.version ?? null);
-  if (own && version === null)
-    return { ok: false, id, errors: ["set library.version to an explicit semantic version"], notes: notes() };
-  const head: Head = { version, commit: null, date: null, checkout: false, shallow: false };
-  const files = render(pkg, config, head, "the working Library (a development build, not a release)");
-  return { ok: true, id, own, files, notes: notes() };
 }
 
 /** Plugin id -> its note, for every plugin of an own group that holds no skill yet: nothing to package or catalog. */
@@ -778,6 +720,16 @@ export function withInternal(md: string): string {
     }
   }
   return `---${open}${next.join(open)}${close}---` + md.slice(whole.length);
+}
+
+/** The namespace Hermes gives a portable plugin's skills: agent-plugin-<slug>-<sha256(key)[:8]> (plugins_manifest.py). */
+function hermesNamespace(id: string): string {
+  const slug =
+    id
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/gu, "-")
+      .replace(/^[-_]+|[-_]+$/g, "") || "plugin";
+  return `agent-plugin-${slug}-${createHash("sha256").update(id, "utf8").digest("hex").slice(0, 8)}`;
 }
 
 /**

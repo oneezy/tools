@@ -1,6 +1,6 @@
 # ADR-0005: One Development watcher per Library, owned by the terminal that started it
 
-Date: 2026-10-17. Status: accepted. Recorded by oneezy/tools#212.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. Recorded by oneezy/tools#212.
 
 ## Context
 

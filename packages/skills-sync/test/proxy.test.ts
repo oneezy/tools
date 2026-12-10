@@ -6,9 +6,8 @@ import net from "node:net";
 import path from "node:path";
 import { afterEach, test } from "vite-plus/test";
 import { noProxy, proxyFetch, proxyFor } from "../src/proxy.js";
-import { BLOCK_BODY } from "../src/block.js";
-import { fixtureLibrary, startFakeGithub, type FakeGithub } from "./fixtures/fake-github/fake-github.mjs";
-import { cli, destroy, globalFile, pretendMachine, type PretendMachine } from "./machine.js";
+import { sha, startFakeGithub, type FakeGithub } from "./fixtures/fake-github/fake-github.mjs";
+import { cli, destroy, pretendMachine, type PretendMachine } from "./machine.js";
 
 const TLS = path.resolve(import.meta.dirname, "fixtures", "tls");
 
@@ -37,10 +36,12 @@ async function listen(server: http.Server | net.Server): Promise<number> {
   return (server.address() as net.AddressInfo).port;
 }
 
-/** The fake GitHub, and an HTTPS front that forwards every request to it. */
+/** The fake GitHub holding one repository with nothing to clean, and an HTTPS front that forwards every request to it. */
 async function httpsGithub(): Promise<{ gh: FakeGithub; url: string }> {
-  const fixture = fixtureLibrary();
-  const gh = await startFakeGithub(fixture);
+  const gh = await startFakeGithub();
+  gh.fixture.repos = {
+    "oneezy/tools": { branches: { main: { sha: sha("a") }, dev: { sha: sha("d") } }, pulls: [], tags: {} },
+  };
   closers.push(() => gh.close());
   const back = new URL(gh.url);
   const front = https.createServer(
@@ -94,25 +95,27 @@ async function connectProxy(
   return { url: `http://127.0.0.1:${port}`, tunnels, auth };
 }
 
-test("behind HTTPS_PROXY, without NODE_USE_ENV_PROXY, a cloud sync reads the release through the proxy and writes the block", async () => {
+test("behind HTTPS_PROXY, without NODE_USE_ENV_PROXY, branches reads GitHub through the proxy; NO_PROXY sends it direct", async () => {
   const { url } = await httpsGithub();
   const proxy = await connectProxy();
-  const m = pretendMachine({ clis: [] });
+  const m = pretendMachine();
   machines.push(m);
   const env = {
     SKILLS_SYNC_GITHUB_API: url,
     HTTPS_PROXY: proxy.url,
     NO_PROXY: "",
     NODE_EXTRA_CA_CERTS: path.join(TLS, "cert.pem"),
-    CLAUDE_CODE_REMOTE: "true",
   };
-  const r = await cli(m, ["--quiet"], env);
+  const r = await cli(m, ["branches", "oneezy/tools", "--plan", "--json"], env);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.ok(fs.readFileSync(globalFile(m, "claude-code"), "utf8").includes(BLOCK_BODY), r.stdout);
+  assert.equal(r.json?.ok, true, r.stdout);
   const host = new URL(url).host;
-  assert.ok(proxy.tunnels.length >= 4 && proxy.tunnels.every((t) => t === host), proxy.tunnels.join(", "));
+  assert.ok(proxy.tunnels.length >= 1 && proxy.tunnels.every((t) => t === host), proxy.tunnels.join(", "));
   const before = proxy.tunnels.length;
-  const direct = await cli(m, ["status", "--json"], { ...env, NO_PROXY: "localhost,127.0.0.0/8" });
+  const direct = await cli(m, ["branches", "oneezy/tools", "--plan", "--json"], {
+    ...env,
+    NO_PROXY: "localhost,127.0.0.0/8",
+  });
   assert.equal(direct.status, 0, direct.stdout + direct.stderr);
   assert.equal(proxy.tunnels.length, before);
 });
@@ -211,23 +214,22 @@ test("a proxy answering CONNECT with 407 fails the request with the status named
   assert.deepEqual(bare.auth, [undefined]);
 });
 
-test("through a tunnel, the proxy URL's credentials reach the proxy and the sync still writes the block", async () => {
+test("through a tunnel, the proxy URL's credentials reach the proxy and branches still reads GitHub", async () => {
   const { url } = await httpsGithub();
   const proxy = await connectProxy();
-  const m = pretendMachine({ clis: [] });
+  const m = pretendMachine();
   machines.push(m);
   const withAuth = new URL(proxy.url);
   withAuth.username = "justin";
   withAuth.password = "s3cret";
-  const r = await cli(m, ["--quiet"], {
+  const r = await cli(m, ["branches", "oneezy/tools", "--plan", "--json"], {
     SKILLS_SYNC_GITHUB_API: url,
     HTTPS_PROXY: withAuth.href,
     NO_PROXY: "",
     NODE_EXTRA_CA_CERTS: path.join(TLS, "cert.pem"),
-    CLAUDE_CODE_REMOTE: "true",
   });
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.ok(fs.readFileSync(globalFile(m, "claude-code"), "utf8").includes(BLOCK_BODY), r.stdout);
-  assert.ok(proxy.auth.length >= 4, proxy.auth.join(", "));
+  assert.equal(r.json?.ok, true, r.stdout);
+  assert.ok(proxy.auth.length >= 1, proxy.auth.join(", "));
   assert.ok(proxy.auth.every((a) => a === `Basic ${Buffer.from("justin:s3cret").toString("base64")}`));
 });
