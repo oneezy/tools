@@ -3,7 +3,7 @@
 set -euo pipefail
 repo=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
 test_dir=$(mktemp -d /tmp/remote-portable.XXXXXX)
-for part in scripts packages/remote-sessions/tests packages/skills/skills/oneezy/oneezy-remote/scripts; do
+for part in scripts packages/remote-sessions/tests packages/skills/skills/oneezy/remote/scripts; do
   mkdir -p "$test_dir/$part"
   cp -R "$repo/$part/." "$test_dir/$part/"
 done

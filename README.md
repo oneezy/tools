@@ -18,9 +18,9 @@ pnpm dev       # skills viewer website + local skill watcher; opens the browser
 | `packages/skills-sync` | TypeScript | `@oneezy/skills-sync`: builds the skills library into plugins and links them into the projects that ask for them |
 | `packages/skills` | Markdown + scripts | authored skills and locked dependencies; [local development](packages/skills/DEVELOPMENT.md) |
 | `packages/skills-viewer` | TypeScript | static map of a skills library (graph.json, graph.mmd, graph.html) |
-| `packages/remote-sessions` | Python + shell | tests and docs for the Claude session picker and Remote Control launcher; the engine and launcher ship in the `oneezy-remote` skill |
-| `packages/task-manager` | TypeScript + shell | tests and checks for the portable `oneezy-tasks` skill; the hosted workflow's `scripts/status.sh` |
-| `packages/apps-sync` | Python + shell | tests and docs for App Sync, which keeps Windows applications and Ubuntu CLI tools current; the engine and launcher ship in the `oneezy-apps` skill |
+| `packages/remote-sessions` | Python + shell | tests and docs for the Claude session picker and Remote Control launcher; the engine and launcher ship in the `oneezy:remote` skill |
+| `packages/task-manager` | TypeScript + shell | tests and checks for the portable `oneezy:tasks` skill; the hosted workflow's `scripts/status.sh` |
+| `packages/apps-sync` | Python + shell | tests and docs for App Sync, which keeps Windows applications and Ubuntu CLI tools current; the engine and launcher ship in the `oneezy:apps` skill |
 | `apps/skills-viewer-web` | SvelteKit (Vite+) | paste a GitHub repo, see its skills map; deployed to Vercel |
 
 Every tool is run from the repo root, from its package or its skill's `scripts/` folder; the old `clis/` shims are gone. See `AGENTS.md` for the conventions.

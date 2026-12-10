@@ -3,7 +3,7 @@
 ## Scope and startup
 
 This is a personal software manager, not a plugin or connector manager.
-`scripts/software-catalog.json` in the `oneezy-apps` skill is the single catalog: 24 tools and 37 environment recipes. A catalog entry
+`scripts/software-catalog.json` in the `oneezy:apps` skill is the single catalog: 24 tools and 37 environment recipes. A catalog entry
 does not prove that its installer has been exercised. Windows/Ubuntu installations remain separate.
 Windows GUI applications are not installed into WSL. Docker Desktop remains the Windows installation;
 docker-desktop is never used as a workstation distribution.
@@ -129,7 +129,7 @@ same way. Discovery inspects known/configured roots; cached runtimes are not act
 
 ## Commands
 
-`/oneezy-apps` maps Justin's requests to launcher commands, and `scripts/apps.sh --help` lists every flag.
+`/oneezy:apps` maps Justin's requests to launcher commands, and `scripts/apps.sh --help` lists every flag.
 CLI update/install explicitly select dated saved targets and require terminal confirmation. They
 do not discover releases. The UI uses checks selected during the current session.
 Direct Ubuntu interactive operation uses numbered menus unless `apps.sh setup` has created its environment.
@@ -137,7 +137,7 @@ Direct Ubuntu interactive operation uses numbered menus unless `apps.sh setup` h
 ## Location and compatibility
 
 The engine runs from wherever the skill is: the tools checkout's
-`packages/skills/skills/oneezy/oneezy-apps/scripts/`, or an installed plugin's copy. Nothing is written beside
+`packages/skills/skills/oneezy/apps/scripts/`, or an installed plugin's copy. Nothing is written beside
 it; logs, history, locks and the keyboard environment live in the per-user state folder. The Windows parent
 runs the Ubuntu worker from the same copy through `wslpath`.
 

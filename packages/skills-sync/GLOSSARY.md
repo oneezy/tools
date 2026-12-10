@@ -15,11 +15,11 @@ A skill written in the Library itself, flat or inside a Group.
 _Avoid_: local skill, custom skill
 
 **Group**:
-A folder of own skills under `skills/` (`oneezy`, `dev`). A Plugin's `group` in the config names the Groups it packages, one or several; every Group ships in exactly one Plugin, and a skill in a Group named other than its Plugin is named `<group>-<name>`.
+A folder of own skills under `skills/` (`oneezy`, `dev`). A Plugin's `group` in the config names the Groups it packages, one or several; every Group ships in exactly one Plugin, and a skill in a Group a Plugin takes beside the one named after it is named `<group>-<name>`. In oneezy/tools each Group is a Plugin of its own name, so a skill is its folder name alone (`oneezy:status`, `dev:loop-1`).
 _Avoid_: category, namespace
 
 **Playground**:
-The Group named `dev`, where a skill is tried before it is promoted into another Group. Every skill in it is named `dev-<name>`.
+The Group named `dev`, a Plugin of its own, where a skill is tried before it is promoted into another Group (`dev:<name>`).
 _Avoid_: sandbox, scratch
 
 ### Projects
@@ -94,11 +94,11 @@ The run that moves a Source to its latest release, a Hold, or a version asked fo
 _Avoid_: refresh (the internal step), bump
 
 **Session hook**:
-The `SessionStart` entry Justin keeps in a Harness's user hooks file, the same line everywhere: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`. `start` finds the Tools folder and runs its `oneezy-skills` skill's `scripts/start.sh` through Git Bash on Windows, which tends the Checkouts; it links and installs nothing and always exits 0. The tool never writes or changes the entry (ADR-0030 in `packages/skills`).
+The `SessionStart` entry Justin keeps in a Harness's user hooks file, the same line everywhere: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`. `start` finds the Tools folder and runs its `oneezy:skills` skill's `scripts/start.sh` through Git Bash on Windows, which tends the Checkouts; it links and installs nothing and always exits 0. The tool never writes or changes the entry (ADR-0030 in `packages/skills`).
 _Avoid_: startup hook, the old `sync-dev.sh`
 
 **Checkout**:
-A local git repository the session start tends (`oneezy-skills/scripts/branches.sh`), whoever owns it and wherever its `origin` points, when it has an `origin` and a `dev` or `next` branch: fetched; `main`, `dev` and `next` fast-forwarded; its main folder moved to its Integration branch only from a `main`, `dev` or `next` with no tracked change (untracked files come along), and named and left alone on any other branch or with a tracked change; local branches already on the Integration branch deleted, except the kept names. Found on every run: the repository the session started in (its main worktree, when the session started in a linked one such as `<repo>/.claude/worktrees/<name>`) and the git repositories directly beside it, or, outside any repository, the ones directly inside the session's folder; a linked worktree is never a Checkout.
+A local git repository the session start tends (`skills/oneezy/skills/scripts/branches.sh`), whoever owns it and wherever its `origin` points, when it has an `origin` and a `dev` or `next` branch: fetched; `main`, `dev` and `next` fast-forwarded; its main folder moved to its Integration branch only from a `main`, `dev` or `next` with no tracked change (untracked files come along), and named and left alone on any other branch or with a tracked change; local branches already on the Integration branch deleted, except the kept names. Found on every run: the repository the session started in (its main worktree, when the session started in a linked one such as `<repo>/.claude/worktrees/<name>`) and the git repositories directly beside it, or, outside any repository, the ones directly inside the session's folder; a linked worktree is never a Checkout.
 _Avoid_: worktree (a Remote sessions word), working copy
 
 **Integration branch**:
@@ -127,7 +127,7 @@ A skill only the user starts, marked `disable-model-invocation: true` in its `SK
 _Avoid_: hidden skill, manual skill
 
 **Account copy**:
-A Library Plugin on Justin's ChatGPT account, personal or workspace (ADR-0015 in `packages/skills`). Only Plugin Creator inside a ChatGPT chat changes it, when he types `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release`. The tool never reads or writes one.
+A Library Plugin on Justin's ChatGPT account, personal or workspace (ADR-0015 in `packages/skills`). Only Plugin Creator inside a ChatGPT chat changes it, when he types `@Oneezy use the skills skill: update my ChatGPT plugins to the latest oneezy/tools release`. The tool never reads or writes one.
 _Avoid_: ChatGPT release, upload record
 
 **Account plugin**:

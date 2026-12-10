@@ -1,6 +1,6 @@
 # ADR-0024: A dropped plugin leaves every harness, and every group ships in exactly one plugin
 
-Date: 2026-12-05. Status: accepted; ADR-0026 later retired the `play` group, so oneezy takes `oneezy` and `dev`. Decided in the Tools thread on Justin's plugin screenshots: Trident, gone from the library since 0.53.0, was still on his ChatGPT account; the `dev` skills never shipped; he expects `/dev-loop-1`, `/oneezy-status` and `/play-hi` all from the one `@oneezy` plugin, and exactly one copy of each library plugin anywhere, with no leftovers (12-05).
+Date: 2026-12-05. Status: accepted; ADR-0026 later retired the `play` group, and ADR-0031 made `dev` a plugin of its own, so every group is now the plugin of its name. Decided in the Tools thread on Justin's plugin screenshots: Trident, gone from the library since 0.53.0, was still on his ChatGPT account; the `dev` skills never shipped; he expects `/dev-loop-1`, `/oneezy-status` and `/play-hi` all from the one `@oneezy` plugin, and exactly one copy of each library plugin anywhere, with no leftovers (12-05).
 
 ## Context
 

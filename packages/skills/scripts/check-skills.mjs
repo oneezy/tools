@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-const HARNESS_COMMANDS = new Set(["clear", "compact", "loop", "mcp", "plugin", "plugins", "reload-plugins", "rename", "review", "skills"]);
+const HARNESS_COMMANDS = new Set(["clear", "code-review", "compact", "loop", "mcp", "plugin", "plugins", "reload-plugins", "rename", "review", "skills"]);
 const WINDOWS_ONLY = /\.(ps1|psm1|psd1|cmd|bat)$/i;
 
 const repoPath = (repo, file) => path.relative(repo, file).split(path.sep).join("/");
@@ -35,14 +35,33 @@ function authoredSkills(repo) {
     );
 }
 
-function knownSkillNames(repo) {
-  const names = new Set(authoredSkills(repo).map((skill) => skill.name));
-  const lock = path.join(repo, "skills-sync.lock.json");
-  if (!fs.existsSync(lock)) return names;
-  for (const source of Object.values(JSON.parse(fs.readFileSync(lock, "utf8")).sources ?? {})) {
-    for (const name of Object.keys(source.skills ?? {})) names.add(name);
+const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+
+/**
+ * Plugin id to the skill names it ships: a group plugin's skill folders, a source plugin's locked skills. In a library
+ * with no config, each group and each locked source stands for a plugin of its own name.
+ */
+function pluginSkills(repo) {
+  const authored = authoredSkills(repo);
+  const locked = readJson(path.join(repo, "skills-sync.lock.json"))?.sources ?? {};
+  const plugins =
+    readJson(path.join(repo, "skills-sync.json"))?.plugins ??
+    Object.fromEntries([
+      ...authored.map(({ group }) => [group, { group }]),
+      ...Object.keys(locked).map((source) => [source, { source }]),
+    ]);
+  const ships = new Map();
+  for (const [id, plugin] of Object.entries(plugins)) {
+    const groups = plugin.group === undefined ? [] : [plugin.group].flat();
+    ships.set(
+      id,
+      new Set([
+        ...authored.filter(({ group }) => groups.includes(group)).map(({ name }) => name),
+        ...Object.keys(locked[plugin.source]?.skills ?? {}),
+      ]),
+    );
   }
-  return names;
+  return ships;
 }
 
 const frontmatter = (dir) => /^---\r?\n([\s\S]*?)\r?\n---/.exec(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"))?.[1] ?? "";
@@ -81,23 +100,39 @@ export function strayFileProblems(repo = root) {
     walk(dir).flatMap((file) => {
       const relative = repoPath(repo, file);
       if (path.basename(file) === "flow.yaml") return [`${relative}: SKILL.md is the one description of a skill; delete flow.yaml`];
-      if (relative.includes("/references/capabilities/")) return [`${relative}: shared rules live in oneezy-agents; delete the copy`];
+      if (relative.includes("/references/capabilities/")) return [`${relative}: shared rules live in oneezy:agents; delete the copy`];
       if (WINDOWS_ONLY.test(file)) return [`${relative}: scripts are shell, run by Git Bash on Windows`];
       return [];
     }),
   );
 }
 
-/** A backticked `/name` in an authored skill names a skill this library ships, or a harness command. */
+/** A dated record inside a skill keeps the names it was written with, as the skill name check leaves it. */
+const RECORD = /^(CHANGELOG|HISTORY|MIGRATIONS|RELEASES)[^/]*$/i;
+
+/**
+ * A backticked `/plugin:skill` in an authored skill names a skill that plugin ships. A backticked `/name` alone is a
+ * harness command: every skill is called by its plugin.
+ */
 export function referenceProblems(repo = root) {
-  const known = knownSkillNames(repo);
+  const ships = pluginSkills(repo);
   const errors = [];
   for (const { dir } of authoredSkills(repo)) {
-    for (const file of walk(dir).filter((name) => name.endsWith(".md"))) {
+    for (const file of walk(dir).filter((name) => name.endsWith(".md") && !RECORD.test(path.basename(name)))) {
       const prose = fs.readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "");
-      for (const [, name] of prose.matchAll(/`\/([a-z][a-z0-9-]*)(?=[ `])/g)) {
-        if (known.has(name) || HARNESS_COMMANDS.has(name)) continue;
-        errors.push(`${repoPath(repo, file)}: \`/${name}\` names no skill in this library`);
+      for (const [, first, skill] of prose.matchAll(/`\/([a-z][a-z0-9-]*)(?::([a-z][a-z0-9-]*))?(?=[ `])/g)) {
+        const where = repoPath(repo, file);
+        if (skill !== undefined) {
+          if (!ships.get(first)?.has(skill)) errors.push(`${where}: \`/${first}:${skill}\` names no skill in this library`);
+          continue;
+        }
+        if (HARNESS_COMMANDS.has(first)) continue;
+        const plugin = [...ships].find(([, skills]) => skills.has(first))?.[0];
+        errors.push(
+          plugin
+            ? `${where}: \`/${first}\` is written \`/${plugin}:${first}\`; every skill is called by its plugin`
+            : `${where}: \`/${first}\` names no skill in this library`,
+        );
       }
     }
   }
@@ -118,29 +153,30 @@ export function invocationProblems(repo = root) {
   });
 }
 
-const ROUTER = { group: "oneezy", name: "ask-oneezy" };
+const ROUTER = { group: "oneezy", name: "ask" };
 const ROUTER_FILE = `skills/${ROUTER.group}/${ROUTER.name}/SKILL.md`;
 
-/** A skill in the router's group is listed where Justin looks: its plugin's description, and a row in `/ask-oneezy`. */
+/** A skill in the router's group is listed where Justin looks: its plugin's description, and a row in `/oneezy:ask`. */
 export function routerProblems(repo = root) {
   const file = path.join(repo, ROUTER_FILE);
   if (!fs.existsSync(file)) return [];
+  const plugins = readJson(path.join(repo, "skills-sync.json"))?.plugins ?? {};
+  const [plugin = ROUTER.group, config] = Object.entries(plugins).find(([, p]) => [p.group].flat().includes(ROUTER.group)) ?? [];
+  const description = config?.description ?? plugins[ROUTER.group]?.description;
   const rows = new Map(
-    [...fs.readFileSync(file, "utf8").matchAll(/^\| `\/([a-z0-9-]+)` \| (Justin|agent) \|/gm)].map(([, name, starter]) => [name, starter]),
+    [...fs.readFileSync(file, "utf8").matchAll(/^\| `\/([a-z0-9-]+:[a-z0-9-]+)` \| (Justin|agent) \|/gm)].map(([, call, starter]) => [call, starter]),
   );
-  const config = path.join(repo, "skills-sync.json");
-  const description = fs.existsSync(config) ? JSON.parse(fs.readFileSync(config, "utf8")).plugins?.[ROUTER.group]?.description : undefined;
   return authoredSkills(repo)
     .filter(({ group }) => group === ROUTER.group)
     .flatMap(({ name, dir }) => {
       const errors = [];
-      const short = name.replace(`${ROUTER.group}-`, "");
-      if (description !== undefined && !new RegExp(`\\b${short}\\b`).test(description))
-        errors.push(`skills-sync.json: the ${ROUTER.group} plugin's description does not name ${short}`);
+      if (description !== undefined && !new RegExp(`\\b${name}\\b`).test(description))
+        errors.push(`skills-sync.json: the ${plugin} plugin's description does not name ${name}`);
       if (name === ROUTER.name) return errors;
+      const call = `${plugin}:${name}`;
       const starter = userOnly(dir) ? "Justin" : "agent";
-      if (!rows.has(name)) errors.push(`${ROUTER_FILE}: no row for \`/${name}\`; add one so /${ROUTER.name} can route to it`);
-      else if (rows.get(name) !== starter) errors.push(`${ROUTER_FILE}: \`/${name}\` is started by ${starter}, not ${rows.get(name)}`);
+      if (!rows.has(call)) errors.push(`${ROUTER_FILE}: no row for \`/${call}\`; add one so /${plugin}:${ROUTER.name} can route to it`);
+      else if (rows.get(call) !== starter) errors.push(`${ROUTER_FILE}: \`/${call}\` is started by ${starter}, not ${rows.get(call)}`);
       return errors;
     });
 }
@@ -191,7 +227,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     } else
       process.stdout.write(
-        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, skills missing from /ask-oneezy, or groups no plugin ships\n",
+        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, skills missing from /oneezy:ask, or groups no plugin ships\n",
       );
   }
 }

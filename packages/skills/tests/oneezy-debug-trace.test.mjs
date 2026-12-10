@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
 import {ANSWER, clock, detect, locate, parseClaude, parseCodex, provenance, render, span, title, trace, zone}
-  from '../skills/oneezy/oneezy-debug/scripts/trace.mjs';
+  from '../skills/oneezy/debug/scripts/trace.mjs';
 
 const EM = ' ';
 const lines = entries => entries.map(entry => JSON.stringify(entry)).join('\n');

@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 
-const SCRIPT = fileURLToPath(new URL('../skills/oneezy/oneezy-git/scripts/fast-forward-dev.mjs', import.meta.url));
+const SCRIPT = fileURLToPath(new URL('../skills/oneezy/git/scripts/fast-forward-dev.mjs', import.meta.url));
 const IDENTITY = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false'];
 
 const git = (cwd, ...args) => execFileSync('git', [...IDENTITY, ...args], {cwd, encoding: 'utf8'}).trim();

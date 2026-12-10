@@ -1,4 +1,0 @@
-{
-  "extends": "../oneezy-migrate/tsconfig.json",
-  "include": ["scripts/*.ts"]
-}

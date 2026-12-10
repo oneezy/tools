@@ -1,4 +1,4 @@
-"""Where the oneezy-apps skill keeps the engine these tests cover, and the shell that runs its launcher."""
+"""Where the oneezy:apps skill keeps the engine these tests cover, and the shell that runs its launcher."""
 from functools import cache
 import os
 from pathlib import Path
@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / "packages/skills/skills/oneezy/oneezy-apps/scripts"
+SCRIPTS = REPO / "packages/skills/skills/oneezy/apps/scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 

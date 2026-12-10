@@ -5,14 +5,10 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { FakeGitHub } from "./fixtures/github.js";
-import { run } from "../../skills/skills/oneezy/oneezy-tasks/scripts/main.ts";
-import type { Context } from "../../skills/skills/oneezy/oneezy-tasks/scripts/types.ts";
-import {
-  parsePhases,
-  readRoadmap,
-  syncRoadmap,
-} from "../../skills/skills/oneezy/oneezy-tasks/scripts/steps/roadmap.ts";
-import { setEstimate } from "../../skills/skills/oneezy/oneezy-tasks/scripts/steps/backlog.ts";
+import { run } from "../../skills/skills/oneezy/tasks/scripts/main.ts";
+import type { Context } from "../../skills/skills/oneezy/tasks/scripts/types.ts";
+import { parsePhases, readRoadmap, syncRoadmap } from "../../skills/skills/oneezy/tasks/scripts/steps/roadmap.ts";
+import { setEstimate } from "../../skills/skills/oneezy/tasks/scripts/steps/backlog.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const fixture = () => {
@@ -147,7 +143,7 @@ describe("estimate guard", () => {
 it("discovers a working TypeScript project when a developer opens the skill scripts directly", () => {
   const compiler = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
   execFileSync(process.execPath, [compiler, "--noEmit"], {
-    cwd: path.resolve(root, "../skills/skills/oneezy/oneezy-tasks/scripts"),
+    cwd: path.resolve(root, "../skills/skills/oneezy/tasks/scripts"),
     windowsHide: true,
   });
 });
@@ -157,7 +153,7 @@ it("runs the skill alone outside the checkout: help and a complete mocked CLI wo
   try {
     await writeFile(path.join(temp, "package.json"), JSON.stringify({ type: "module" }));
     await cp(
-      process.env.TASK_MANAGER_TEST_SKILL ?? path.resolve(root, "../skills/skills/oneezy/oneezy-tasks"),
+      process.env.TASK_MANAGER_TEST_SKILL ?? path.resolve(root, "../skills/skills/oneezy/tasks"),
       path.join(temp, "skill"),
       {
         recursive: true,

@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {afterEach, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-const BOTS = fileURLToPath(new URL('../skills/oneezy/oneezy-bots/scripts/bots.ts', import.meta.url));
-const FIXTURE = fileURLToPath(new URL('./fixtures/oneezy-bots/doc.json', import.meta.url));
+const BOTS = fileURLToPath(new URL('../skills/oneezy/bots/scripts/bots.ts', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('./fixtures/bots/doc.json', import.meta.url));
 // 2:39pm on 2026-12-08 in America/Chicago, two minutes after the fixture's newest post.
 const NOW = '2026-12-08T20:39:00Z';
 const HOME = 't.zbl5sjok35s0';
@@ -329,7 +329,7 @@ test('the script refuses what the Doc cannot hold, in one line', () => {
 });
 
 test('the skill, the script and the by-hand page name the same rules', () => {
-  const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/oneezy-bots/${file}`, import.meta.url)), 'utf8');
+  const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/bots/${file}`, import.meta.url)), 'utf8');
   const skill = read('SKILL.md');
   assert.match(skill, /^disable-model-invocation: true$/m);
   for (const word of ['`Agreed`', '`Needs Justin`', '`--justin`', '`left` is 1', '`idle` true', 'references/by-hand.md']) assert.ok(skill.includes(word), word);

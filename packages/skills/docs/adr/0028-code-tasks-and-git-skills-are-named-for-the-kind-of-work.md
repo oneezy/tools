@@ -1,6 +1,6 @@
 # ADR-0028: The code, tasks and git skills are named for the kind of work
 
-Date: 2026-12-07. Status: accepted. Decided by Justin in the Tools project: rename `oneezy-component` to `oneezy-code` ("a more universal way of communicating" that he wants to write some code), `oneezy-task-manager` to `oneezy-tasks` with `oneezy-estimate` "a skill within that, not outside of it", and `oneezy-merge` to `oneezy-git`, where "/oneezy-git merge to dev" and "/oneezy-git merge release" do what the old lines did and more git and GitHub jobs can follow.
+Date: 2026-12-07. Status: accepted; ADR-0031 later dropped the `oneezy-` prefix from these names. Decided by Justin in the Tools project: rename `oneezy-component` to `oneezy-code` ("a more universal way of communicating" that he wants to write some code), `oneezy-task-manager` to `oneezy-tasks` with `oneezy-estimate` "a skill within that, not outside of it", and `oneezy-merge` to `oneezy-git`, where "/oneezy-git merge to dev" and "/oneezy-git merge release" do what the old lines did and more git and GitHub jobs can follow.
 
 ## Context
 

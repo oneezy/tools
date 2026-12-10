@@ -8,11 +8,11 @@ import {
   transition,
   type Pull,
   type Ticket,
-} from "../../skills/skills/oneezy/oneezy-tasks/scripts/steps/board.ts";
+} from "../../skills/skills/oneezy/tasks/scripts/steps/board.ts";
 import { FakeGitHub } from "./fixtures/github.js";
-import { GitHubError } from "../../skills/skills/oneezy/oneezy-tasks/scripts/github.ts";
-import { run } from "../../skills/skills/oneezy/oneezy-tasks/scripts/main.ts";
-import type { Context } from "../../skills/skills/oneezy/oneezy-tasks/scripts/types.ts";
+import { GitHubError } from "../../skills/skills/oneezy/tasks/scripts/github.ts";
+import { run } from "../../skills/skills/oneezy/tasks/scripts/main.ts";
+import type { Context } from "../../skills/skills/oneezy/tasks/scripts/types.ts";
 
 describe("status rules", () => {
   it.each([

@@ -1,0 +1,15 @@
+{
+  "name": "dev",
+  "displayName": "Dev",
+  "description": "Justin's dev skills: the playground where he tries a skill out before it joins his own.",
+  "author": {
+    "name": "oneezy",
+    "url": "https://github.com/oneezy"
+  },
+  "homepage": "https://github.com/oneezy/tools",
+  "repository": "https://github.com/oneezy/tools",
+  "keywords": [
+    "skills",
+    "dev"
+  ]
+}

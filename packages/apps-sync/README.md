@@ -1,9 +1,9 @@
 # App Sync
 
 A manually launched terminal manager for selected Windows applications and native Ubuntu CLI installations.
-The engine and its launcher ship inside the `oneezy-apps` skill, in
-`packages/skills/skills/oneezy/oneezy-apps/scripts/`, so it runs wherever the skill is installed. This package
-holds its tests and docs. Ask an agent with `/oneezy-apps`; the skill maps requests to commands.
+The engine and its launcher ship inside the `oneezy:apps` skill, in
+`packages/skills/skills/oneezy/apps/scripts/`, so it runs wherever the skill is installed. This package
+holds its tests and docs. Ask an agent with `/oneezy:apps`; the skill maps requests to commands.
 
 Double-click **Update Software** on the desktop, or run `scripts/apps.sh` with Git Bash (`bash` on Ubuntu).
 Launch scans local installation records and displays one table:

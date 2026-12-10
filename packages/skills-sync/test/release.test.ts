@@ -109,8 +109,8 @@ test("--help lists every command and flag; an unknown option or command exits 2 
     ["migrate-aliases", /nothing links skills into a harness's own folders/],
     ["rollback-aliases", /nothing links skills into a harness's own folders/],
     ["projects", /skills-sync dev/],
-    ["adopt-brain", /\/oneezy-brain/],
-    ["rollback-brain", /\/oneezy-brain/],
+    ["adopt-brain", /\/oneezy:brain/],
+    ["rollback-brain", /\/oneezy:brain/],
   ] as const) {
     const r = cli(command, "--repo", PACKAGE, "--receipt", "receipt.json", "--watch");
     assert.equal(r.status, 2, command);

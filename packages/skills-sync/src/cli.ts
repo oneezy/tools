@@ -196,8 +196,8 @@ const RETIRED: Record<string, string> = {
   "migrate-aliases": "migrate-aliases: retired; nothing links skills into a harness's own folders any more",
   "rollback-aliases": "rollback-aliases: retired; nothing links skills into a harness's own folders any more",
   projects: "projects: retired; a project links its own plugins: run skills-sync dev there",
-  "adopt-brain": "adopt-brain: retired; the /oneezy-brain skill owns Brain routing",
-  "rollback-brain": "rollback-brain: retired; the /oneezy-brain skill owns Brain routing",
+  "adopt-brain": "adopt-brain: retired; the /oneezy:brain skill owns Brain routing",
+  "rollback-brain": "rollback-brain: retired; the /oneezy:brain skill owns Brain routing",
 };
 
 interface Args {

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Load Justin's global rules first: run the `oneezy-agents` skill once per session (`/oneezy:oneezy-agents` in Claude, `$oneezy:oneezy-agents` in Codex, `@Oneezy` with `oneezy-agents` in ChatGPT, or `/oneezy-agents` where this repo links its local copy). Everything below is this project's own rules: they add to the global rules and win where the two disagree, inside this project only.
+Load Justin's global rules first: run the `oneezy:agents` skill once per session (`/oneezy:agents` in Claude, `$oneezy:agents` in Codex, `@Oneezy` with its `agents` skill in ChatGPT). Everything below is this project's own rules: they add to the global rules and win where the two disagree, inside this project only.
 
 ## Workspace
 
@@ -18,9 +18,9 @@ Claude's cloud environment for this repo runs `scripts/cloud-setup.sh`: the envi
 
 `CODING_STANDARDS.md` holds the standards a check cannot enforce, working from the repo root first among them: read it before building a change and when reviewing one.
 
-Each package keeps its language. `packages/skills-sync` (TypeScript, published as `@oneezy/skills-sync`), `packages/skills-viewer` (TypeScript), `packages/task-manager` (TypeScript, with the bash `status.sh` the hosted workflow runs), `packages/remote-sessions` and `packages/apps-sync` (Python and shell), `apps/skills-viewer-web` (SvelteKit, deployed to Vercel). The Python engines ship inside their skills, remote-sessions' in `oneezy-remote` and apps-sync's in `oneezy-apps`, and each package keeps that engine's tests in a minimal `package.json` whose `test` and `check` scripts `vp run -r` can run. No package holds PowerShell or CMD. Every tool lives in its package or its skill; there is no `clis/` folder, so shortcuts and docs point into `packages/`.
+Each package keeps its language. `packages/skills-sync` (TypeScript, published as `@oneezy/skills-sync`), `packages/skills-viewer` (TypeScript), `packages/task-manager` (TypeScript, with the bash `status.sh` the hosted workflow runs), `packages/remote-sessions` and `packages/apps-sync` (Python and shell), `apps/skills-viewer-web` (SvelteKit, deployed to Vercel). The Python engines ship inside their skills, remote-sessions' in `oneezy:remote` and apps-sync's in `oneezy:apps`, and each package keeps that engine's tests in a minimal `package.json` whose `test` and `check` scripts `vp run -r` can run. No package holds PowerShell or CMD. Every tool lives in its package or its skill; there is no `clis/` folder, so shortcuts and docs point into `packages/`.
 
-Task Manager's authoritative TypeScript lives directly in `packages/skills/skills/oneezy/oneezy-tasks/scripts`: `main.ts` runs the three modules in `steps/`. Node 24.12+ executes it without a build or generated runtime. `packages/task-manager` owns its tests, its type checks and the hosted workflow's `scripts/status.sh`. The installed skill needs Node and GitHub credentials, not this checkout or a package manager. `pnpm task-manager` is the local development command.
+Task Manager's authoritative TypeScript lives directly in `packages/skills/skills/oneezy/tasks/scripts`: `main.ts` runs the three modules in `steps/`. Node 24.12+ executes it without a build or generated runtime. `packages/task-manager` owns its tests, its type checks and the hosted workflow's `scripts/status.sh`. The installed skill needs Node and GitHub credentials, not this checkout or a package manager. `pnpm task-manager` is the local development command.
 
 ## Agent skills
 
@@ -32,7 +32,7 @@ On the PC a linked project holds one link per plugin, `.claude/skills/<plugin>` 
 
 Cloud sessions have no repo links: they call skills from the plugins of the claude.ai account, switched on at claude.ai.
 
-A skill is called `plugin:skill` everywhere (`/<plugin>:<skill>` in Claude Code, `$<plugin>:<skill>` in Codex). A message starting with `/<name>` requests that skill: resolve it to the plugin copy this chat lists. Skills marked `disable-model-invocation` stay explicit-only.
+A skill is called `plugin:skill` everywhere (`/<plugin>:<skill>` in Claude Code, `$<plugin>:<skill>` in Codex; `packages/skills/docs/adr/0031-every-skill-is-plugin-colon-skill.md`): `/oneezy:git`, `/dev:loop-1`, `/matt:tdd`. A message starting with `/<name>` requests that skill: resolve it to the plugin copy this chat lists. Skills marked `disable-model-invocation` stay explicit-only.
 
 ### Issue tracker
 
