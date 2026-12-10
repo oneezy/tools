@@ -1,6 +1,6 @@
 # App Sync
 
-The engine lives in the `oneezy-apps` skill, `packages/skills/skills/oneezy/oneezy-apps/scripts/`; this package holds its
+The engine lives in the `oneezy:apps` skill, `packages/skills/skills/oneezy/apps/scripts/`; this package holds its
 tests and docs. Read README.md and GUIDE.md before changing behavior.
 Changes go through pull requests into dev, like the rest of the tools workspace.
 

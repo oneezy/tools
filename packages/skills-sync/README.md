@@ -58,7 +58,7 @@ Every link is a directory symlink; on Windows, a junction when the system refuse
 
 `dev` is `link` plus a watcher, for a terminal that stays open:
 
-1. It brings the tools folder's branches and its install up to date (`branches.sh` and `install.sh` of the library's `oneezy-skills` skill), then links.
+1. It brings the tools folder's branches and its install up to date (`branches.sh` and `install.sh` of the library's `oneezy:skills` skill), then links.
 2. A saved change to one of Justin's own skills rebuilds that plugin into `dist/plugins` (`build --own`, the same bytes a release build writes) and links again. A change to `.skills-sync.json` links again.
 3. Ctrl+C stops it. It also stops when the process that started it goes away, so a project's task runner never leaves one behind.
 
@@ -80,7 +80,7 @@ Then once, in the project: `skills-sync on oneezy matt` (the plugins that projec
 
 ## Hooks
 
-Two commands exist for hooks. Both find the tools folder, run a shell script the library's `oneezy-skills` skill ships there (Git Bash by its full path on Windows), do nothing without a tools folder, and always exit 0.
+Two commands exist for hooks. Both find the tools folder, run a shell script the library's `oneezy:skills` skill ships there (Git Bash by its full path on Windows), do nothing without a tools folder, and always exit 0.
 
 - **`start`** is what the session-start entry runs: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`. It runs `start.sh`, which brings the branches of the session's repository and of the ones beside it up to date and installs their packages, inside 90 s of the hook's 120 s. It links and installs no skill. The tool never writes the entry; Justin keeps it in each harness's own hooks file.
 - **`push`** is what a project's pre-push hook runs. It runs `push-skills.sh`: when the tools folder holds uncommitted skill edits, their plugins are rebuilt and both go to tools `dev` as one pull request per machine, without touching the checkout.
@@ -104,7 +104,7 @@ A library inside a monorepo builds with `--root <workspace>` instead, and its ou
 
 A library with a config gets its third-party skills through `refresh` (see [Third-party sources](#third-party-sources)). A library with only `skills-lock.json` keeps `npx skills update` as the owner of its copies; `check` still reads it.
 
-A folder directly under `skills/` that holds `SKILL.md` is a flat own skill. One without `SKILL.md` is a **group**: its children are own skills, packaged in the plugin whose `group` in the config names it (the oneezy plugin takes `oneezy` and `dev`; see [Plugins and catalogs](#plugins-and-catalogs)). A skill is known by its folder name alone, so `skills/oneezy/oneezy-status` is `oneezy-status`, exactly as `skills/oneezy-status` would be; its plugin's id goes in front where a harness lists it (`oneezy:oneezy-status`). Groups do not nest: a `SKILL.md` two levels below a group, or a second skill with a name already taken, is reported by `check` and never packaged.
+A folder directly under `skills/` that holds `SKILL.md` is a flat own skill. One without `SKILL.md` is a **group**: its children are own skills, packaged in the plugin whose `group` in the config names it (the oneezy library's `oneezy` and `dev` groups are each a plugin of that name; see [Plugins and catalogs](#plugins-and-catalogs)). A skill is known by its folder name alone, so `skills/oneezy/status` is `status`, exactly as `skills/status` would be; its plugin's id goes in front where a harness lists it (`oneezy:status`). One name ships once in a library, whatever its group or source. Groups do not nest: a `SKILL.md` two levels below a group, or a second skill with a name already taken, is reported by `check` and never packaged.
 
 A group named `play` keeps the playground convention: it is packaged, cataloged and linked exactly like any other group, and every skill in it is named `play-<name>` (`skills/play/play-<name>`, used as `/play-<name>`), so it never clashes with a skill from a source; `check` fails on one that is not. The oneezy library has no `play` group: its playground is `dev` (ADR-0026 in `packages/skills/docs/adr`). Other groups' skill names are not held to a prefix.
 
@@ -262,7 +262,7 @@ A package that cannot be built is a conflict: a source that is not in the config
 
 A group the config declares as a plugin but that holds no skill yet (a new, empty group) is not a conflict: `build` and `build --check` skip it with one note (`no skills under skills/<group> yet; not built, not cataloged`) and exit 0, and the catalogs leave it out. When a group's last skill goes, `build` removes its `plugins/<id>` with that reason, and until then `check` reports the package as drift.
 
-A plugin's `group` is one group or a list: `"oneezy": { "group": ["oneezy", "dev"] }` packs both folders into `plugins/oneezy`, so `/dev-loop-1` and `/oneezy-status` come from `@oneezy`. `NOTICE.md` names every folder and the keywords list every group. A skill in a group named other than its plugin is named `<group>-<name>`, so two groups never ship one name (ADR-0024 in the library).
+A plugin's `group` is one group or a list: `"mine": { "group": ["mine", "lab"] }` packs both folders into `plugins/mine`, so the skills of both come from `@mine`. `NOTICE.md` names every folder and the keywords list every group. A skill in a group a plugin takes beside the one named after it is named `<group>-<name>`, so the folder a skill sits in is the first word of its name (ADR-0024 in the library). The oneezy library gives each group its own plugin instead (`/oneezy:status`, `/dev:loop-1`; ADR-0031).
 
 A package holds LF line endings, whatever the checkout it was built in holds. A source file (a skill's file, the LICENSE) whose line endings are all CRLF is copied with LF: that is what `core.autocrlf=true` makes of a committed LF file, and copied as read it would give a different package, and a different archive, from the same commit, with shell scripts that fail on Linux. A file committed with CRLF is copied with LF too, the library's or upstream's; a binary file (a NUL byte, or more than one control character in 128 bytes) and a file with mixed line endings are copied as they are. Every file `build` writes is therefore LF; on a checkout where git converts to CRLF a committed file is compared as git sees it, so such a clone is as built and `build` rewrites nothing there. Give the library a `.gitattributes` with `* text=auto eol=lf` so every clone holds LF regardless of the machine's git settings.
 
@@ -270,7 +270,7 @@ A package holds LF line endings, whatever the checkout it was built in holds. A 
 
 **`build --check`** computes every output in memory, prints each path that differs from disk (a hand-edited copy, a source edited since the last build, a missing catalog, a stale package, a package that cannot be built), writes nothing, and exits 1; a clean library exits 0. `--check --plugins` or `--check --catalogs` narrows it to one form. It never looks at `artifacts/`. CI runs `build --check` on every push so a skipped local build cannot land drift; the default shallow checkout is enough for it. `build --plan` shows the writes without making them.
 
-Plugin skills run namespaced: `/oneezy:oneezy-status` in Claude Code, `$oneezy:oneezy-status` in Codex; their folder names do not change. Each package passes `claude plugin validate` (the only warning is the missing Claude version, by design) and the root passes it as a marketplace.
+Plugin skills run namespaced: `/oneezy:status` in Claude Code, `$oneezy:status` in Codex; their folder names do not change. Each package passes `claude plugin validate` (the only warning is the missing Claude version, by design) and the root passes it as a marketplace.
 
 ### A library inside a workspace
 

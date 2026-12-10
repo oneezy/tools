@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { authenticate, GitHub, GitHubError, optional } from "../../skills/skills/oneezy/oneezy-tasks/scripts/github.ts";
-import { optionsWithIds } from "../../skills/skills/oneezy/oneezy-tasks/scripts/project.ts";
+import { authenticate, GitHub, GitHubError, optional } from "../../skills/skills/oneezy/tasks/scripts/github.ts";
+import { optionsWithIds } from "../../skills/skills/oneezy/tasks/scripts/project.ts";
 
 describe("auth and transport", () => {
   it("uses explicit tokens without invoking gh or switching accounts", async () => {

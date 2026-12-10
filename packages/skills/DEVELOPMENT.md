@@ -42,7 +42,7 @@ Proven so far in cloud checks of Claude Code and Codex 0.175.0: a project link b
 
 ## Hooks
 
-- The session-start entry Justin keeps, `npx --fetch-retries=0 @oneezy/skills-sync@latest start`, runs `skills/oneezy/oneezy-skills/scripts/start.sh` from the tools folder: it brings the branches of the session's repository and the ones beside it up to date. It links and installs nothing.
+- The session-start entry Justin keeps, `npx --fetch-retries=0 @oneezy/skills-sync@latest start`, runs `skills/oneezy/skills/scripts/start.sh` from the tools folder: it brings the branches of the session's repository and the ones beside it up to date. It links and installs nothing.
 - A linked project's pre-push hook runs `skills-sync push`: `push-skills.sh` from the same folder rebuilds the plugins of the skills that changed and sends the waiting edits to tools `dev` as one pull request per machine, which automerge lands.
 
 Both do nothing in the cloud or without a tools folder, and both always exit 0.

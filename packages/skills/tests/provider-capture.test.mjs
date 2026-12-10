@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {coverageWindow, sourceFor, fingerprint, identity, verifiedReceipt, advanceCheckpoint} from '../skills/oneezy/oneezy-brain/scripts/provider-capture.mjs';
+import {coverageWindow, sourceFor, fingerprint, identity, verifiedReceipt, advanceCheckpoint} from '../skills/oneezy/brain/scripts/provider-capture.mjs';
 const config = {contract_version: 1, enabled: true, initial_lookback: {email_days: 7, calendar_days: 14}, overlap_hours: 48,
   sources: [{source_key: 'work-email', provider: 'gmail', account_email: 'work@example.invalid', scope: {kind: 'mailbox', id: 'INBOX'}, enabled: true},
     {source_key: 'work-calendar', provider: 'google-calendar', account_email: 'work@example.invalid', scope: {kind: 'calendar', id: 'observed-calendar-id'}, enabled: true}]};

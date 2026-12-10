@@ -1,6 +1,6 @@
 # ADR-0026: The play group is retired, and dev is the playground
 
-Date: 2026-12-07. Status: accepted. Decided by Justin in the Tools thread "Load rules from Google Doc first": "retire the entire play folder ... because I'm using the dev folder for that now, for things that I want to test out ... just remove play altogether." Amends ADR-0024, whose oneezy plugin took `oneezy`, `play` and `dev`.
+Date: 2026-12-07. Status: accepted; ADR-0031 later made `dev` a plugin of its own and dropped the `dev-` prefix. Decided by Justin in the Tools thread "Load rules from Google Doc first": "retire the entire play folder ... because I'm using the dev folder for that now, for things that I want to test out ... just remove play altogether." Amends ADR-0024, whose oneezy plugin took `oneezy`, `play` and `dev`.
 
 ## Context
 

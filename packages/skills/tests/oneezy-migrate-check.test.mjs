@@ -7,7 +7,7 @@ import {afterEach, test} from 'node:test';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {root} from '../scripts/check-skills.mjs';
 
-const CHECK = fileURLToPath(new URL('../skills/oneezy/oneezy-migrate/scripts/check.ts', import.meta.url));
+const CHECK = fileURLToPath(new URL('../skills/oneezy/migrate/scripts/check.ts', import.meta.url));
 const dirs = [];
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, {recursive: true, force: true});
@@ -105,17 +105,52 @@ test('each name the latest release dropped, renamed or moved is found with its f
   const found = out.repos[0].findings.map((f) => `${f.file}:${f.line} ${f.match} ${f.kind} ${f.replacement} ${f.leave}`);
   assert.deepEqual(found, [
     'AGENTS.md:2 alpha:alpha-old renamed alpha:alpha-new null',
-    'AGENTS.md:2 /alpha-old renamed /alpha-new null',
+    'AGENTS.md:2 /alpha-old renamed /alpha:alpha-new null',
     'AGENTS.md:3 alpha:shared moved beta:shared null',
     'AGENTS.md:4 /write removed null null',
     'AGENTS.md:4 `write` removed null null',
     'AGENTS.md:5 gone:anything removed null null',
     'AGENTS.md:5 gone-skill removed null null',
     'AGENTS.md:6 alpha:nope unknown null null',
-    'docs/research/2026-01-01-notes.md:1 /alpha-old renamed /alpha-new history',
-    'test/fixtures/x.md:1 /alpha-old renamed /alpha-new fixture',
+    'docs/research/2026-01-01-notes.md:1 /alpha-old renamed /alpha:alpha-new history',
+    'test/fixtures/x.md:1 /alpha-old renamed /alpha:alpha-new fixture',
   ]);
   assert.deepEqual(out.counts, {change: 7, unknown: 1, leave: 2});
+});
+
+test('a call or a mention is replaced by plugin:skill, and a folder of the old name by the new folder name', () => {
+  const {flags} = releases();
+  const repo = project({'AGENTS.md': 'Run $alpha-old, the `alpha-old` skill, in skills/alpha/alpha-old/SKILL.md or alpha-old/scripts/x.sh.\n'});
+  const out = report([...flags, '--cache', temp(), repo]);
+  assert.deepEqual(
+    out.repos[0].findings.map((f) => `${f.match} ${f.replacement}`),
+    ['$alpha-old $alpha:alpha-new', 'alpha-old alpha:alpha-new', 'alpha-old alpha-new', 'alpha-old alpha-new'],
+  );
+});
+
+/** A release that renamed `oneezy:oneezy-skills` and `oneezy:oneezy-apps`, names that still name something else. */
+function stillNamed() {
+  const base = temp();
+  const names = {oneezy: ['apps', 'skills']};
+  write(join(base, 'releases/latest/download/release.json'), JSON.stringify(releaseJson('release-9', 'release-8', 'c9', names)));
+  const renamed = ['skills', 'apps'].map((to) => ({plugin: 'oneezy', skill: `oneezy-${to}`, toPlugin: 'oneezy', to}));
+  write(join(base, 'releases/download/release-9/skill-changes.json'), JSON.stringify({schema: 1, changes: [{date: '2026-12-10', library: '0.62.0', removed: [], renamed}]}));
+  return ['--release-repo', 'owner/library', '--release-base', pathToFileURL(join(base, 'releases')).href];
+}
+
+test('an old skill name that still names the marketplace or a state folder is stale only where it is called', () => {
+  const repo = project({
+    'README.md': [
+      'Install with `claude plugin install oneezy@oneezy-skills`, update with `claude plugin marketplace update oneezy-skills`.',
+      'State lives in `%LOCALAPPDATA%\\oneezy-apps\\logs` and `~/.local/state/oneezy-apps/logs`.',
+      'Run `/oneezy-skills update`, `$oneezy-apps check` or oneezy:oneezy-skills.',
+    ].join('\n'),
+  });
+  const out = report([...stillNamed(), '--cache', temp(), repo]);
+  assert.deepEqual(
+    out.repos[0].findings.map((f) => `${f.line} ${f.match} ${f.replacement}`),
+    ['3 oneezy:oneezy-skills oneezy:skills', '3 $oneezy-apps $oneezy:apps', '3 /oneezy-skills /oneezy:skills'],
+  );
 });
 
 test('built plugins and linked skills are generated from a source the check already reads, so they are never searched', () => {
@@ -152,7 +187,7 @@ test('the session line comes from the names the last online run kept, and says n
   assert.equal(check([...flags, '--line', '--cache', cache]).stdout, '');
   assert.equal(
     check(['--line', '--offline', '--cache', cache, repo]).stdout,
-    'warning: project names 7 skills the latest release dropped or renamed (AGENTS.md:2 alpha:alpha-old, renamed); run /oneezy-migrate for this repo\n',
+    'warning: project names 7 skills the latest release dropped or renamed (AGENTS.md:2 alpha:alpha-old, renamed); run /oneezy:migrate for this repo\n',
   );
   assert.equal(check(['--line', '--offline', '--cache', cache, clean]).stdout, '');
 });
@@ -189,7 +224,7 @@ test('a library checkout is checked as the release it will be: its renames from 
   assert.ok(stale.includes('alpha:alpha-old removed null'), 'a past rename whose target is gone too is a removal');
   assert.deepEqual(
     out.repos[0].findings.map((f) => `${f.match} ${f.kind} ${f.replacement}`),
-    ['/alpha-keep renamed /alpha-kept', '/alpha-new removed null'],
+    ['/alpha-keep renamed /alpha:alpha-kept', '/alpha-new removed null'],
   );
 });
 
@@ -208,10 +243,37 @@ test('a plugin that takes several groups ships the skills of each group', () => 
   assert.deepEqual(out.plugins, {alpha: ['alpha-new', 'dev-loop'], beta: ['shared', 'tdd']});
 });
 
+test('a skill renamed while its group moves to another plugin is renamed from the plugin that released it', () => {
+  const base = temp();
+  write(join(base, 'releases/latest/download/release.json'), JSON.stringify(releaseJson('release-2', null, 'c2', {alpha: ['alpha-keep', 'dev-loop']})));
+  const flags = ['--release-repo', 'owner/library', '--release-base', pathToFileURL(join(base, 'releases')).href];
+  const lib = join(temp(), 'tools');
+  const pkg = join(lib, 'packages/skills');
+  const config = (plugins) => write(join(pkg, 'skills-sync.json'), JSON.stringify({library: {version: '0.3.0'}, plugins}));
+  config({alpha: {group: ['alpha', 'dev']}});
+  write(join(pkg, 'skills/alpha/alpha-keep/SKILL.md'), 'keep\n');
+  write(join(pkg, 'skills/dev/dev-loop/SKILL.md'), 'a skill long enough for git to see it move\n'.repeat(4));
+  git(dirname(lib), 'init', '-q', lib);
+  git(lib, 'add', '-A');
+  git(lib, 'commit', '-q', '-m', 'released');
+  const released = git(lib, 'rev-parse', 'HEAD');
+  git(lib, 'mv', 'packages/skills/skills/dev/dev-loop', 'packages/skills/skills/dev/loop');
+  config({alpha: {group: 'alpha'}, dev: {group: 'dev'}});
+  git(lib, 'commit', '-q', '-a', '-m', 'dev is its own plugin');
+  const repo = project({'AGENTS.md': 'Run /dev-loop or /alpha:dev-loop.\n'});
+  const out = report([...flags, '--cache', temp(), '--library', lib, '--since', released, repo]);
+  assert.deepEqual(out.plugins, {alpha: ['alpha-keep'], dev: ['loop']});
+  assert.deepEqual(out.stale.map((s) => `${s.plugin}:${s.skill} ${s.kind} ${s.toPlugin}:${s.to}`), ['alpha:dev-loop renamed dev:loop']);
+  assert.deepEqual(
+    out.repos[0].findings.map((f) => `${f.match} ${f.replacement}`),
+    ['alpha:dev-loop dev:loop', '/dev-loop /dev:loop'],
+  );
+});
+
 test('the release repository comes from the plugin this script was installed with', () => {
   const plugin = temp();
   write(join(plugin, '.claude-plugin/plugin.json'), JSON.stringify({repository: 'https://github.com/owner/library'}));
-  const script = join(plugin, 'skills/oneezy-migrate/scripts/check.ts');
+  const script = join(plugin, 'skills/migrate/scripts/check.ts');
   write(script, readFileSync(CHECK, 'utf8'));
   const r = spawnSync(process.execPath, [script, '--release-base', pathToFileURL(join(plugin, 'none')).href, '--cache', temp()], {encoding: 'utf8'});
   assert.equal(r.status, 1);
@@ -326,12 +388,12 @@ function libraryNames() {
 test('the check, migrate and the session start derive plugins, skills and repositories; none is written out by hand', () => {
   const {plugins, skills} = libraryNames();
   const files = [
-    'skills/oneezy/oneezy-migrate/SKILL.md',
-    'skills/oneezy/oneezy-migrate/scripts/check.ts',
-    'skills/oneezy/oneezy-skills/scripts/start.sh',
-    'skills/oneezy/oneezy-skills/scripts/branches.sh',
-    'skills/oneezy/oneezy-git/references/release.md',
-    'skills/oneezy/oneezy-status/references/skills-sync.md',
+    'skills/oneezy/migrate/SKILL.md',
+    'skills/oneezy/migrate/scripts/check.ts',
+    'skills/oneezy/skills/scripts/start.sh',
+    'skills/oneezy/skills/scripts/branches.sh',
+    'skills/oneezy/git/references/release.md',
+    'skills/oneezy/status/references/skills-sync.md',
     'scripts/release-ready.ts',
   ];
   for (const file of files) {
@@ -343,12 +405,13 @@ test('the check, migrate and the session start derive plugins, skills and reposi
     for (const skill of skills.filter((s) => !s.includes('-')))
       assert.doesNotMatch(text, new RegExp(`[/$]${skill}(?![\\w-])`), `${file} names the third-party skill /${skill}`);
   }
-  const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins);
-  for (const file of ['skills/oneezy/oneezy-migrate/scripts/check.ts', 'scripts/release-ready.ts']) {
+  // `dev` is also the integration branch the check reads, so a quoted "dev" there is no plugin
+  const ids = Object.keys(JSON.parse(readFileSync(join(root, 'skills-sync.json'), 'utf8')).plugins).filter((id) => id !== 'dev');
+  for (const file of ['skills/oneezy/migrate/scripts/check.ts', 'scripts/release-ready.ts']) {
     const text = readFileSync(join(root, file), 'utf8');
     for (const id of ids) assert.doesNotMatch(text, new RegExp(`["'\`]${id}["'\`]`), `${file} names the ${id} plugin, own or not`);
   }
-  const migrate = readFileSync(join(root, 'skills/oneezy/oneezy-migrate/SKILL.md'), 'utf8');
+  const migrate = readFileSync(join(root, 'skills/oneezy/migrate/SKILL.md'), 'utf8');
   assert.doesNotMatch(migrate, /\b[\w.-]+\/[\w.-]+\b.*\|/, 'migrate keeps no table of repositories');
   assert.doesNotMatch(migrate, /oneezy\/(brain|ai-workflow)|tridentcubed/i, 'migrate names no repository of Justin\'s');
 });

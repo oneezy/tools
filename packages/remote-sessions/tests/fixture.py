@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPTS = REPO / 'packages' / 'skills' / 'skills' / 'oneezy' / 'oneezy-remote' / 'scripts'
+SCRIPTS = REPO / 'packages' / 'skills' / 'skills' / 'oneezy' / 'remote' / 'scripts'
 sys.path.insert(0, str(SCRIPTS))
 import remote_sessions as rs
 import task_worktrees as wt

@@ -8,7 +8,12 @@
     {
       "name": "oneezy",
       "source": "./dist/plugins/oneezy",
-      "description": "Justin's own skills: agents, apps, ask-oneezy, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks; with his dev skills (dev-*), the playground where he tries a skill out."
+      "description": "Justin's own skills: agents, apps, ask, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks."
+    },
+    {
+      "name": "dev",
+      "source": "./dist/plugins/dev",
+      "description": "Justin's dev skills: the playground where he tries a skill out before it joins his own."
     },
     {
       "name": "matt",

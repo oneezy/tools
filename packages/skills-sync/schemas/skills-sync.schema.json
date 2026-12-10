@@ -323,7 +323,7 @@
           "type": "string"
         },
         "group": {
-          "description": "The own-skills group under skills/ this plugin packages, or a list of groups it packages together. A group outside the one named after the plugin names its skills <group>-<name>.",
+          "description": "The own-skills group under skills/ this plugin packages, or a list of groups it packages together. A group a plugin takes beside the one named after it names its skills <group>-<name>.",
           "oneOf": [
             {
               "$ref": "#/$defs/name"

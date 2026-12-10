@@ -7,8 +7,8 @@ import {fileURLToPath} from 'node:url';
 import {afterEach, test} from 'node:test';
 import {findBash} from '../../../scripts/git-bash.mjs';
 
-const SCRIPTS = fileURLToPath(new URL('../skills/oneezy/oneezy-skills/scripts', import.meta.url));
-const SKILL_SCRIPTS = 'packages/skills/skills/oneezy/oneezy-skills/scripts';
+const SCRIPTS = fileURLToPath(new URL('../skills/oneezy/skills/scripts', import.meta.url));
+const SKILL_SCRIPTS = 'packages/skills/skills/oneezy/skills/scripts';
 const BASH = findBash();
 const dirs = [];
 afterEach(() => {
@@ -110,7 +110,7 @@ function tools(m) {
   git(m, t.seed, 'push', '-q', 'origin', 'dev');
   git(m, t.work, 'pull', '-q', '--ff-only');
   cpSync(SCRIPTS, join(t.work, SKILL_SCRIPTS), {recursive: true});
-  write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/oneezy-skills/\npackages/skills-sync/dist/\n');
+  write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/skills/\npackages/skills-sync/dist/\n');
   git(m, t.work, 'remote', 'set-url', 'origin', 'https://github.com/oneezy/tools.git');
   git(m, t.work, 'config', `url.${t.origin}.insteadOf`, 'https://github.com/oneezy/tools.git');
   return {...t, scripts: join(t.work, SKILL_SCRIPTS)};

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {test} from 'node:test';
-import {plan,lookup,records} from '../skills/oneezy/oneezy-brain/scripts/drive-plan.mjs';
+import {plan,lookup,records} from '../skills/oneezy/brain/scripts/drive-plan.mjs';
 const headers=['ID','title','context_doc','source_url','views'];
 const native=v=>v ? {userEnteredValue:{stringValue:v}} : {};
 const table=(sheetId,data=[])=>({sheetId,headers,editableFields:headers,rows:Array.from({length:8},(_,i)=>({rowIndex:i+2,cells:headers.map(k=>native(data[i]?.[k]))}))});
@@ -31,8 +31,8 @@ test('IDs 57 and 58 are found by identity, never duplicated or tied to historica
 });
 test('instructions route meaningful requests and work to Inbox before context-only storage, and sync invokes Status',()=>{
  const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
- assert.match(read('skills/oneezy/oneezy-brain/SKILL.md'),/meaningful requests and work/i);
- assert.match(read('skills/oneezy/oneezy-brain/SKILL.md'),/visible Inbox record/i);
- assert.match(read('skills/oneezy/oneezy-skills/SKILL.md'),/(invoke|end with|run).*\/oneezy-status/i);
- assert.match(read('skills/oneezy/oneezy-status/SKILL.md'),/Skills Sync/);
+ assert.match(read('skills/oneezy/brain/SKILL.md'),/meaningful requests and work/i);
+ assert.match(read('skills/oneezy/brain/SKILL.md'),/visible Inbox record/i);
+ assert.match(read('skills/oneezy/skills/SKILL.md'),/(invoke|end with|run).*\/oneezy:status/i);
+ assert.match(read('skills/oneezy/status/SKILL.md'),/Skills Sync/);
 });

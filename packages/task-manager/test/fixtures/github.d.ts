@@ -1,5 +1,5 @@
-import type { Pull } from "../../../skills/skills/oneezy/oneezy-tasks/scripts/steps/board.ts";
-import type { Api, Repo, Project, Issue, Item } from "../../../skills/skills/oneezy/oneezy-tasks/scripts/types.ts";
+import type { Pull } from "../../../skills/skills/oneezy/tasks/scripts/steps/board.ts";
+import type { Api, Repo, Project, Issue, Item } from "../../../skills/skills/oneezy/tasks/scripts/types.ts";
 export class FakeGitHub implements Api {
   calls: {
     kind: string;
