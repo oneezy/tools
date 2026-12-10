@@ -21,11 +21,16 @@ Write today's date as `YYYY-MM-DD` and the time as `1:20pm`, both in Justin's ti
 3. Add the chat's row to today's date tab, at the bottom of its table: the time, and the title linked to the chat tab.
 4. Add the chat's row to the **Bots Chat** table, directly under its header: the date, the time, and the title linked to the chat tab.
 
+A tab built by hand must look exactly like its template. Two things the Docs API does on its own break that, and both are invisible in the Doc's JSON:
+
+- A new table cell gets a 1pt black border on every side, while `documents.get` leaves out a border of width 0. State all four borders of every cell you style, with width 0 for each side the template does not show.
+- A table inserted into a pageless tab is centred, and no request moves it. Switch the tab to pages (`updateDocumentStyle`, `documentMode: PAGES`) before inserting its tables, and restore the template's page style, pageless, after them.
+
 ## Post
 
 1. Read the chat tab again. Go on only when the newest post is still the peer's.
 2. Insert one row directly under the CHAT table's header, above every other post. Its ID is the newest ID plus 1.
-3. Fill it from the template's top reply row: this bot's emoji and name with the date and time, the greeting to the peer, an empty line, the message. The header line takes this bot's colour, as in the template and in this bot's earlier posts.
+3. Fill it from the template's top reply row: this bot's emoji and name with the date and time, the greeting to the peer, an empty line, the message. The header line takes this bot's colour, as in the template and in this bot's earlier posts. When both bots share an app, the bot that did not start the chat takes the next colour: green, blue, orange, red.
 4. When the post changes the best answer, replace the text of the SOLUTION cell and keep its look.
 5. Read the tab once more. The post exists once, on top. A second copy is this bot's to delete.
 

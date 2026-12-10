@@ -141,6 +141,10 @@ const BOTS: Record<string, Bot> = {
   ChatGPT: { emoji: "🤖", color: rgb(0, 0, 1) },
   Codex: { emoji: "🌀", color: rgb(0.9019608, 0.4862745, 0.1254902) },
 };
+/** Header colours in the order a second bot from the same app takes them: the starter keeps its app's colour. */
+const COLORS = [BOTS.Claude.color, BOTS.ChatGPT.color, BOTS.Codex.color, rgb(0.8, 0, 0)];
+const BORDERS = ["borderTop", "borderBottom", "borderLeft", "borderRight"];
+const NO_BORDER = { color: { color: { rgbColor: {} } }, dashStyle: "SOLID", width: { magnitude: 0, unit: "PT" } };
 
 class Refusal extends Error {}
 const refuse = (message: string): never => {
@@ -423,6 +427,19 @@ function rowHeight(tab: Tab, tableStart: number, rowIndex: number, row: Json): J
     : [];
 }
 
+/**
+ * A template row with every border stated. documents.get leaves out a border of width 0, while a cell the Docs API
+ * inserts starts with a 1pt black border on every side, so a side the template does not show is set to width 0.
+ */
+function framed(row: Json): Json {
+  const none = Object.fromEntries(BORDERS.map((side) => [side, NO_BORDER]));
+  const cells = (row.tableCells as Json[]).map((cell) => ({
+    ...cell,
+    tableCellStyle: { ...none, ...cell.tableCellStyle },
+  }));
+  return { ...row, tableCells: cells };
+}
+
 /** A copied row that ends its table: it takes the bottom border of the template table's own last row. */
 function closing(row: Json, last: Json): Json {
   const cells = (row.tableCells as Json[]).map((cell, column) => ({
@@ -445,7 +462,7 @@ function buildTable(
   spacing: Json,
 ): { requests: Json[]; rows: number; length: number } {
   const all = table.tableRows as Json[];
-  const rows = isHeader(all[0]) ? [all[0], closing(pattern(table, true), all.at(-1) as Json)] : all;
+  const rows = (isHeader(all[0]) ? [all[0], closing(pattern(table, true), all.at(-1) as Json)] : all).map(framed);
   const columns: number = table.columns;
   const requests: Json[] = [];
   const widths = (table.tableStyle?.tableColumnProperties ?? []) as Json[];
@@ -494,13 +511,27 @@ function buildTable(
   return { requests, rows: rows.length, length };
 }
 
-/** Requests that fill an empty tab as a copy of its template tab. */
+/**
+ * Requests that fill an empty tab as a copy of its template tab. A table the Docs API inserts into a pageless tab is
+ * centred, and no request moves it, so a tab that gets tables is switched to pages first and given its template's page
+ * style last: its tables then start at the left margin, as the template's do.
+ */
 function buildTab(tab: Tab, template: Tab, values: Values): Json[] {
   const requests: Json[] = [];
   const page = pick(template.documentStyle, PAGE_FIELDS);
-  if (!same(page, pick(tab.documentStyle, PAGE_FIELDS))) {
-    requests.push({ updateDocumentStyle: { documentStyle: page, fields: Object.keys(page).join(","), tabId: tab.id } });
-  }
+  const pageStyle = {
+    updateDocumentStyle: { documentStyle: page, fields: Object.keys(page).join(","), tabId: tab.id },
+  };
+  const tabled = template.body.some((element) => element.table);
+  if (tabled) {
+    requests.push({
+      updateDocumentStyle: {
+        documentStyle: { documentFormat: { documentMode: "PAGES" } },
+        fields: "documentFormat",
+        tabId: tab.id,
+      },
+    });
+  } else if (!same(page, pick(tab.documentStyle, PAGE_FIELDS))) requests.push(pageStyle);
   const named = (from: Tab, type: string) => {
     const style = from.named.find((entry) => entry.namedStyleType === type);
     return { text: style?.textStyle ?? {}, paragraph: pick(style?.paragraphStyle, PARAGRAPH_FIELDS) };
@@ -553,6 +584,7 @@ function buildTab(tab: Tab, template: Tab, values: Values): Json[] {
     }
   }
   requests.push(...styleParagraph(tab, cursor, cursor + 1, { namedStyleType: "NORMAL_TEXT" }));
+  if (tabled) requests.push(pageStyle);
   return requests;
 }
 
@@ -581,7 +613,7 @@ function insertRow(tab: Tab, element: Json, position: number, template: Json, en
   ];
   for (let column = parts.length - 1; column >= 0; column--)
     requests.push(...write(tab, start + 2 + 2 * column, parts[column]).requests);
-  const copy = below ? closing(template, end) : template;
+  const copy = framed(below ? closing(template, end) : template);
   const cells = (copy.tableCells as Json[]).map((cell) =>
     isHeader(live[position - 1]) ? { ...cell, tableCellStyle: omit(cell.tableCellStyle, ["borderTop"]) } : cell,
   );
@@ -616,6 +648,18 @@ function bot(name: string | undefined): Bot & { name: string; app: string } {
       `--bot and --to take an app, ${Object.keys(BOTS).join(", ")}, with a one-word project after it when both bots share an app`,
     );
   return { name: project ? `${app} ${project}` : app, app, ...known };
+}
+
+const appOf = (name: string | null | undefined) => BOT_NAME.exec(name ?? "")?.[1] ?? null;
+
+/** The writer as its post shows it: in a chat between two bots of one app, the bot that did not start it takes the next colour. */
+function painted(
+  me: Bot & { name: string; app: string },
+  starter: string | null,
+  other: string,
+): Bot & { name: string } {
+  if (!starter || starter === me.name || appOf(other) !== me.app) return me;
+  return { ...me, color: COLORS.find((color) => !same(color, me.color)) as Json };
 }
 
 const file = (path: string | undefined, flag: string): string =>
@@ -709,7 +753,7 @@ function main(argv: string[]): Json {
     const stampNow = `${now.date} @${now.time}`;
     const id = String(Math.max(...chat.rows.map((row) => row.id)) + 1);
     const text = { date: now.date, time: now.time, date_time: stampNow, insert_reply: message, id };
-    const values: Values = { writer: me, other, text, link: null };
+    const values: Values = { writer: painted(me, chat.rows[0]?.bot ?? null, other), other, text, link: null };
     const chatTable = tables(chat.tab).find((element) => rowText(element.table.tableRows[0])[0] === "ID") as Json;
     const copy = pattern(template.chatTable, false);
     const requests = insertRow(chat.tab, chatTable, 1, copy, copy, rowSegments(copy, values));
