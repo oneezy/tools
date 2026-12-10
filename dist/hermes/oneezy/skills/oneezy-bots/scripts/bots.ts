@@ -19,7 +19,8 @@ look of every tab, table and row is copied from the Doc's own template tabs unde
         insert this bot's row above the first row and, with --solution, replace SOLUTION
 
   <doc.json>   the Doc as documents.get returns it with every tab, bare or wrapped in {"content": ...}
-  --bot, --to  a bot from the list this script prints on an unknown name; --to defaults to ChatGPT, or to Claude
+  --bot, --to  a bot's app (Claude, ChatGPT, Codex), with its project in one word after it when both bots share an
+               app ("Claude Trident"); --to defaults to ChatGPT, or to Claude
   --prompt     the prompt summary, at most ${SUMMARY_LIMIT} characters
   --message    the reply; one that opens with "Agreed" or "Needs Justin" ends the chat, and "Agreed" takes no --solution
   --justin     Justin gave new direction: post into a chat that ended on "Agreed" or "Needs Justin", which reopens it
@@ -91,6 +92,8 @@ const TITLE_LIMIT = 39;
 const EXAMPLE = /^EXAMPLE\b/;
 const CHAT_TAB = /^(.*) \(@(\d{1,2}:\d{2}[ap]m)\)$/;
 const DATE_TAB = /^\d{4}-\d{2}-\d{2}$/;
+const BOT_NAME = /^(\S+)(?: ([A-Za-z0-9][\w-]*))?$/;
+const GREETING = /^Hi @?(.+?),\s*$/;
 const ROW_HEAD = /^(\S+)\s+(.+?)\s+\((\d{4}-\d{2}-\d{2})\s+@(\d{1,2}:\d{2}[ap]m)\):\s*$/;
 const TEXT_FIELDS = [
   "bold",
@@ -221,7 +224,7 @@ function readRow(row: Json): Row {
     id: Number(id),
     bot: head ? head[2] : null,
     at: head ? `${head[3]} @${head[4]}` : null,
-    addressed: Object.keys(BOTS).find((name) => name !== head?.[2] && (lines[1] ?? "").includes(name)) ?? null,
+    addressed: GREETING.exec((lines[1] ?? "").trim())?.[1] ?? null,
     ends: ending(said.trim()),
     text: lines.slice(1).join("\n").trim(),
   };
@@ -604,10 +607,15 @@ function templates(tabs: Tab[]) {
   return { date, chat, dateTable, chatTable, solution };
 }
 
-function bot(name: string | undefined): Bot & { name: string } {
-  const known = name ? BOTS[name] : undefined;
-  if (!name || !known) return refuse(`--bot and --to take one of: ${Object.keys(BOTS).join(", ")}`);
-  return { name, ...known };
+/** A bot is its app, or its app and project when both bots share an app: "Claude Tools" and "Claude Trident". */
+function bot(name: string | undefined): Bot & { name: string; app: string } {
+  const [, app = "", project] = BOT_NAME.exec(name?.trim() ?? "") ?? [];
+  const known = BOTS[app];
+  if (!known)
+    return refuse(
+      `--bot and --to take an app, ${Object.keys(BOTS).join(", ")}, with a one-word project after it when both bots share an app`,
+    );
+  return { name: project ? `${app} ${project}` : app, app, ...known };
 }
 
 const file = (path: string | undefined, flag: string): string =>
@@ -732,7 +740,7 @@ function main(argv: string[]): Json {
     if (prompt.length > SUMMARY_LIMIT)
       refuse(`--prompt holds ${prompt.length} characters; summarize it into ${SUMMARY_LIMIT} or fewer`);
     const message = file(flags.message, "--message");
-    const other = bot(flags.to ?? (me.name === "ChatGPT" ? "Claude" : "ChatGPT"));
+    const other = bot(flags.to ?? (me.app === "ChatGPT" ? "Claude" : "ChatGPT"));
     if (other.name === me.name) refuse("--to names the other bot");
 
     const pending = dates
