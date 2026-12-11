@@ -187,13 +187,13 @@ Load Justin's global rules first: run the `oneezy:agents` skill once per session
 
 8.4.3.1 Fable 5.2 (high) or Opus 5.5 (extra high), following the plan the grilling made.
 
-8.4.4 **Else If (it writes docs or does release chores: version bumps, promotions, status checks):**
+8.4.4 **Else:**
 
-8.4.4.1 Sonnet 5.5 (high).
+8.4.4.1 Opus 5.5 (high)
 
-8.4.5 Use xhigh only after a worker fails review twice on the same ticket, or for one final whole-branch review before a release.
+8.4.4.2 Use xhigh only after a worker fails review twice on the same ticket, or for one final whole-branch review before a release.
 
-8.4.6 When usage nears its limit, move small tasks to a lighter model and lower reasoning so the usage lasts until the reset.
+8.4.4.3 When usage nears its limit, switch to whichever model has more usage left. Fable 5.2 (high) or Opus 5.5 (high).
 
 8.5 **Bare minimum**: do only the agent work the task needs. Pictures, videos, long write-ups and repeated checks wait for his ask or a big change.
 

@@ -3,7 +3,7 @@
 `oneezy` is a plugin package built by @oneezy/skills-sync; its files are copies, not the place to edit.
 
 - Source: `skills/oneezy` of oneezy/skills (https://github.com/oneezy/tools)
-- Version: 0.61.0
+- Version: 0.61.1
 - License: no LICENSE file in the library
 - Skills: agents, apps, ask, bots, brain, code, debug, git, meeting, migrate, naming, remote, skills, status, tasks
 
