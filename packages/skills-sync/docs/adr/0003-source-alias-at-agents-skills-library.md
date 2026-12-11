@@ -1,6 +1,6 @@
 # ADR-0003: The Source alias is one link, `.agents/skills-library`, to the Library root
 
-Date: 2026-10-17. Status: accepted. Recorded by oneezy/tools#211.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. Recorded by oneezy/tools#211.
 
 ## Context
 

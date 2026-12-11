@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {lookup, plan, publishable, records} from '../skills/oneezy/oneezy-brain/scripts/drive-plan.mjs';
+import {lookup, plan, publishable, records} from '../skills/oneezy/brain/scripts/drive-plan.mjs';
 
 const headers = ['ID', 'title', 'collection', 'views', 'status', 'priority_developer', 'energy',
   'date_created', 'date_modified', 'date_due', 'date_start', 'context_doc', 'details',

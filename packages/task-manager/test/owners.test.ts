@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 import { FakeGitHub } from "./fixtures/github.js";
-import { run } from "../../skills/skills/oneezy/oneezy-tasks/scripts/main.ts";
-import { formatRow, ownerStatus } from "../../skills/skills/oneezy/oneezy-tasks/scripts/project.ts";
+import { run } from "../../skills/skills/oneezy/tasks/scripts/main.ts";
+import { formatRow, ownerStatus } from "../../skills/skills/oneezy/tasks/scripts/project.ts";
 
 const repo = (name: string, extra: Record<string, unknown> = {}) => ({
   id: `R_${name}`,

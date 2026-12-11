@@ -1,6 +1,6 @@
 # ADR-0006: Claude Code gets development Plugins from a local-scope marketplace, with the released copies off in that project
 
-Date: 2026-10-17. Status: accepted, adapter unverified until the Windows proof. Recorded by oneezy/tools#213.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted, adapter unverified until the Windows proof. Recorded by oneezy/tools#213.
 
 ## Context
 

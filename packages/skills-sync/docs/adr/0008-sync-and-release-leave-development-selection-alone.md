@@ -1,6 +1,6 @@
 # ADR-0008: Sync and release packaging leave the development selection alone; switch-off keeps the output
 
-Date: 2026-10-17. Status: accepted. The adapters it relies on stay unverified until the Windows proof (#217). Recorded by oneezy/tools#215.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. The adapters it relies on stay unverified until the Windows proof (#217). Recorded by oneezy/tools#215.
 
 ## Context
 

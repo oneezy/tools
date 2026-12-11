@@ -2,15 +2,15 @@
 
 How an authored document in this library names other things. Decided in ADR-0004; ADR-0022 retired its `flow.yaml` half. Vocabulary: `GLOSSARY.md`.
 
-Status (2026-12-05): the tokens are in force; the registry is deferred until the Skills app exists. `pnpm --filter @oneezy/skills check` fails a `` `/name` `` token that names no skill in the library. The registry section is the design that follow-up will build.
+Status (2026-12-10): the tokens are in force; the registry is deferred until the Skills app exists. Since ADR-0031 a skill is always named with its plugin: `pnpm --filter @oneezy/skills check` fails a `` `/plugin:skill` `` token that names no skill of that plugin, and a `` `/name` `` token that is not a harness command. The registry section is the design that follow-up will build.
 
 ## Reference tokens
 
 | Thing | Token in prose | Example |
 |---|---|---|
-| a skill, own or third-party | `` `/<name>` `` | `/oneezy-brain`, `/wayfinder` |
+| a skill, own or third-party | `` `/<plugin>:<skill>` `` | `/oneezy:brain`, `/matt:wayfinder` |
 | a plugin or a ChatGPT app | `` `@<Display Name>` `` | `@GitHub`, `@Google Drive`, `@Plugin Creator` |
-| a file in this repo or beside the skill | `` `<path>` `` | `docs/agents/references.md`, `scripts/sync.sh` |
+| a file in this repo or beside the skill | `` `<path>` `` | `docs/agents/references.md`, `scripts/start.sh` |
 | a URL | bare | https://github.com/oneezy/tools |
 
 The token is the identity, not an execution command. Never infer invocation from a display token or assume a mention calls a tool; `docs/agents/skill-loading.md` says how a host runs a skill. The registry design below is descriptive metadata, not runtime execution or proof of availability.
@@ -23,21 +23,21 @@ Frontmatter, configuration ids, paths and URLs keep their native formats; the to
 
 ```json
 {
-  "id": "oneezy-git",
+  "id": "oneezy:git",
   "kind": "own",
   "plugin": "oneezy",
   "source": null,
-  "path": "skills/oneezy/oneezy-git",
+  "path": "skills/oneezy/git",
   "modelInvocable": false,
   "invoke": {
-    "claude-code": "/oneezy-git",
-    "claude-code-plugin": "/oneezy:oneezy-git",
-    "codex": "$oneezy-git",
-    "codex-plugin": "$oneezy:oneezy-git"
+    "claude-code": "/oneezy:git",
+    "claude-code-plugin": "/oneezy:git",
+    "codex": "$oneezy:git",
+    "codex-plugin": "$oneezy:git"
   },
   "relationships": [
-    { "token": "/oneezy-status", "id": "oneezy-status", "need": "required", "confidence": "confirmed", "when": "report" },
-    { "token": "/pr", "id": "pr", "need": "optional", "confidence": "inferred", "at": "SKILL.md:27" }
+    { "token": "/oneezy:status", "id": "oneezy:status", "need": "required", "confidence": "confirmed", "when": "report" },
+    { "token": "/matt:pr", "id": "matt:pr", "need": "optional", "confidence": "inferred", "at": "SKILL.md:27" }
   ]
 }
 ```
@@ -51,6 +51,6 @@ Third-party entries carry `source`, the upstream path, the lock's commit and has
 From the flow review (`docs/research/flow-review.md`) and Justin's third set of decisions on #27:
 
 - Code fences are exempt from the token rule: `@render`, `@sveltejs/kit` and the like inside a fenced block are code, not references.
-- In a multi-word backticked span (`/wayfinder Work through map #<map> …`) the first word is the token; the rest is argument text.
+- In a multi-word backticked span (`/matt:wayfinder Work through map #<map> …`) the first word is the token; the rest is argument text.
 - A path in another repository is written bare (Trident's `packages/ui/AGENTS.md` names a file this library does not hold); a bare path is never a token.
-- `need: mention` joins the taxonomy for a skill named as a boundary or as a thing never called (`/wayfinder` in `oneezy-brain`, `/oneezy-git` in `oneezy-status`). `example` stays for a skill named only as an example.
+- `need: mention` joins the taxonomy for a skill named as a boundary or as a thing never called (`/matt:wayfinder` in `oneezy:brain`, `/oneezy:git` in `oneezy:status`). `example` stays for a skill named only as an example.

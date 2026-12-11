@@ -10,9 +10,6 @@ __pycache__/
 # skills are linked by skills-sync, never committed
 .claude/skills/
 .agents/skills/
-.agents/skills-sync-development.json
-# Local skill exclusions contain this computer's cache paths.
-.codex/config.toml
 
 # pnpm workspace
 node_modules/
@@ -22,7 +19,5 @@ dist/
 !/dist/
 /dist/*
 !/dist/plugins/
-!/dist/hermes/
 # whatever a skill ships, even a name ignored above
 !/dist/plugins/**
-!/dist/hermes/**

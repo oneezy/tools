@@ -16,8 +16,8 @@
 #     skill name the pull request dropped that the repo still uses, so a release finds nothing to bump or migrate.
 #     Red merges nothing; skipped does not block.
 #   - The built plugins, on Linux, when the pull request touches the same packages or the built files (dist/,
-#     .claude-plugin/, .agents/plugins/): dist.yml fails a dist that is not a fresh build of the pull request. Red
-#     merges nothing; skipped does not block.
+#     .claude-plugin/): dist.yml fails a dist that is not a fresh build of the pull request. Red merges nothing;
+#     skipped does not block.
 #   - A pull request that changes .github/ is never merged here, so this workflow cannot widen itself: workflow
 #     changes take a person's merge. The run stays green and says so.
 #   - Squash merge with PROJECT_PAT, so task-manager sees the merge and closes the ticket (a merge made with
@@ -81,7 +81,7 @@ jobs:
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
-          if echo "$files" | grep -Eq '^(packages/(skills|skills-sync)/|dist/|\.claude-plugin/|\.agents/plugins/)'; then
+          if echo "$files" | grep -Eq '^(packages/(skills|skills-sync)/|dist/|\.claude-plugin/)'; then
             echo "dist=true" >> "$GITHUB_OUTPUT"
           else
             echo "dist=false" >> "$GITHUB_OUTPUT"

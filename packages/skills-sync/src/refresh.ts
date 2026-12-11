@@ -4,8 +4,7 @@ import { adaptFiles, compileAdapt, forbiddenInFiles, hasAdapt } from "./adapt.js
 import { lf } from "./build.js";
 import { moved, type Moved } from "./changelog.js";
 import { isDir, isLink, isSkillDir } from "./fs.js";
-import { RESERVED } from "./harnesses.js";
-import { Library } from "./library.js";
+import { Library, RESERVED } from "./library.js";
 import { apply, Report } from "./plan.js";
 import {
   hasOldLock,

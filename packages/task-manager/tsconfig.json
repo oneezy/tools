@@ -1,4 +1,4 @@
 {
-  "extends": "../skills/skills/oneezy/oneezy-tasks/tsconfig.json",
-  "include": ["../skills/skills/oneezy/oneezy-tasks/scripts/**/*.ts", "test/**/*.ts", "vite.config.ts"]
+  "extends": "../skills/skills/oneezy/tasks/tsconfig.json",
+  "include": ["../skills/skills/oneezy/tasks/scripts/**/*.ts", "test/**/*.ts", "vite.config.ts"]
 }

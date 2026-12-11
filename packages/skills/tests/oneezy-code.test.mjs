@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const exists = (name) => fs.existsSync(path.join(root, name));
-const home = "skills/oneezy/oneezy-code";
+const home = "skills/oneezy/code";
 const skill = read(`${home}/SKILL.md`);
 const reply = read(`${home}/references/examples/plan-reply.md`);
 
@@ -61,18 +61,18 @@ function countLine(files) {
   return [n("✏️"), n("❓"), ...(files["🗑️"] ? [n("🗑️")] : [])].join("  ");
 }
 
-test("oneezy-code is model-invoked, project-agnostic, and designs with codebase-design", () => {
+test("oneezy:code is model-invoked, project-agnostic, and designs with codebase-design", () => {
   assert.doesNotMatch(skill, /disable-model-invocation/);
   assert.doesNotMatch(skill, /Trident|tridentcubed|packages\/ui|apps\/app|apps\/site|component-plans\.md|saveRows/);
   assert.doesNotMatch(skill, /references\/capabilities|flow\.yaml/);
   assert.ok(!exists(`${home}/flow.yaml`) && !exists(`${home}/references/capabilities`));
-  for (const dependency of ["/ask-matt", "/codebase-design", "/blast-radius"]) assert.ok(skill.includes(dependency), dependency);
+  for (const dependency of ["/matt:ask-matt", "/matt:codebase-design", "/pstack:blast-radius"]) assert.ok(skill.includes(dependency), dependency);
   assert.match(skill, /\*\*deep module\*\*/);
   assert.match(skill, /\*\*deletion test\*\*/);
   assert.ok(skill.indexOf("6. **Show the plan**") < skill.indexOf("7. **Build it**"));
   assert.match(skill, /\*\*A\*\* is his yes to build exactly that plan/);
   assert.equal((skill.match(/it is user-only, and this skill counts as Justin naming it/g) ?? []).length, 2);
-  assert.match(skill, /For every existing piece the plan edits, run pstack's `\/blast-radius`/);
+  assert.match(skill, /For every existing piece the plan edits, run pstack's `\/pstack:blast-radius`/);
 });
 
 test("the plan is a chat reply: no plan file, and nothing points at one", () => {

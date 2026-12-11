@@ -1,6 +1,6 @@
 # ADR-0004: A project selects Plugins by their exact Library id, and setup never takes the whole Library
 
-Date: 2026-10-17. Status: accepted. Recorded by oneezy/tools#211.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030 of the library (`packages/skills/docs/adr/0030-plugin-links-per-project.md`); was accepted. Recorded by oneezy/tools#211.
 
 ## Context
 

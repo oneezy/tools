@@ -1,0 +1,4 @@
+{
+  "extends": "../migrate/tsconfig.json",
+  "include": ["scripts/*.ts"]
+}

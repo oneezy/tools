@@ -1,6 +1,6 @@
 # ADR-0010: The tool writes one session-start hook per harness
 
-Date: 2026-10-11, amended 2026-12-05 and 2026-12-07. Status: accepted. Reverses "no session hooks; the oneezy-skills skill runs the sync instead" (tools commit c252799 on `feature/skills-sync-npx`, PR #69; see `docs/research/skills-sync-baseline.md`) and the `oneezy-skills` rule "never hand edit settings or hooks" for this one entry. Decided in the Skills Sync repair grilling of 2026-10-10 (Q1, Q5, Q7, Q8); amended in the Tools thread "Keep PC on main, dev, next" (2026-12-05), and again in "Skill name check, wider migrate and background sync" (2026-12-05) after a slow sync left one second of the 120 s; amended in "Make the session hook one npx line" (2026-12-07).
+Date: 2026-10-11, amended 2026-12-05 and 2026-12-07. Status: superseded on 2026-12-10 by ADR-0030; was accepted. Reverses "no session hooks; the oneezy-skills skill runs the sync instead" (tools commit c252799 on `feature/skills-sync-npx`, PR #69; see `docs/research/skills-sync-baseline.md`) and the `oneezy-skills` rule "never hand edit settings or hooks" for this one entry. Decided in the Skills Sync repair grilling of 2026-10-10 (Q1, Q5, Q7, Q8); amended in the Tools thread "Keep PC on main, dev, next" (2026-12-05), and again in "Skill name check, wider migrate and background sync" (2026-12-05) after a slow sync left one second of the 120 s; amended in "Make the session hook one npx line" (2026-12-07).
 
 ## Context
 

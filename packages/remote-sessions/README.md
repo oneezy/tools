@@ -1,7 +1,7 @@
 # Claude sessions on Windows and Linux
 
-The engine ships inside the `/oneezy-remote` skill, in
-`packages/skills/skills/oneezy/oneezy-remote/scripts/`, so it runs wherever the skill is
+The engine ships inside the `/oneezy:remote` skill, in
+`packages/skills/skills/oneezy/remote/scripts/`, so it runs wherever the skill is
 installed, with no tools checkout around it. It is Python 3.10+ with only the standard
 library; Git and a Claude Code CLI with native background sessions must be on the host.
 `remote-control.sh` beside it is the one entry point: it runs the engine with `py -3` on
@@ -79,7 +79,7 @@ bash "$remote" workspace --only tools --pr 20 --task session-continuity --json
 
 These produce `brain-issue-2-fix-login` and `tools-pr-20-session-continuity`. A PR or
 issue number alone is also accepted, for example `brain-pr-20`. Branch names come
-from `/oneezy-naming` (`<type>/<issue>-<slug>`): pass one with `--branch`. Without
+from `/oneezy:naming` (`<type>/<issue>-<slug>`): pass one with `--branch`. Without
 `--branch`, the engine still names a new branch `codex/<folder name>`, which is not
 that shape. A numeric suffix is added only when a collision or stale registration requires it.
 Ticket titles are supplied with `--task`; the launcher does not guess titles or

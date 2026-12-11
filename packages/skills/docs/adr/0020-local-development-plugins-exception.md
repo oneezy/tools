@@ -1,6 +1,6 @@
 # ADR-0020: Development projects are a narrow local exception to release-only installation and settings on GitHub
 
-Date: 2026-10-17. Status: accepted. Amends ADR-0007 (one form per harness, installed from GitHub or the account, with no library on the machine) and ADR-0012 (settings live in the config on GitHub; no local file), for Development projects only. Their text and rationale stand for everything else. The behavior was confirmed by Justin on 2026-10-17 (spec oneezy/tools#209, `packages/skills-sync/docs/development-plugins.md`). Recorded by oneezy/tools#216.
+Date: 2026-10-17. Status: superseded on 2026-12-10 by ADR-0030; was accepted. Amends ADR-0007 (one form per harness, installed from GitHub or the account, with no library on the machine) and ADR-0012 (settings live in the config on GitHub; no local file), for Development projects only. Their text and rationale stand for everything else. The behavior was confirmed by Justin on 2026-10-17 (spec oneezy/tools#209, `packages/skills-sync/docs/development-plugins.md`). Recorded by oneezy/tools#216.
 
 ## Context
 

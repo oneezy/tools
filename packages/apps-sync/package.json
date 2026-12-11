@@ -2,9 +2,9 @@
   "name": "@oneezy/apps-sync",
   "version": "0.1.0",
   "private": true,
-  "description": "Tests and checks for App Sync, the Python engine and shell launcher inside the oneezy-apps skill that checks and updates Windows applications and native Ubuntu CLIs only when asked.",
+  "description": "Tests and checks for App Sync, the Python engine and shell launcher inside the oneezy:apps skill that checks and updates Windows applications and native Ubuntu CLIs only when asked.",
   "scripts": {
     "test": "node ../../scripts/python.mjs -B -m unittest discover -s tests -p \"test_*.py\" -v",
-    "check": "node ../../scripts/git-bash.mjs ../../scripts/syntax-check.sh ../skills/skills/oneezy/oneezy-apps/scripts/apps.sh ../skills/skills/oneezy/oneezy-apps/scripts/software_manager.py ../skills/skills/oneezy/oneezy-apps/scripts/updater_inventory.py ../skills/skills/oneezy/oneezy-apps/scripts/updater_ui.py ../skills/skills/oneezy/oneezy-apps/scripts/windows_installer.py tests/skill.py tests/test_software_manager.py tests/test_launchers.py tests/offline_smoke.py tests/launcher_probe.py"
+    "check": "node ../../scripts/git-bash.mjs ../../scripts/syntax-check.sh ../skills/skills/oneezy/apps/scripts/apps.sh ../skills/skills/oneezy/apps/scripts/software_manager.py ../skills/skills/oneezy/apps/scripts/updater_inventory.py ../skills/skills/oneezy/apps/scripts/updater_ui.py ../skills/skills/oneezy/apps/scripts/windows_installer.py tests/skill.py tests/test_software_manager.py tests/test_launchers.py tests/offline_smoke.py tests/launcher_probe.py"
   }
 }

@@ -34,7 +34,7 @@ import { pathToFileURL } from "node:url";
 export const SCHEMA = 3;
 const VERSION_RE = /^0\.(\d+)\.0\+([0-9a-f]{12,40}|nogit)$/;
 
-/** The record each release carries of the skills its plugins dropped or renamed, read by oneezy-migrate's check. */
+/** The record each release carries of the skills its plugins dropped or renamed, read by oneezy:migrate's check. */
 export const CHANGES_FILE = "skill-changes.json";
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -225,9 +225,9 @@ function notes(r) {
     ...(r.changes.removed.length ? [`Removed: ${r.changes.removed.join(", ")}.`, ""] : []),
     "Install or update:",
     "",
-    "- Claude Code: switch each plugin on at https://claude.ai/customize/plugins; it arrives as `<plugin>@synced` (ADR-0007). Do not `claude plugin install` it on a machine that runs Skills Sync: a CLI install hides the account plugin and `status` reports it red.",
-    "- Every machine with Skills Sync (Claude Code, Codex, Hermes): `npx --yes @oneezy/skills-sync@latest`. It reads the latest release from GitHub, clones nothing and keeps nothing of its own; `npx --yes @oneezy/skills-sync@latest status` lists the manual steps still open.",
-    "- ChatGPT: type `@oneezy-skills update my ChatGPT plugins to the latest oneezy/tools release` in a ChatGPT chat (`docs/agents/chatgpt-upload.md`).",
+    "- Claude, in the cloud and on a computer: switch each plugin on at https://claude.ai/customize/plugins; it arrives as `<plugin>@synced`. Do not `claude plugin install` it: a CLI install hides the account plugin.",
+    "- A project on a computer that holds the tools folder: `skills-sync on <plugin>` there links the plugin straight from the tools folder for Claude Code and Codex, in that project only (`npx @oneezy/skills-sync --help`). Nothing is installed in a home folder.",
+    "- ChatGPT: type `@Oneezy use the skills skill: update my ChatGPT plugins to the latest oneezy/tools release` in a ChatGPT chat (`docs/agents/chatgpt-upload.md`).",
     "",
   ].join("\n");
 }

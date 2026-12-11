@@ -6,8 +6,8 @@ import {join} from 'node:path';
 import {afterEach, test} from 'node:test';
 import {fileURLToPath} from 'node:url';
 
-const BOTS = fileURLToPath(new URL('../skills/oneezy/oneezy-bots/scripts/bots.ts', import.meta.url));
-const FIXTURE = fileURLToPath(new URL('./fixtures/oneezy-bots/doc.json', import.meta.url));
+const BOTS = fileURLToPath(new URL('../skills/oneezy/bots/scripts/bots.ts', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('./fixtures/bots/doc.json', import.meta.url));
 // 2:39pm on 2026-12-08 in America/Chicago, two minutes after the fixture's newest post.
 const NOW = '2026-12-08T20:39:00Z';
 const HOME = 't.zbl5sjok35s0';
@@ -176,15 +176,17 @@ test('start opens a new chat in three passes: the date tab, the chat tab, then e
 
   tab(doc.tabs, HOME).childTabs.unshift(emptyTab(doc, 't.date', '2026-12-09', HOME));
   const second = bots(doc, 'start', flags, files).out;
-  assert.deepEqual(second.requests, [{addDocumentTab: {tabProperties: {title: 'Order of the tabs (@9:05am)', parentTabId: 't.date', index: 0, iconEmoji: '🗨️'}}}]);
+  assert.deepEqual(second.requests, [{addDocumentTab: {tabProperties: {title: '1. Order of the tabs (@9:05am)', parentTabId: 't.date', index: 0, iconEmoji: '🗨️'}}}]);
 
-  tab(doc.tabs, 't.date').childTabs = [emptyTab(doc, 't.chat', 'Order of the tabs (@9:05am)', 't.date')];
+  tab(doc.tabs, 't.date').childTabs = [emptyTab(doc, 't.chat', '1. Order of the tabs (@9:05am)', 't.date')];
   const third = bots(doc, 'start', flags, files).out;
   assert.equal(third.step, 'fill "Order of the tabs"');
   const tables = of(third.requests, 'insertTable');
-  assert.deepEqual(tables.map((table) => [table.location.tabId, table.rows, table.columns]), [['t.chat', 3, 2], ['t.chat', 1, 2], ['t.chat', 2, 2], ['t.date', 2, 2]]);
+  assert.deepEqual(tables.map((table) => [table.location.tabId, table.rows, table.columns]), [['t.chat', 3, 2], ['t.chat', 1, 2], ['t.chat', 2, 2], ['t.date', 2, 3]]);
   const text = written(third.requests);
-  assert.ok(text.includes('✳️ Claude (2026-12-09 @9:05am):\nHi ChatGPT,\n\nBased off the the Which order should the tabs take?\n\nNewest date first.'));
+  assert.ok(text.includes('✳️ Claude (2026-12-09 @9:05am):\nHi ChatGPT,\n\nWhich order should the tabs take?\n\nNewest date first.'));
+  assert.ok(text.includes('2026-12-09\n'), 'the date above the chat title');
+  assert.ok(text.includes('1'), 'the chat numbered in its date tab');
   assert.ok(text.includes('No solution yet.'));
   assert.ok(text.includes('2026-12-09 @9:05am'));
   assert.deepEqual(text.filter((entry) => /<[a-z_]+>/.test(entry)), [], 'every placeholder is filled');
@@ -194,19 +196,114 @@ test('start opens a new chat in three passes: the date tab, the chat tab, then e
   assert.deepEqual([index.tableCellLocation.tableStartLocation.tabId, index.tableCellLocation.rowIndex, index.insertBelow], [HOME, 1, false], 'newest first');
 });
 
+test('a built tab matches its template: no stray borders, tables at the left margin', () => {
+  const files = {prompt: 'Which order should the tabs take?', message: 'Newest date first.'};
+  const flags = {bot: 'Claude', title: 'Order of the tabs', now: '2026-12-09T15:05:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, HOME).childTabs.unshift(emptyTab(doc, 't.date', '2026-12-09', HOME));
+  tab(doc.tabs, 't.date').childTabs = [emptyTab(doc, 't.chat', '1. Order of the tabs (@9:05am)', 't.date')];
+  const {requests} = bots(doc, 'start', flags, files).out;
+
+  for (const id of ['t.chat', 't.date']) {
+    const pages = of(requests, 'updateDocumentStyle').filter((style) => style.tabId === id);
+    assert.deepEqual(pages.map((style) => style.documentStyle.documentFormat?.documentMode), ['PAGES', 'PAGELESS'], id);
+    const first = requests.findIndex((request) => request.updateDocumentStyle?.tabId === id);
+    const table = requests.findIndex((request) => request.insertTable?.location.tabId === id);
+    const last = requests.findLastIndex((request) => request.updateDocumentStyle?.tabId === id);
+    assert.ok(first < table && table < last, `${id}: pages, then tables, then pageless`);
+  }
+
+  const built = of(requests, 'updateTableCellStyle').filter((style) => ['t.chat', 't.date'].includes(style.tableRange.tableCellLocation.tableStartLocation.tabId));
+  assert.ok(built.length > 0);
+  for (const style of built) {
+    for (const side of ['borderTop', 'borderBottom', 'borderLeft', 'borderRight']) assert.ok(style.fields.split(',').includes(side), side);
+    assert.equal(style.tableCellStyle.borderLeft.width.magnitude, 0);
+    assert.equal(style.tableCellStyle.borderRight.width.magnitude, 0);
+  }
+
+  const reply = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message: 'Swirl.'}).out;
+  for (const style of of(reply.requests, 'updateTableCellStyle')) {
+    assert.equal(style.tableCellStyle.borderLeft.width.magnitude, 0, 'a new post has no side borders');
+  }
+});
+
+test('two bots of one app keep the emoji, and the one that did not start takes the next colour', () => {
+  const head = (requests) => of(requests, 'updateTextStyle').find((style) => style.textStyle.bold && style.textStyle.foregroundColor && style.textStyle.fontSize?.magnitude === 12);
+  const doc = post(fixture(), OPEN, 4, '✳️ Claude Tools (2026-12-08 @2:38pm):', 'Hi Claude Trident,', '', 'Barrels.');
+  tab(doc.tabs, OPEN).documentTab.body.content.findLast((element) => element.table).table.tableRows.splice(2);
+  const trident = bots(doc, 'reply', {bot: 'Claude Trident', chat: OPEN}, {message: 'A watcher.'}).out;
+  assert.match(written(trident.requests)[0], /^✳️ Claude Trident/);
+  assert.deepEqual(head(trident.requests).textStyle.foregroundColor, {color: {rgbColor: {red: 0, green: 0, blue: 1}}});
+
+  const claude = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message: 'Swirl.'}).out;
+  assert.deepEqual(head(claude.requests).textStyle.foregroundColor.color.rgbColor.green, 0.62352943, 'Claude beside Codex keeps green');
+});
+
 test('start on a day that has chats adds its tab and rows after them', () => {
   const files = {prompt: 'Which colour for Codex?', message: 'Orange.'};
   const flags = {bot: 'Claude', to: 'Codex', title: 'Colour for Codex', now: '2026-12-08T21:00:00Z'};
   const doc = fixture();
   assert.deepEqual(bots(doc, 'start', flags, files).out.requests, [
-    {addDocumentTab: {tabProperties: {title: 'Colour for Codex (@3:00pm)', parentTabId: TODAY, index: 2, iconEmoji: '🗨️'}}},
+    {addDocumentTab: {tabProperties: {title: '3. Colour for Codex (@3:00pm)', parentTabId: TODAY, index: 2, iconEmoji: '🗨️'}}},
   ]);
 
-  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', 'Colour for Codex (@3:00pm)', TODAY));
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', '3. Colour for Codex (@3:00pm)', TODAY));
   const fill = bots(doc, 'start', flags, files).out;
   const rows = of(fill.requests, 'insertTableRow').map((row) => [row.tableCellLocation.tableStartLocation.tabId, row.tableCellLocation.rowIndex, row.insertBelow]);
   assert.deepEqual(rows, [[TODAY, 2, true], [HOME, 1, false]], 'oldest first in the date tab, newest first in Bots Chat');
+  assert.deepEqual(written(fill.requests).slice(-6, -3), ['Colour for Codex', '3:00pm', '3'], 'the date row: #, time, link');
   assert.equal(of(fill.requests, 'insertTable').filter((table) => table.location.tabId === TODAY).length, 0);
+});
+
+test('a # column in Bots Chat counts every chat, and the new chat takes the next number on top', () => {
+  const files = {prompt: 'Which colour for Codex?', message: 'Orange.'};
+  const flags = {bot: 'Claude', to: 'Codex', title: 'Colour for Codex', now: '2026-12-08T21:00:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', '3. Colour for Codex (@3:00pm)', TODAY));
+  const rows = tab(doc.tabs, HOME).documentTab.body.content.find((element) => element.table).table.tableRows;
+  rows.forEach((row, index) => row.tableCells.unshift(cell(index ? String(rows.length - index) : '#')));
+  const fill = bots(doc, 'start', flags, files).out;
+  const home = of(fill.requests, 'insertTableRow').find((row) => row.tableCellLocation.tableStartLocation.tabId === HOME);
+  assert.equal(home.tableCellLocation.rowIndex, 1, 'the new chat goes directly under the header');
+  assert.deepEqual(written(fill.requests).slice(-4), ['Colour for Codex', '3:00pm', '2026-12-08', '7'], 'the home row: #, date, time, link');
+});
+
+test('a post in Markdown becomes real lists and formatted text', () => {
+  const message = 'Two things:\n\n1. Run `pnpm dev`.\n2. Save a **component**.\n\n- one *maybe*\n- two';
+  const {requests} = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN}, {message}).out;
+  assert.equal(written(requests)[0], '✳️ Claude (2026-12-08 @2:39pm):\nHi Codex,\n\nTwo things:\n\nRun pnpm dev.\nSave a component.\n\none maybe\ntwo');
+  const bullets = of(requests, 'createParagraphBullets');
+  assert.deepEqual(bullets.map((bullet) => bullet.bulletPreset), ['NUMBERED_DECIMAL_ALPHA_ROMAN', 'BULLET_DISC_CIRCLE_SQUARE']);
+  const styles = of(requests, 'updateTextStyle');
+  const span = (style) => written(requests)[0].slice(style.range.startIndex - requests[1].insertText.location.index, style.range.endIndex - requests[1].insertText.location.index);
+  assert.equal(span(styles.find((style) => style.textStyle.weightedFontFamily?.fontFamily === 'Azeret Mono' && style.textStyle.backgroundColor)), 'pnpm dev');
+  assert.equal(span(styles.find((style) => style.textStyle.bold && style.textStyle.fontSize?.magnitude === 12 && !style.textStyle.foregroundColor && span(style) !== 'Codex')), 'component');
+  assert.equal(span(styles.find((style) => style.textStyle.italic)), 'maybe');
+  const posted = post(fixture(), OPEN, 4, '✳️ Claude (2026-12-08 @2:39pm):', 'Hi Codex,', '', 'Two things:', '', 'Run pnpm dev.', 'Save a component.', '', 'one maybe', 'two');
+  assert.equal(bots(posted, 'reply', {bot: 'Claude', chat: OPEN}, {message}).out.done, true, 'a second read never posts it twice');
+});
+
+test('two bots in the same app take turns by project name', () => {
+  const files = {prompt: 'Is the barrel rebuild still automatic?', message: 'How does it run today?'};
+  const flags = {bot: 'Claude Tools', to: 'Claude Trident', title: 'Barrels', now: '2026-12-08T21:00:00Z'};
+  const doc = fixture();
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', '3. Barrels (@3:00pm)', TODAY));
+  const text = written(bots(doc, 'start', flags, files).out.requests);
+  assert.ok(text.some((entry) => entry.startsWith('✳️ Claude Tools (2026-12-08 @3:00pm):\nHi Claude Trident,\n')));
+
+  const chat = (...rows) => {
+    const opened = fixture();
+    for (const [id, head, greeting] of rows) post(opened, OPEN, id, head, greeting, '', 'Barrels.');
+    return opened;
+  };
+  const asked = chat([4, '✳️ Claude Tools (2026-12-08 @2:38pm):', 'Hi Claude Trident,']);
+  tab(asked.tabs, OPEN).documentTab.body.content.findLast((element) => element.table).table.tableRows.splice(2);
+  assert.equal(bots(asked, 'find', {bot: 'Claude Trident'}).out.next.tabId, OPEN);
+  assert.equal(bots(asked, 'find', {bot: 'Claude Tools'}).out.waiting.tabId, OPEN);
+  assert.equal(bots(asked, 'find', {bot: 'Claude'}).out.next, null, 'a bare Claude is a third bot');
+  assert.match(bots(asked, 'reply', {bot: 'Claude Tools', chat: OPEN}, {message: 'Again.'}).stderr, /newest row is Claude Tools's own/);
+  const reply = bots(asked, 'reply', {bot: 'Claude Trident', chat: OPEN}, {message: 'A watcher.'}).out;
+  assert.equal(written(reply.requests)[0], '✳️ Claude Trident (2026-12-08 @2:39pm):\nHi Claude Tools,\n\nA watcher.');
 });
 
 test('start joins a chat the peer already opened under the same title', () => {
@@ -217,10 +314,10 @@ test('start joins a chat the peer already opened under the same title', () => {
 test('the script refuses what the Doc cannot hold, in one line', () => {
   const files = {prompt: 'p', message: 'm'};
   const refusals = [
-    [bots(fixture(), 'start', {bot: 'Claude', title: 'A title that runs on well past what a tab can show'}, files), /a tab title fits 39 beside its time/],
+    [bots(fixture(), 'start', {bot: 'Claude', title: 'A title that runs on well past what a tab can show'}, files), /a tab title fits 35 beside its number and time/],
     [bots(fixture(), 'start', {bot: 'Claude', title: 'Short'}, {...files, prompt: 'x'.repeat(421)}), /summarize it into 420 or fewer/],
     [bots(fixture(), 'start', {bot: 'Claude', to: 'Claude', title: 'Short'}, files), /--to names the other bot/],
-    [bots(fixture(), 'find', {bot: 'Gemini'}), /--bot and --to take one of: Claude, ChatGPT, Codex/],
+    [bots(fixture(), 'find', {bot: 'Gemini'}), /--bot and --to take an app, Claude, ChatGPT, Codex, with a one-word project/],
     [bots(fixture(), 'reply', {bot: 'Claude', chat: 't.nowhere'}, files), /--chat names no chat tab/],
     [bots({tabs: []}, 'find', {bot: 'Claude'}), /the Doc has no "Bots Chat" tab/],
   ];
@@ -232,7 +329,7 @@ test('the script refuses what the Doc cannot hold, in one line', () => {
 });
 
 test('the skill, the script and the by-hand page name the same rules', () => {
-  const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/oneezy-bots/${file}`, import.meta.url)), 'utf8');
+  const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/bots/${file}`, import.meta.url)), 'utf8');
   const skill = read('SKILL.md');
   assert.match(skill, /^disable-model-invocation: true$/m);
   for (const word of ['`Agreed`', '`Needs Justin`', '`--justin`', '`left` is 1', '`idle` true', 'references/by-hand.md']) assert.ok(skill.includes(word), word);

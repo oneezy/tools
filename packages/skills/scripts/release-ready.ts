@@ -21,7 +21,7 @@ pull request's head; reads files and git, and leaves both as they are.
 
 Versions: Skills Sync source (packages/skills-sync/src) changed at a version npm already has, or authored skills
 (packages/skills/skills) changed at the library version the latest release carries; and each package's two version
-files must agree. Names: when the library's skills, config or lock changed, the skill name check (oneezy-migrate's
+files must agree. Names: when the library's skills, config or lock changed, the skill name check (oneezy:migrate's
 check.ts) runs on the head and on the base, and a place still naming a skill the base shipped and the head drops
 fails. Names no rule fixes, and names dropped before this pull request, are listed and never fail.
 
@@ -29,7 +29,7 @@ Exit 0 when nothing needs a change, 1 with one line per change, 2 on bad use or 
 
 const SKILLS_SYNC = "packages/skills-sync";
 const LIBRARY = "packages/skills";
-const CHECK = fileURLToPath(new URL("../skills/oneezy/oneezy-migrate/scripts/check.ts", import.meta.url));
+const CHECK = fileURLToPath(new URL("../skills/oneezy/migrate/scripts/check.ts", import.meta.url));
 
 /** The parts of the skill name check's JSON this script reads. */
 interface CheckReport {
