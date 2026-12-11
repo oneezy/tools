@@ -125,11 +125,11 @@ Load Justin's global rules first: run the `oneezy:agents` skill once per session
 
 6.2.1.1 Tell Justin to type `/reload-plugins` or open a fresh session, and stop there.
 
-6.3 **Named skill**: when Justin names a skill, run it.
+6.3 **Named skill**: when Justin names a skill, run it. His naming it counts wherever it sits in his message: first, in a list, or in the middle of a sentence.
 
 6.3.1 **If (the harness refuses because it is user-only):**
 
-6.3.1.1 Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments.
+6.3.1.1 Read its `SKILL.md` in the loaded plugin's own folder on disk and follow it, with the rest of his message as its arguments. His naming it is the start the skill waits for: never ask him to type the line again by itself.
 
 6.3.2 Start a user-only skill only when he names it, or under an autopilot grant; otherwise hand him its line to type, written for this harness.
 

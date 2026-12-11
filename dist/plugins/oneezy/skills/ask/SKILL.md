@@ -38,7 +38,7 @@ A **flow** is a path through several skills that one kind of work travels.
 
 ## Skills
 
-**Justin** marks a user-only skill: no agent starts it on its own. **agent** marks one an agent starts when the work reaches it.
+**Justin** marks a skill that starts only on his word: no agent starts it on its own. All but `/oneezy:git` are user-only in the harness too; an agent loads `/oneezy:git` itself as soon as his message asks for its job, wherever the ask sits in it. **agent** marks one an agent starts when the work reaches it.
 
 | Skill | Starts | Reach for it when |
 |---|---|---|

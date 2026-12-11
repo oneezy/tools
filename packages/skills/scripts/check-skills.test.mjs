@@ -114,6 +114,13 @@ test("an oneezy skill has a row in /oneezy:ask naming who starts it, and its plu
   });
   const rows = ["| `/oneezy:a` | agent | a |", "| `/oneezy:b` | Justin | b |", "| `/oneezy:c` | agent | c |"];
   withLibrary(library(router(...rows), "Justin's own skills: a, ask, b, c."), (repo) => assert.deepEqual(routerProblems(repo), []));
+  const onHisWord = { "skills/oneezy/c/SKILL.md": `${skill()}\n**Justin starts it.** Run this skill only when his own message asks for its job.\n` };
+  withLibrary({ ...library(router(...rows), "Justin's own skills: a, ask, b, c."), ...onHisWord }, (repo) =>
+    assert.deepEqual(routerProblems(repo), ["skills/oneezy/ask/SKILL.md: `/oneezy:c` is started by Justin, not agent"]),
+  );
+  withLibrary({ ...library(router(rows[0], rows[1], "| `/oneezy:c` | Justin | c |"), "Justin's own skills: a, ask, b, c."), ...onHisWord }, (repo) =>
+    assert.deepEqual(routerProblems(repo), []),
+  );
   withLibrary(library(router(rows[0], "| `/oneezy:b` | agent | b |"), "Justin's own skills: a, b, c."), (repo) =>
     assert.deepEqual(routerProblems(repo), [
       "skills-sync.json: the oneezy plugin's description does not name ask",
