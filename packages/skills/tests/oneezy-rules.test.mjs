@@ -106,7 +106,7 @@ test("the play group is retired: dev is the playground and a plugin of its own, 
           );
 });
 
-test("the Session start text loads only Oneezy Agents, by plugin and skill in every harness, and still finds it under a plugin from before the rename", () => {
+test("the Session start text only loads Oneezy Agents, one line per harness, and still finds it under a plugin from before the rename", () => {
   const page = read("docs/session-start.md");
   const block = page.slice(page.indexOf("```md\n") + 6, page.lastIndexOf("```"));
   const at = (text) => {
@@ -114,11 +114,13 @@ test("the Session start text loads only Oneezy Agents, by plugin and skill in ev
     return block.indexOf(text);
   };
   assert.ok(at("If you are Claude") < at("Else if you are ChatGPT") && at("Else if you are ChatGPT") < at("Else if you are Codex"));
-  assert.ok(at("Else if you are Codex") < at("If that call doesn't resolve"));
-  for (const call of ["`oneezy:agents`", "`/oneezy:agents`", "`@Oneezy`", "`$oneezy:agents`", "`skills/agents/SKILL.md`"]) at(call);
-  assert.ok(at("whose name ends in `agents`") < at("`skills/agents/SKILL.md`"), "an older plugin's skill is tried before the files");
+  assert.ok(at("Else if you are Codex") < at("Else: load the `agents` skill of the `oneezy` plugin") && at("Else: load the `agents` skill") < at("If it doesn't load"));
+  for (const call of ["the Skill tool with `oneezy:agents`", "`@Oneezy` and use its `agents` skill", "`$oneezy:agents`"]) at(call);
+  at("load the `oneezy` skill whose name ends in `agents`. If that fails too, tell me in one line.");
   at('"reload my instructions" or "reload my agents", run Oneezy Agents again, once');
+  assert.equal(block.match(/^\d+\. /gm).length, 5, "five lines: one per harness, and one for a skill that does not load");
   assert.doesNotMatch(block, /play-agents|Play Agents|skills:dev|oneezy-agents|bare name/);
+  assert.doesNotMatch(block, /Google Doc|snapshot|SKILL\.md|cloud|local|\.claude|\.agents/, "the skill owns where the rules live and how they load");
 });
 
 test("the autopilot branch is named by oneezy:naming alone (oneezy/tools#219)", () => {
