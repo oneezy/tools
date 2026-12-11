@@ -141,6 +141,12 @@ export function referenceProblems(repo = root) {
 
 export const userOnly = (dir) => /^disable-model-invocation:[ \t]*true[ \t]*$/m.test(frontmatter(dir));
 
+/**
+ * Justin starts a skill when the harness keeps agents off it (user-only), or when the skill's own text opens that rule:
+ * an agent loads `/oneezy:git` itself, wherever his words ask for its job, and never on its own judgment (ADR-0032).
+ */
+export const justinStarts = (dir) => userOnly(dir) || /^\*\*Justin starts it\.\*\*/m.test(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"));
+
 /** Codex reads `agents/openai.yaml`, Claude the frontmatter: both let an agent start the skill, or neither does. */
 export function invocationProblems(repo = root) {
   return authoredSkills(repo).flatMap(({ dir }) => {
@@ -174,7 +180,7 @@ export function routerProblems(repo = root) {
         errors.push(`skills-sync.json: the ${plugin} plugin's description does not name ${name}`);
       if (name === ROUTER.name) return errors;
       const call = `${plugin}:${name}`;
-      const starter = userOnly(dir) ? "Justin" : "agent";
+      const starter = justinStarts(dir) ? "Justin" : "agent";
       if (!rows.has(call)) errors.push(`${ROUTER_FILE}: no row for \`/${call}\`; add one so /${plugin}:${ROUTER.name} can route to it`);
       else if (rows.get(call) !== starter) errors.push(`${ROUTER_FILE}: \`/${call}\` is started by ${starter}, not ${rows.get(call)}`);
       return errors;

@@ -138,10 +138,25 @@ test("Justin's rules land work on the integration branch, next where origin has 
 });
 
 test("skills only Justin starts stay user-only in every harness", () => {
-  for (const name of ["ask", "apps", "bots", "git", "remote", "tasks"]) {
+  for (const name of ["ask", "apps", "bots", "remote", "tasks"]) {
     assert.match(read(`skills/oneezy/${name}/SKILL.md`), /^disable-model-invocation: true$/m, name);
     assert.match(read(`skills/oneezy/${name}/agents/openai.yaml`), /allow_implicit_invocation: false/, name);
   }
+});
+
+test("/oneezy:git starts on Justin's word wherever it sits in his message: no harness switch, the rule is in its own text", () => {
+  const skill = read("skills/oneezy/git/SKILL.md");
+  assert.doesNotMatch(skill, /disable-model-invocation/);
+  assert.match(read("skills/oneezy/git/agents/openai.yaml"), /allow_implicit_invocation: true/);
+  assert.match(skill, /^description: "Run a git or GitHub job on Justin's word,.* Never on an agent's own judgment\."$/m);
+  assert.match(skill, /^\*\*Justin starts it\.\*\* Run this skill only when Justin's own message in this conversation asks for its job, or under an autopilot grant\./m);
+  assert.match(skill, /`\/oneezy:git merge release` as the third item of a list starts a release, and so do plain words for the same job/);
+  assert.match(skill, /never ask him to type the line again by itself/);
+  assert.match(skill, /Nothing else starts it: not your own judgment that a branch is ready/);
+  assert.match(read("skills/oneezy/ask/SKILL.md"), /^\| `\/oneezy:git` \| Justin \|/m);
+  const rules = read("skills/oneezy/agents/references/AGENTS-GLOBAL.md");
+  assert.match(rules, /^6\.3 \*\*Named skill\*\*: when Justin names a skill, run it\. His naming it counts wherever it sits in his message/m);
+  assert.match(rules, /^6\.3\.1\.1 .*never ask him to type the line again by itself\.$/m);
 });
 
 test("/oneezy:ask routes and hands over: a help question starts nothing, and Matt's and pstack's skills go to their own routers", () => {
