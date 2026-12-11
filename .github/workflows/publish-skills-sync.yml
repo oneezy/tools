@@ -12,13 +12,13 @@
 # push to main then holds, so the publish skips `prepublishOnly` (--ignore-scripts) and does not run the suite again.
 # A pull request into dev builds and guards only: automerge.yml runs the suite there.
 #
-# The guard (ADR-0008 in packages/skills): every machine runs `@oneezy/skills-sync@latest`, so a broken version on
+# The guard (ADR-0008 in packages/skills): every caller runs `@oneezy/skills-sync@latest`, so a broken version on
 # npm would reach all of them at once. Before publishing, the new build runs against the library it serves, in this
 # same checkout: packages/skills, built into the committed dist/ and root catalog. `refresh --frozen` installs the
 # lock, `build --check --root` and `check` prove that the committed plugins and generated files are what this version
-# builds, and `sync --plan` on an empty pretend machine, against the latest release of oneezy/tools on GitHub, proves
-# that a first machine sync plans without error (a plan writes nothing). A failing step fails the job under its own
-# name, and nothing publishes.
+# builds, and `link --plan` in an empty pretend project, with this checkout as its tools folder, proves that a first
+# link plans without error (a plan writes nothing). A failing step fails the job under its own name, and nothing
+# publishes.
 #
 # One-time setup on npmjs.com (works from a phone): @oneezy/skills-sync -> Settings -> Trusted Publisher ->
 # GitHub Actions, organization or user `oneezy`, repository `tools`, workflow filename `publish-skills-sync.yml`,
@@ -162,7 +162,7 @@ jobs:
       # The guard: packages/skills and the committed dist/ of this checkout, the library and plugins every release
       # carries. Read-only here; the frozen refresh writes only its gitignored working set (upstream/, .agents/skills/).
       # One command of the built CLI per step, so the step that fails names what broke. Library commands
-      # keep their flags across versions; a machine command accepts an old flag with a warning, so these keep working.
+      # keep their flags across versions, so these keep working.
       - name: Guard, refresh --frozen (the lock installs)
         if: steps.version.outputs.guard == 'true'
         run: node dist/src/cli.js refresh --frozen --repo "$LIBRARY"
@@ -175,23 +175,21 @@ jobs:
         if: steps.version.outputs.guard == 'true'
         run: node dist/src/cli.js check --repo "$LIBRARY" --root "$WORKSPACE"
 
-      # An empty pretend machine: a home under the runner's temp folder with bare .claude and .codex folders and no
-      # claude or codex CLI on PATH, like a fresh PC. The machine sync reads the latest release of oneezy/tools on
-      # GitHub (the token keeps it off the anonymous rate limit) and --plan prints what a first sync would do, writing
-      # nothing; the sync needs no library and keeps nothing on the machine. HOME is for the tool, USERPROFILE for Node
-      # on Windows, the two config folders for the harness table. The CLI runs on the real node binary, as the tests do
-      # (process.execPath): a version manager's node shim would look for its runtime under the pretend home. A conflict
-      # in the plan (GitHub unreachable, a bad release) exits 1, as for a user.
-      - name: Guard, sync --plan on an empty machine
+      # An empty pretend project in the runner's temp folder, with one plugin on and this checkout as its tools folder
+      # (ADR-0030 in packages/skills). `link --plan` prints the links, the settings file and the git exclude block a
+      # first link would write, and writes nothing. A project command runs the tools folder's own build, so the plan
+      # comes from the files the Build step wrote. A plan with no link in it fails: the tool found no tools folder.
+      - name: Guard, link --plan in an empty project
         if: steps.version.outputs.guard == 'true'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          machine="$RUNNER_TEMP/skills-sync-machine"
-          mkdir -p "$machine/.claude" "$machine/.codex"
-          node_bin="$(node -p 'process.execPath')"
-          HOME="$machine" USERPROFILE="$machine" CLAUDE_CONFIG_DIR="$machine/.claude" CODEX_HOME="$machine/.codex" \
-            "$node_bin" dist/src/cli.js sync --plan --json
+          cli="$PWD/dist/src/cli.js"
+          project="$RUNNER_TEMP/skills-sync-project"
+          mkdir -p "$project"
+          git init --quiet "$project"
+          printf '{ "on": ["oneezy"] }\n' > "$project/.skills-sync.json"
+          cd "$project"
+          ONEEZY_TOOLS="$GITHUB_WORKSPACE" node "$cli" link --plan --json | tee "$RUNNER_TEMP/skills-sync-plan.json"
+          grep -q '"kind": "link"' "$RUNNER_TEMP/skills-sync-plan.json"
 
       # dist/ is the Build step's; the promotion's `test` jobs ran the suite on these files
       - name: Publish

@@ -33,4 +33,4 @@ Skills Sync 0.22.0 installed the library on every machine: plugins into Codex an
 - The stale-skill-name warning no longer runs at session start; `/oneezy-migrate` and the `release-ready` check find stale names.
 - Codex lists every skill twice while a home-folder install is still present; the one-time cleanup ends that.
 - A linked project's lint, format and test tools may walk into the root `skills` view; `"view": false` in the list leaves it out.
-- `publish-skills-sync.yml` still calls `sync --plan` as a guard; it passes as a no-op until that step is removed.
+- `publish-skills-sync.yml` guards a version with `link --plan` in an empty project, in place of the old `sync --plan` step.

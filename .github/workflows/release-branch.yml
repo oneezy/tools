@@ -1,5 +1,5 @@
 # release-branch: deletes a release branch once its promotion pull request into main closes, merged or not.
-# /oneezy-git merge release promotes from release/<sha>, a branch cut at the dev commit it releases, so a merge into dev
+# /oneezy:git merge release promotes from release/<sha>, a branch cut at the dev commit it releases, so a merge into dev
 # during the release leaves the promotion's head and checks alone. Cloud agent sessions cannot delete a branch, so this
 # workflow does it.
 #
