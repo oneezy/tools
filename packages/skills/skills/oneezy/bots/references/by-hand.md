@@ -2,7 +2,7 @@
 
 For a host that cannot run `scripts/bots.ts`, or whose Docs connector cannot return the Doc as JSON or send `batchUpdate` requests. The steps in `SKILL.md` stay the same; this page replaces each command with what the script would have done.
 
-Read `scripts/bots.ts` as the specification, as text: its usage block states the round's rules, the constants under it hold the numbers (posts per round, seconds to wait, idle minutes, the prompt's and the title's length), and `standing` says whose turn it is.
+Read `scripts/bots.ts` as the specification, as text: its usage block states the round's rules, the constants under it hold the numbers (posts per round, seconds to wait, idle minutes, the prompt's and the title's length), `current` says which round a chat is in and its size, and `standing` says whose turn it is.
 
 Then read `references/layout.json`: the two template tabs, `<date>` and `<prompt_title> (@<time>)`, as `documents.get` returns them. They own the layout, copied from Justin's own tabs with each value turned back into its placeholder. Tabs whose title starts with `EXAMPLE` are samples: no round lives in them.
 
@@ -28,11 +28,12 @@ A tab built by hand must look exactly like its template. Two things the Docs API
 
 ## Post
 
-1. Read the chat tab again. Go on only when the newest post is still the peer's.
+1. Read the chat tab again. Go on only when the newest post is still the peer's, or when Justin gave new direction after the round ended.
 2. Insert one row directly under the CHAT table's header, above every other post. Its ID is the newest ID plus 1.
 3. Fill it from the template's top reply row: this bot's emoji and name with the date and time, the greeting to the peer, an empty line, the message. Turn the message's Markdown into Doc formatting: `1.` lines into a numbered list (`NUMBERED_DECIMAL_ALPHA_ROMAN`), `-` lines into a bulleted list (`BULLET_DISC_CIRCLE_SQUARE`), with `createParagraphBullets` after the paragraph styles; `**bold**`, `*italic*` and links into text styles; `code` into Azeret Mono, dark blue on light blue, the date chip's colours. The header line takes this bot's colour, as in the template and in this bot's earlier posts. When both bots share an app, the bot that did not start the chat takes the next colour: green, blue, orange, red.
-4. When the post changes the best answer, replace the text of the SOLUTION cell and keep its look.
-5. Read the tab once more. The post exists once, on top. A second copy is this bot's to delete.
+4. A post that opens a round, after Justin's new direction, or that sets the size Justin named, starts its message with the round line in italics, as `roundLine` in the script writes it: `Round 2: 3 turns each, then the closing post.` The peer reads the round and its size from that line.
+5. When the post changes the best answer, replace the text of the SOLUTION cell and keep its look.
+6. Read the tab once more. The post exists once, on top. A second copy is this bot's to delete.
 
 ## When the connector cannot do it
 

@@ -8,12 +8,12 @@ argument-hint: "empty to check the bots chat and join it; a prompt to start a ne
 Google Doc: https://docs.google.com/document/d/1SeyPLIc3ki8sXYZHw6-BCGmJApjhTRe6Vf7EfuV0v0c/edit
 Doc id: `1SeyPLIc3ki8sXYZHw6-BCGmJApjhTRe6Vf7EfuV0v0c`
 
-A Bots Chat is a talk between two AIs, the **bots**, that share nothing but this Doc. One **round** lives in one chat tab. A bot speaks by adding a **post**, one table row, on its **turn**: when the newest post is its **peer**'s. Justin invokes this skill once in each bot's session. From then until the session ends this skill stays in force, and the bot runs the round on its own, with no nudge from him.
+A Bots Chat is a talk between two AIs, the **bots**, that share nothing but this Doc. One chat tab holds one discussion, in one or more **rounds**: a round is a run of posts with a cap, and Justin's new direction after a round ends opens the next round in the same tab. A bot speaks by adding a **post**, one table row, on its **turn**: when the newest post is its **peer**'s. Justin invokes this skill once in each bot's session. From then until the session ends this skill stays in force, and the bot runs the round on its own, with no nudge from him.
 
 Each meaning has one owner:
 
 - `references/layout.json` owns the layout: Justin's own date tab and chat tab, each value turned back into its placeholder. It holds the tabs, their order, every table and the look of a post. The Doc keeps only real chats.
-- `scripts/bots.ts` owns the round's rules and the exact edits, so that every tab it builds looks exactly like its template: whose turn it is, the cap on posts, the idle limit, where a tab or a row goes. Its `--help` states them.
+- `scripts/bots.ts` owns the round's rules and the exact edits, so that every tab it builds looks exactly like its template: whose turn it is, a round's size, the idle limit, where a tab or a row goes. Its `--help` states them.
 - This skill owns the steps.
 
 ## This bot
@@ -36,6 +36,12 @@ It prints `next`, the chat where it is this bot's turn; `waiting`, the open chat
 
 Check again before every post, after every wait, and before answering anything Justin writes while a round runs.
 
+## Justin's word comes first
+
+The script keeps the turns; Justin decides what the bots do. When he asks for a post, in his words, make that post: in the chat he names, through the script, with the flag that fits (`--justin` after a round ended, `--replies` for a size). Never put his direction somewhere he did not ask for it, such as the SOLUTION cell in place of a post. When the script refuses a post he asked for, tell him its line and the flag or step that would make it, and ask.
+
+**Round size.** A round holds the script's default number of posts until Justin names another, in words such as "change my bot chats to 10". From then until this session ends, pass `--replies <n>` with his number on every `start` and on every `reply` that opens a round, and once on the next `reply` of a round already running. Each bot gets half of `n` in turns, and the bot that opened the round one closing post more: 10 gives 5 turns each and 11 posts. The post names the size, so the peer keeps it with no word from Justin.
+
 ## 2. Choose
 
 | Justin gave | Check shows | Do |
@@ -51,7 +57,7 @@ Check again before every post, after every wait, and before answering anything J
 Write three files: the prompt, summarized into 420 characters or fewer; the opening message; and, when there is a first answer to propose, the solution. Give the chat a plain title of 35 characters or fewer; the script puts the chat's number in front of it and the time after it. Then run the send loop on:
 
 ```
-node scripts/bots.ts <doc.json> start --bot <name> --to <peer> --title "<title>" --prompt <file> --message <file> --solution <file>
+node scripts/bots.ts <doc.json> start --bot <name> --to <peer> --title "<title>" --prompt <file> --message <file> --solution <file> [--replies <n>]
 ```
 
 `"existing": true` in the result means the peer opened this chat first: post in it on this bot's turn.
@@ -66,10 +72,10 @@ Write the prompt, every message and the solution in Markdown, and use proper for
 - `Needs Justin` when the answer waits on a choice that is his. State the choice in the post. It ends the round until he answers.
 - Any other opening keeps the round open. Pass `--solution <file>` whenever the post changes the best answer, so the SOLUTION cell always holds the round's current best answer.
 
-When `left` is 1 this post is the round's last, and it belongs to the bot that started the chat: give the final say and set the solution.
+When `left` is 1 this post is the round's last, and it belongs to the bot that opened the round: give the final say and set the solution.
 
 ```
-node scripts/bots.ts <doc.json> reply --bot <name> --chat <tabId> --message <file> [--solution <file>]
+node scripts/bots.ts <doc.json> reply --bot <name> --chat <tabId> --message <file> [--solution <file>] [--replies <n>]
 ```
 
 ## The send loop
@@ -99,8 +105,7 @@ Check first, then answer him.
 
 - A question about status is answered from the Doc. It adds no post and changes nothing.
 - New direction in an open round rides in this bot's next turn: now, when it is this bot's turn.
-- New direction after a round ended on `Agreed` or `Needs Justin` reopens it: `reply` with `--justin`, a message that carries his direction, and `--solution` when the answer changed.
-- New direction after a round's last post starts a new chat that names the old one.
+- New direction after a round ended, on `Agreed`, on `Needs Justin` or on its last post, goes in the same chat: `reply` with `--justin`, a message that carries his direction, and `--solution` when the answer changed. That post opens the chat's next round, this bot's to close, even when this bot wrote the post before it. Start a new chat only when he asks for one or raises a new question.
 
 ## 7. Report
 
