@@ -22,7 +22,7 @@ A chat sees the change when its plugins reload:
 - **Claude Code**: type `/reload-plugins` in the open chat, or start a new chat.
 - **Codex**: start a new chat.
 
-Third-party skills are not edited in place: change the selection or the adapt rules in `skills-sync.json`, or copy the skill into `skills/dev` to make it Justin's own.
+Every folder under `skills/` is editable, third-party plugins included. A third-party plugin's skills sit in `skills/<plugin>/` (`skills/matt`, `skills/pstack`): `refresh` restores them from the snapshots, a `.gitignore` of `*` keeps them out of git, and a save rebuilds that plugin while `pnpm dev` runs, so an edit there is a test. The next update of that source wipes every test edit and lists the files it wiped. To keep a change, copy the skill into `skills/dev`, or change the selection or the adapt rules in `skills-sync.json`. Any other folder under `skills/` is Justin's own and ships as a plugin of its own name, as `oneezy` and `dev` do; a third-party plugin comes in only through `skills-sync add`.
 
 ## What a linked project holds
 
@@ -30,10 +30,10 @@ The tools folder is linked like any other project, with every library plugin on 
 
 | Path | What it is |
 | --- | --- |
-| `.skills-sync.json` | the list: `on` (library plugins linked here), `off` (other account plugins switched off here), `view` (`false` leaves the `skills` folder out) |
+| `.agents/skills-sync.json` | the list: `on` (library plugins built and loaded here), `off` (other account plugins switched off here), `view` (`false` leaves the `skills` symlink out). A `.skills-sync.json` at the root from 1.0 moves here on the next link |
 | `.claude/skills/<plugin>` | one link per plugin that is on, to `dist/plugins/<plugin>`; Claude Code lists its skills as `<plugin>:<skill>` |
 | `.agents/skills/<plugin>` | the same link for Codex |
-| `skills/<group>` | a view: Justin's own groups link to their source, the other plugins to their built skills. Never made in the tools folder |
+| `skills` | one symlink to the tools folder's `packages/skills/skills`: every plugin's skills in one flat folder, all of them editable. Made in the tools folder too |
 | `.claude/settings.local.json` | `"<plugin>@synced": false` for each library plugin that is not on and each name under `off`, so the account's copy stays out of this project's chats |
 
 `skills-sync on <plugin>...` and `off <plugin>...` change the list and link again. `skills-sync unlink` takes everything out and keeps the list. A path the tool did not make is reported and left alone. `--plan` on any of them shows the changes and makes none.

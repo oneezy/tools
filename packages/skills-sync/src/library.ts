@@ -3,7 +3,7 @@ import path from "node:path";
 import { CONFIG_NAME, LOCAL_NAME } from "./config.js";
 import { isDir, isSkillDir, real } from "./fs.js";
 import { LOCK_NAME, readLock, type Lock } from "./lock.js";
-import { readConfig } from "./sources.js";
+import { groupsOf, readConfig, type Config } from "./sources.js";
 
 /** Names a harness must never see as a skill folder. */
 export const RESERVED = new Set(["synced", ".system"]);
@@ -11,17 +11,54 @@ export const RESERVED = new Set(["synced", ".system"]);
 export class Library {
   constructor(public root: string) {}
 
+  /**
+   * The skills folder: one folder per plugin. Justin's own (any folder he makes) are committed; a third-party plugin's
+   * folder holds the working set refresh writes for its source, hidden from git by the .gitignore refresh puts in it.
+   */
   get own(): string {
     return path.join(this.root, "skills");
   }
-  get agents(): string {
+  /** Where the working set was kept before it moved into the skills folder: refresh deletes what it finds there. */
+  get legacyWorkingSet(): string {
     return path.join(this.root, ".agents", "skills");
+  }
+  /**
+   * Per source id, the folder under skills/ its working copies go in: the id of the plugin that packages the source
+   * (the first by id when two do), else the source's own id.
+   */
+  workingFolders(config: Config | null = this.config()): Map<string, string> {
+    const out = new Map<string, string>();
+    if (!config) return out;
+    for (const id of Object.keys(config.sources).sort()) {
+      const plugin = Object.keys(config.plugins)
+        .sort()
+        .find((p) => config.plugins[p].source === id);
+      out.set(id, plugin ?? id);
+    }
+    return out;
+  }
+  /** The folder a source's working copies go in. */
+  workingDir(source: string, config: Config | null = this.config()): string {
+    return path.join(this.own, this.workingFolders(config).get(source) ?? source);
+  }
+  /** The folders under skills/ that are third-party: every source's working folder. Every other folder is Justin's. */
+  thirdParty(config: Config | null = this.config()): Set<string> {
+    return new Set(this.workingFolders(config).values());
+  }
+  /** The committed config; null when the library has none (or it does not parse: the commands that need it say so). */
+  config(): Config | null {
+    if (!this.hasConfig()) return null;
+    try {
+      return readConfig(this.configFile);
+    } catch {
+      return null;
+    }
   }
   /** A config library's lock: per source, the version, commit and skills refresh resolved; written by refresh. */
   get lockFile(): string {
     return path.join(this.root, LOCK_NAME);
   }
-  /** The committed config: the hand-edited declaration of third-party sources, selections, renames, pins, plugins. */
+  /** The committed config: the hand-edited declaration of third-party sources, selections, renames, plugins. */
   get configFile(): string {
     return path.join(this.root, CONFIG_NAME);
   }
@@ -60,6 +97,7 @@ export class Library {
   scanOwn(): OwnScan {
     const out: OwnScan = { skills: [], ignored: [] };
     if (!isDir(this.own)) return out;
+    const thirdParty = this.thirdParty();
     const taken = new Map<string, string>();
     const add = (name: string, dir: string, plugin: string | null) => {
       const first = taken.get(name);
@@ -74,6 +112,7 @@ export class Library {
       }
     };
     for (const n of folders(this.own)) {
+      if (thirdParty.has(n)) continue;
       const dir = path.join(this.own, n);
       if (isSkillDir(dir)) {
         add(n, dir, null);
@@ -93,14 +132,17 @@ export class Library {
     return out;
   }
 
-  /** name -> real folder, for every entry of .agents/skills that holds a SKILL.md */
+  /** name -> real folder, for every skill folder in a third-party plugin's folder under skills/ */
   workingSet(): Map<string, string> {
     const out = new Map<string, string>();
-    if (!isDir(this.agents)) return out;
-    for (const n of fs.readdirSync(this.agents).sort()) {
-      if (n.startsWith(".") || RESERVED.has(n)) continue;
-      const p = path.join(this.agents, n);
-      if (isSkillDir(p)) out.set(n, real(p));
+    for (const folder of [...this.thirdParty()].sort()) {
+      const dir = path.join(this.own, folder);
+      if (!isDir(dir)) continue;
+      for (const n of fs.readdirSync(dir).sort()) {
+        if (n.startsWith(".") || RESERVED.has(n) || out.has(n)) continue;
+        const p = path.join(dir, n);
+        if (isSkillDir(p)) out.set(n, real(p));
+      }
     }
     return out;
   }
@@ -113,6 +155,22 @@ export class Library {
       return null;
     }
   }
+}
+
+/**
+ * The config with a plugin for every folder of Justin's that no plugin takes yet: a folder he makes under skills/ is
+ * his and builds like oneezy and dev, a plugin named after the folder. A folder whose name a plugin already has (one
+ * that takes another group) gets none; check names it.
+ */
+export function libraryConfig(lib: Library, config: Config): Config {
+  const taken = new Set(Object.values(config.plugins).flatMap((p) => groupsOf(p)));
+  const added: Config["plugins"] = {};
+  for (const s of lib.scanOwn().skills) {
+    const g = s.plugin;
+    if (g === null || taken.has(g) || config.plugins[g] || added[g]) continue;
+    added[g] = { displayName: g, group: g };
+  }
+  return Object.keys(added).length ? { ...config, plugins: { ...config.plugins, ...added } } : config;
 }
 
 /** One own skill: its folder name (the skill name), its real folder, and the group it sits in. */

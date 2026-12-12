@@ -235,8 +235,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
             keep();
             continue;
           }
-          const explicit = (s: Selected) =>
-            !!prior?.skills?.[s.name] || !!src.rename?.[s.upstream] || !!src.pins?.[s.upstream];
+          const explicit = (s: Selected) => !!prior?.skills?.[s.name] || !!src.rename?.[s.upstream];
           sel = selection(src, listing).filter((s) => {
             const by = claims.get(s.name);
             if (!by || by === id || explicit(s)) return true;
@@ -247,8 +246,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           for (const s of sel) selected.add(s.name);
           wanted = sel.filter((s) => !opts.unavailable.includes(s.name));
           for (const [from, to] of Object.entries(src.rename ?? {}))
-            if (!listing.includes(from) && !src.pins?.[from] && !opts.unavailable.includes(to))
-              result.gone.push(`${id}:${to}`);
+            if (!listing.includes(from) && !opts.unavailable.includes(to)) result.gone.push(`${id}:${to}`);
         } else {
           const taken = new Set(sel.map((s) => s.upstream));
           result.unselected.push(...listing.filter((n) => !taken.has(n)).map((n) => `${id}:${n}`));
@@ -263,7 +261,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           result.unlocked.push(`${id}:${s.name}`);
           continue;
         }
-        const at: string = frozen ? l!.commit : (src.pins?.[s.upstream] ?? commit);
+        const at: string = frozen ? l!.commit : commit;
         const snap = l && l.commit === at ? path.join(snapDir, l.path) : null;
         if (snap && l!.hash && isSkillDir(snap) && skillHash(snap) === l!.hash) {
           here.push({
@@ -434,29 +432,51 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
           });
     }
 
+    const folders = lib.workingFolders(config);
+    const dirOf = (source: string) => path.join(lib.own, folders.get(source) ?? source);
     const taken = new Map<string, string>();
+    const kept = new Set<string>();
     for (const r of resolved.sort((a, b) => cmp(a.name, b.name) || cmp(a.source, b.source))) {
       const winner = taken.get(r.name);
       if (winner)
         report.add({
           kind: "conflict",
-          path: path.join(lib.agents, r.name),
+          path: path.join(dirOf(r.source), r.name),
           note: `${r.source} also selects ${r.upstream} as ${r.name}; ${winner} wins; rename one in skills-sync.json`,
         });
       else {
         taken.set(r.name, r.source);
+        kept.add(path.join(dirOf(r.source), r.name));
         wonSkillsBySource.set(r.source, { ...wonSkillsBySource.get(r.source), [r.name]: r.locked });
-        workingCopy(lib, r, own, report);
+        workingCopy(path.join(dirOf(r.source), r.name), r, own, report);
       }
     }
-    if (isDir(lib.agents)) {
-      for (const n of fs.readdirSync(lib.agents).sort(cmp)) {
-        const p = path.join(lib.agents, n);
-        if (n.startsWith(".") || RESERVED.has(n) || isLink(p) || !isSkillDir(p) || own.has(n) || selected.has(n))
+    // a copy no source selects any more goes; each third-party folder gets the .gitignore that keeps it out of git
+    for (const id of Object.keys(config.sources).sort(cmp)) {
+      const dir = dirOf(id);
+      if (isLink(dir)) continue;
+      if (isDir(dir) || [...kept].some((p) => path.dirname(p) === dir))
+        writeIfChanged(
+          report,
+          path.join(dir, ".gitignore"),
+          WORKING_IGNORE,
+          "keeps this third-party folder out of git",
+        );
+      if (!isDir(dir)) continue;
+      for (const n of fs.readdirSync(dir).sort(cmp)) {
+        const p = path.join(dir, n);
+        if (n.startsWith(".") || RESERVED.has(n) || isLink(p) || !isSkillDir(p) || kept.has(p) || selected.has(n))
           continue;
         report.add({ kind: "delete", path: p, note: "no longer selected in skills-sync.json" });
       }
     }
+    // the working set lived in .agents/skills before it moved into the skills folder: every copy left there goes
+    if (isDir(lib.legacyWorkingSet))
+      for (const n of fs.readdirSync(lib.legacyWorkingSet).sort(cmp)) {
+        const p = path.join(lib.legacyWorkingSet, n);
+        if (!isLink(p) && isSkillDir(p))
+          report.add({ kind: "delete", path: p, note: "the working set moved into skills/<plugin>/" });
+      }
 
     if (!opts.frozen) {
       for (const [id, skills] of wonSkillsBySource)
@@ -548,9 +568,14 @@ function aheadOf(
   return v.version === prior.version ? v.ahead : null;
 }
 
-/** The working-set copy of one resolved skill; skipped when its files already equal the snapshot's with the rename applied. */
-function workingCopy(lib: Library, r: Resolved, own: Set<string>, report: Report): void {
-  const dst = path.join(lib.agents, r.name);
+/** What refresh writes into each third-party folder under skills/: git sees nothing in it, this file included. */
+export const WORKING_IGNORE = "# written by skills-sync: a third-party plugin's working set, never committed\n*\n";
+
+/**
+ * The working-set copy of one resolved skill at `dst`; skipped when its files already equal the snapshot's with the
+ * rename applied. A copy that differs is replaced whole: test edits made there are wiped, and the note says which files.
+ */
+function workingCopy(dst: string, r: Resolved, own: Set<string>, report: Report): void {
   if (own.has(r.name)) {
     report.add({
       kind: "conflict",
@@ -567,12 +592,24 @@ function workingCopy(lib: Library, r: Resolved, own: Set<string>, report: Report
   const expected = folderFiles(r.dir);
   if (renamed)
     expected.set("SKILL.md", Buffer.from(withName(expected.get("SKILL.md")?.toString("utf8") ?? "", r.name)));
-  if (isDir(dst) && sameFiles(folderFiles(dst), expected)) {
+  const have = isDir(dst) ? folderFiles(dst) : null;
+  if (have && sameFiles(have, expected)) {
     report.add({ kind: "skip", path: dst, note: "ok" });
     return;
   }
+  // planned before anything is applied, so the snapshot on disk is still the one the copy was made from
+  let base = expected;
+  if (have && isSkillDir(r.snapshot)) {
+    base = folderFiles(r.snapshot);
+    if (renamed) base.set("SKILL.md", Buffer.from(withName(base.get("SKILL.md")?.toString("utf8") ?? "", r.name)));
+  }
+  const wiped = have ? editedFiles(have, base) : [];
+  const notes = [
+    ...(renamed ? [`renamed from ${r.upstream}`] : []),
+    ...(wiped.length ? [`test edits wiped: ${wiped.join(", ")}`] : []),
+  ];
   // the snapshot's copy action comes earlier in this report, so the snapshot exists by then
-  report.add({ kind: "copy", path: dst, target: r.snapshot, note: renamed ? `renamed from ${r.upstream}` : undefined });
+  report.add({ kind: "copy", path: dst, target: r.snapshot, note: notes.length ? notes.join("; ") : undefined });
   if (renamed)
     report.add({
       kind: "write",
@@ -645,6 +682,17 @@ function folderFiles(dir: string): Map<string, Buffer> {
   };
   walk(dir);
   return out;
+}
+
+/**
+ * The files of a working copy that differ from what it was copied from (the snapshot as the last refresh left it):
+ * edited, added or deleted by hand. A copy that only trails a newer upstream has none.
+ */
+function editedFiles(have: Map<string, Buffer>, base: Map<string, Buffer>): string[] {
+  const out: string[] = [];
+  for (const [f, bytes] of have) if (!base.get(f)?.equals(bytes)) out.push(f);
+  for (const f of base.keys()) if (!have.has(f)) out.push(f);
+  return out.sort(cmp);
 }
 
 function sameFiles(a: Map<string, Buffer>, b: Map<string, Buffer>): boolean {

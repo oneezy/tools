@@ -4,7 +4,7 @@ import YAML from "yaml";
 import { adaptProblems, type Adapt } from "./adapt.js";
 import { asBuilt, build, type Forbidden, type UnusedRule } from "./build.js";
 import { WORKSPACE_PLUGINS, type LayoutOptions } from "./layout.js";
-import { Library } from "./library.js";
+import { libraryConfig, Library } from "./library.js";
 import { LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
 import { snapshotLock } from "./refresh.js";
 import { shippedSchema, validate } from "./schema.js";
@@ -64,7 +64,7 @@ type AddProblem = (file: string, reason: string) => void;
  * first word of its name. Nothing is asked when generate.plugins is off.
  */
 function groupProblems(lib: Library, result: CheckResult, problem: AddProblem): void {
-  const config = readConfig(lib.configFile);
+  const config = libraryConfig(lib, readConfig(lib.configFile));
   if (!config.generate.plugins) return;
   const takers = new Map<string, string[]>();
   for (const [id, p] of Object.entries(config.plugins))

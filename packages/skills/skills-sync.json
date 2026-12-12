@@ -4,7 +4,7 @@
     "name": "skills",
     "owner": "oneezy",
     "homepage": "https://github.com/oneezy/tools",
-    "version": "0.62.1"
+    "version": "0.63.0"
   },
   "generate": {
     "skills": true,
@@ -56,9 +56,6 @@
         "writing-fragments",
         "writing-shape"
       ],
-      "pins": {
-        "writing-for-agents": "321658273cb1d20b76026717d027d505790106d4"
-      },
       "attribution": [
         "LICENSE",
         "README.md"
@@ -73,7 +70,6 @@
         "tdd": "pstack-tdd",
         "teach": "pstack-teach"
       },
-      "pins": {},
       "attribution": [
         "pstack/LICENSE",
         "pstack/README.md"
@@ -403,7 +399,7 @@
     },
     "matt": {
       "displayName": "Matt Pocock",
-      "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+      "description": "Matt Pocock's skills from mattpocock/skills, following main.",
       "source": "matt-pocock"
     },
     "pstack": {

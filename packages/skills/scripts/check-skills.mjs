@@ -11,6 +11,8 @@ const WINDOWS_ONLY = /\.(ps1|psm1|psd1|cmd|bat)$/i;
 
 const repoPath = (repo, file) => path.relative(repo, file).split(path.sep).join("/");
 
+const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
   return fs
@@ -19,13 +21,26 @@ function walk(dir) {
     .flatMap((entry) => (entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
 }
 
+/**
+ * The folders under skills/ that hold a third-party source's working set: the id of the plugin that ships the source,
+ * or the source id when no plugin does. Skills Sync restores them and they are never committed, so they are not
+ * Justin's authored skills.
+ */
+function thirdPartyFolders(repo) {
+  const config = readJson(path.join(repo, "skills-sync.json")) ?? {};
+  const plugins = Object.entries(config.plugins ?? {});
+  return new Set(Object.keys(config.sources ?? {}).map((source) => plugins.find(([, p]) => p.source === source)?.[0] ?? source));
+}
+
+/** Justin's own skills: every folder under skills/ but a third-party working set. */
 function authoredSkills(repo) {
   const skills = path.join(repo, "skills");
   if (!fs.existsSync(skills)) return [];
+  const theirs = thirdPartyFolders(repo);
   return fs
     .readdirSync(skills)
     .sort()
-    .filter((group) => fs.statSync(path.join(skills, group)).isDirectory())
+    .filter((group) => !theirs.has(group) && fs.statSync(path.join(skills, group)).isDirectory())
     .flatMap((group) =>
       fs
         .readdirSync(path.join(skills, group))
@@ -35,21 +50,20 @@ function authoredSkills(repo) {
     );
 }
 
-const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
-
 /**
  * Plugin id to the skill names it ships: a group plugin's skill folders, a source plugin's locked skills. In a library
- * with no config, each group and each locked source stands for a plugin of its own name.
+ * with no config, each locked source stands for a plugin of its own name; a folder no plugin takes is a plugin of its own.
  */
 function pluginSkills(repo) {
   const authored = authoredSkills(repo);
   const locked = readJson(path.join(repo, "skills-sync.lock.json"))?.sources ?? {};
-  const plugins =
-    readJson(path.join(repo, "skills-sync.json"))?.plugins ??
-    Object.fromEntries([
-      ...authored.map(({ group }) => [group, { group }]),
-      ...Object.keys(locked).map((source) => [source, { source }]),
-    ]);
+  const configured = readJson(path.join(repo, "skills-sync.json"))?.plugins;
+  const plugins = configured
+    ? { ...configured }
+    : Object.fromEntries(Object.keys(locked).map((source) => [source, { source }]));
+  // A folder no plugin takes is a plugin of its own name, as Skills Sync builds it.
+  const taken = new Set(Object.values(plugins).flatMap((p) => (p.group === undefined ? [] : [p.group].flat())));
+  for (const { group } of authored) if (!taken.has(group) && !(group in plugins)) plugins[group] = { group };
   const ships = new Map();
   for (const [id, plugin] of Object.entries(plugins)) {
     const groups = plugin.group === undefined ? [] : [plugin.group].flat();
@@ -185,18 +199,6 @@ export function routerProblems(repo = root) {
     });
 }
 
-/** Every group under skills/ ships in a plugin: a group no plugin in skills-sync.json takes ships nowhere, as skills/dev once did. */
-export function groupProblems(repo = root) {
-  const config = path.join(repo, "skills-sync.json");
-  if (!fs.existsSync(config)) return [];
-  const taken = new Set(
-    Object.values(JSON.parse(fs.readFileSync(config, "utf8")).plugins ?? {}).flatMap((p) => (p.group === undefined ? [] : [p.group].flat())),
-  );
-  return [...new Set(authoredSkills(repo).map((skill) => skill.group))]
-    .filter((group) => !taken.has(group))
-    .map((group) => `skills/${group}: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add it to a plugin's group`);
-}
-
 export function sizes(repo = root) {
   return authoredSkills(repo).map(({ group, name, dir }) => {
     const files = walk(dir);
@@ -217,7 +219,6 @@ export function problems(repo = root) {
     ...referenceProblems(repo),
     ...invocationProblems(repo),
     ...routerProblems(repo),
-    ...groupProblems(repo),
   ];
 }
 
@@ -231,7 +232,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       process.exitCode = 1;
     } else
       process.stdout.write(
-        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, skills missing from /oneezy:ask, or groups no plugin ships\n",
+        "Authored skills: no duplicate files, stray files, unknown skill names, angle brackets in descriptions, harnesses that disagree on who starts a skill, or skills missing from /oneezy:ask\n",
       );
   }
 }

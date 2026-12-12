@@ -326,7 +326,7 @@ test("the archives do not depend on the checkout's line endings: a clone git con
   const first = files("artifacts");
   assert.deepEqual([...first.keys()].sort(), [`oneezy-${version}.zip`, "releases.json", `up-${version}.zip`]);
   assert.equal(
-    fs.readFileSync(path.join(root, ".agents", "skills", "a", "windows.txt"), "utf8"),
+    fs.readFileSync(path.join(root, "skills", "up", "a", "windows.txt"), "utf8"),
     "upstream\r\nwith CRLF\r\n",
     "the working set is upstream's bytes",
   );

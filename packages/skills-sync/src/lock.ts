@@ -25,7 +25,7 @@ export interface LockedSkill {
   /** the skill folder relative to the source's repo root, / separators */
   path: string;
   hash: string;
-  /** only where a pin holds the skill at another commit than the source's */
+  /** only where the skill was fetched at another commit than the source's (a lock written while pins existed) */
   commit?: string;
 }
 

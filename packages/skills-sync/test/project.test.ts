@@ -10,6 +10,7 @@ import {
   linkProject,
   LIST_NAME,
   listText,
+  OLD_LIST_NAME,
   projectState,
   readList,
   settingsText,
@@ -65,17 +66,17 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
 const built = (id: string) => path.join(tools, "dist/plugins", id);
+const library = () => path.join(tools, "packages/skills/skills");
 
-test("a listed plugin gets one link for Claude Code, one for Codex and one in the skills folder; the rest are switched off", () => {
+test("a listed plugin gets one link for Claude Code and one for Codex, the skills symlink opens the whole library; the rest are switched off", () => {
   const report = linkProject(project, tools, list(["oneezy", "matt"], ["figma"]), { plan: false });
   assert.deepEqual(report.conflicts(), []);
   for (const id of ["oneezy", "matt"]) {
     assert.ok(pointsAt(path.join(project, ".claude/skills", id), built(id)), id);
     assert.ok(pointsAt(path.join(project, ".agents/skills", id), built(id)), id);
   }
-  // his own skills open as their source, so an edit there is an edit of the library; a third-party plugin as it was built
-  assert.ok(pointsAt(path.join(project, "skills/oneezy"), path.join(tools, "packages/skills/skills/oneezy")));
-  assert.ok(pointsAt(path.join(project, "skills/matt"), path.join(built("matt"), "skills")));
+  // every skill opens as its source, so an edit there is an edit of the library
+  assert.ok(pointsAt(path.join(project, "skills"), library()));
   assert.equal(fs.existsSync(path.join(project, ".claude/skills/dev")), false);
   assert.deepEqual(JSON.parse(read(path.join(project, ".claude/settings.local.json"))), {
     enabledPlugins: { "dev@synced": false, "figma@synced": false },
@@ -85,7 +86,7 @@ test("a listed plugin gets one link for Claude Code, one for Codex and one in th
     `/${LIST_NAME}`,
     "/.claude/skills/oneezy",
     "/.agents/skills/matt",
-    "/skills/oneezy",
+    "/skills",
     "/.claude/settings.local.json",
   ])
     assert.ok(exclude.split("\n").includes(entry), entry);
@@ -103,7 +104,7 @@ test("a plugin taken off the list loses its links and gets the off switch; one p
   linkProject(project, tools, list(["oneezy", "dev"]), { plan: false });
   assert.equal(fs.existsSync(path.join(project, ".claude/skills/matt")), false);
   assert.equal(fs.existsSync(path.join(project, ".agents/skills/matt")), false);
-  assert.equal(fs.existsSync(path.join(project, "skills/matt")), false);
+  assert.ok(pointsAt(path.join(project, "skills"), library()), "the skills symlink shows every plugin, on or off");
   assert.ok(pointsAt(path.join(project, ".claude/skills/dev"), built("dev")));
   assert.deepEqual(JSON.parse(read(path.join(project, ".claude/settings.local.json"))).enabledPlugins, {
     "matt@synced": false,
@@ -158,23 +159,42 @@ test("a name the library does not have, and a plugin that is not built, are prob
   assert.ok(pointsAt(path.join(project, ".claude/skills/oneezy"), built("oneezy")));
 });
 
-test("view false makes no skills folder; in the tools folder itself there is never one", () => {
+test("view false makes no skills symlink; the tools folder gets one too, to its own library", () => {
   linkProject(project, tools, list(["oneezy"], [], false), { plan: false });
   assert.equal(fs.existsSync(path.join(project, "skills")), false);
   fs.mkdirSync(path.join(tools, ".git", "info"), { recursive: true });
   const report = linkProject(tools, tools, list(["oneezy"]), { plan: false });
   assert.deepEqual(report.conflicts(), []);
-  assert.equal(fs.existsSync(path.join(tools, "skills")), false);
+  assert.ok(pointsAt(path.join(tools, "skills"), library()));
+  assert.ok(read(path.join(tools, ".git/info/exclude")).split("\n").includes("/skills"));
   assert.ok(pointsAt(path.join(tools, ".claude/skills/oneezy"), built("oneezy")));
 });
 
-test("a project's own skills folder keeps its files; only this tool's links come and go inside it", () => {
+test("a project's own skills folder is left alone and reported: only this tool's old links inside it go", () => {
   write(path.join(project, "skills/mine/SKILL.md"), skill("mine"));
-  linkProject(project, tools, list(["oneezy"]), { plan: false });
-  assert.ok(pointsAt(path.join(project, "skills/oneezy"), path.join(tools, "packages/skills/skills/oneezy")));
-  linkProject(project, tools, null, { plan: false });
+  makeLink(path.join(tools, "packages/skills/skills/oneezy"), path.join(project, "skills/oneezy"));
+  const report = linkProject(project, tools, list(["oneezy"]), { plan: false });
+  assert.deepEqual(
+    report.conflicts().map((a) => path.relative(project, a.path).replaceAll("\\", "/")),
+    ["skills"],
+  );
   assert.equal(read(path.join(project, "skills/mine/SKILL.md")), skill("mine"));
   assert.equal(fs.existsSync(path.join(project, "skills/oneezy")), false);
+});
+
+test("the old folder of per-plugin links becomes one skills symlink, and the old list file moves into .agents/", () => {
+  makeLink(path.join(tools, "packages/skills/skills/oneezy"), path.join(project, "skills/oneezy"));
+  makeLink(path.join(built("matt"), "skills"), path.join(project, "skills/matt"));
+  write(path.join(project, OLD_LIST_NAME), listText(list(["oneezy"])));
+  assert.deepEqual(readList(project), list(["oneezy"]), "the old list is read until it moves");
+  const report = linkProject(project, tools, readList(project), { plan: false });
+  assert.deepEqual(report.conflicts(), []);
+  assert.ok(pointsAt(path.join(project, "skills"), library()));
+  assert.equal(fs.existsSync(path.join(project, OLD_LIST_NAME)), false);
+  assert.equal(read(path.join(project, LIST_NAME)), listText(list(["oneezy"])));
+  const exclude = read(path.join(project, ".git/info/exclude")).split("\n");
+  assert.ok(exclude.includes(`/${LIST_NAME}`) && !exclude.includes(`/${OLD_LIST_NAME}`), exclude.join(","));
+  assert.deepEqual(linkProject(project, tools, readList(project), { plan: false }).changes(), [], "settled");
 });
 
 test("unlinking takes back the links, the off switches and the exclude lines, and keeps what was not this tool's", () => {

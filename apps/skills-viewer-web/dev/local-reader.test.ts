@@ -30,8 +30,8 @@ test("local libraries use configured ownership, including renamed dependencies a
       },
     }),
   );
-  write(root, ".agents/skills/pstack-tdd/SKILL.md", skill("pstack-tdd", "Pstack"));
-  write(root, ".agents/skills/tdd/SKILL.md", skill("tdd", "Matt"));
+  write(root, "skills/pstack/pstack-tdd/SKILL.md", skill("pstack-tdd", "Pstack"));
+  write(root, "skills/matt-pocock/tdd/SKILL.md", skill("tdd", "Matt"));
   write(root, "skills/lab/hi/SKILL.md", skill("hi", "Hi"));
   write(root, "skills/dev/experiment/SKILL.md", skill("experiment", "New group"));
   const read = createLocalReader(root);
