@@ -90,12 +90,9 @@ export interface Head {
 
 /** The Agent Plugins 1.0 schema the portable manifest declares. */
 export const PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
-/** What the ChatGPT interface and the Codex catalog say every package is; the hosts enumerate neither value in their docs. */
-/** The category every Codex catalog entry of the Library carries. */
+/** What the ChatGPT interface says every package is; the host does not enumerate the values in its docs. */
 export const CATEGORY = "Developer Tools";
 const CAPABILITIES = ["Interactive"];
-/** Legacy generated versions are checked against NOTICE during migration, never assigned to new packages. */
-const VERSION_RE = /^0\.(\d+)\.0\+([0-9a-f]{12,40})$/;
 
 /**
  * The trimmed stdout of a git command run in the library; null when it fails. Never a fetch: asking a partial clone
@@ -429,9 +426,9 @@ function resolvePackage(lib: Library, config: Config, id: string, where: string,
 function render(pkg: Package, config: Config, head: Head, ownCommit?: string | null): Map<string, Buffer> {
   const out = new Map<string, Buffer>();
   const text = (s: string) => Buffer.from(s, "utf8");
-  const { portable, legacy, claude } = manifests(pkg, config, head.version);
+  const { portable, codex, claude } = manifests(pkg, config, head.version);
   out.set("plugin.json", text(jsonText(portable)));
-  out.set(".codex-plugin/plugin.json", text(jsonText(legacy)));
+  out.set(".codex-plugin/plugin.json", text(jsonText(codex)));
   out.set(".claude-plugin/plugin.json", text(jsonText(claude)));
   if (pkg.license) out.set("LICENSE", pkg.license);
   out.set("NOTICE.md", text(notice(pkg, config, head, ownCommit)));
@@ -439,15 +436,21 @@ function render(pkg: Package, config: Config, head: Head, ownCommit?: string | n
   return out;
 }
 
+/** The repository the library lives in: owner/repo of a GitHub homepage, else owner/name, else the name. */
+function libraryRepo(lib: NonNullable<Config["library"]>): string | undefined {
+  const fromHomepage = lib.homepage ? githubSlug(lib.homepage) : null;
+  return fromHomepage ?? (lib.owner && lib.name ? `${lib.owner}/${lib.name}` : lib.name);
+}
+
 /**
- * The three manifests. The portable one is Agent Plugins 1.0 with the ChatGPT interface under extensions; the legacy
- * .codex-plugin one is its flat form; the Claude one carries no version, so Claude Code tracks the library's commits.
+ * The three manifests. The portable one is Agent Plugins 1.0 with the ChatGPT interface under extensions; the Codex
+ * one (.codex-plugin) is its flat form; the Claude one carries no version, so Claude Code tracks the library's commits.
  */
 function manifests(
   pkg: Package,
   config: Config,
   version: string | null,
-): { portable: Record<string, unknown>; legacy: Record<string, unknown>; claude: Record<string, unknown> } {
+): { portable: Record<string, unknown>; codex: Record<string, unknown>; claude: Record<string, unknown> } {
   const lib = config.library ?? {};
   const homepage = lib.homepage && /^https?:\/\//.test(lib.homepage) ? lib.homepage : undefined;
   const ownerUrl =
@@ -457,7 +460,7 @@ function manifests(
   const description =
     pkg.plugin.description ??
     (o.kind === "own"
-      ? `Skills from ${o.groups.map((g) => `skills/${g}`).join(", ")} of ${lib.owner ? `${lib.owner}/` : ""}${lib.name ?? path.basename(pkg.id)}.`
+      ? `Skills from ${o.groups.map((g) => `skills/${g}`).join(", ")} of ${libraryRepo(lib) ?? path.basename(pkg.id)}.`
       : `Skills from ${slug ?? o.src.repo}, following ${o.src.ref}.`);
   const author =
     o.kind === "own"
@@ -484,7 +487,7 @@ function manifests(
       ...common,
       extensions: { "com.openai": { interface: iface } },
     },
-    legacy: {
+    codex: {
       name: pkg.id,
       ...(version === null ? {} : { version }),
       ...common,
@@ -511,7 +514,7 @@ function manifests(
 function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | null): string {
   const lib = config.library ?? {};
   const o = pkg.origin;
-  const libraryName = lib.owner && lib.name ? `${lib.owner}/${lib.name}` : (lib.name ?? "the skills library");
+  const libraryName = libraryRepo(lib) ?? "the skills library";
   const commitLine =
     o.kind === "own" && ownCommit !== undefined
       ? ownCommit
@@ -560,14 +563,14 @@ function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | n
   ].join("\n");
 }
 
-/** The name both root catalogs give the Library's marketplace: <owner>-<name>, or the name alone without an owner. */
+/** The name the root catalog gives the Library's marketplace: <owner>-<name>, or the name alone without an owner. */
 export function marketplaceName(config: Config, lib: Library): string {
   const l = config.library ?? {};
   const name = l.name ?? path.basename(lib.root);
   return l.owner ? `${l.owner}-${name}` : name;
 }
 
-/** The root catalogs the layout names, file -> bytes: Claude Code's and Codex's, each entry pointing at the package of every plugin built. */
+/** The root catalog, file -> bytes: Claude Code's, each entry pointing at the package of every plugin built. */
 function catalogs(config: Config, lib: Library, layout: Layout, ids: string[]): Map<string, Buffer> {
   const l = config.library ?? {};
   const name = l.name ?? path.basename(lib.root);
@@ -579,21 +582,7 @@ function catalogs(config: Config, lib: Library, layout: Layout, ids: string[]): 
     description: `Plugins built from ${l.homepage ?? name} by @oneezy/skills-sync.`,
     plugins: ids.map((id) => compact({ name: id, source: layout.source(id), description: description(id) })),
   };
-  const codex = {
-    name: marketplace,
-    interface: { displayName: l.owner ? `${l.owner}/${name}` : name },
-    plugins: ids.map((id) =>
-      compact({
-        name: id,
-        source: layout.source(id),
-        description: description(id),
-        policy: { installation: "AVAILABLE", authentication: "ON_USE" },
-        category: CATEGORY,
-      }),
-    ),
-  };
-  const bodies = { claude, codex };
-  return new Map([...layout.catalogs].map(([n, file]) => [file, Buffer.from(jsonText(bodies[n]), "utf8")]));
+  return new Map([[layout.catalog, Buffer.from(jsonText(claude), "utf8")]]);
 }
 
 /**
@@ -679,7 +668,7 @@ function diskVersion(disk: Map<string, Buffer>): unknown {
 
 /**
  * Keep existing provenance when the inputs still render identically. Squashed and shallow checkouts need not hold
- * the recorded commit. Verify its date when available, and verify old generated hash suffixes during migration.
+ * the recorded commit. Verify its date when available.
  * The target version always remains authoritative; a value on disk never chooses or bumps it.
  */
 function priorHead(root: string, disk: Map<string, Buffer>, head: Head, own: boolean): Head {
@@ -688,8 +677,7 @@ function priorHead(root: string, disk: Map<string, Buffer>, head: Head, own: boo
   const v = typeof version === "string" ? plainVersion(version) : null;
   if (!v && version !== undefined) return head;
   const n = own ? /^- Commit: ([0-9a-f]{40}) \(([^)]+)\)$/m.exec(disk.get("NOTICE.md")?.toString("utf8") ?? "") : null;
-  const legacy = typeof version === "string" ? VERSION_RE.exec(version) : null;
-  if (own && (!n || (legacy && !n[1].startsWith(legacy[2])))) return head;
+  if (own && !n) return head;
   const held = n ? git(root, "rev-parse", "--verify", "--quiet", `${n[1]}^{commit}`) : null;
   if (held && n && isoDate(git(root, "log", "-1", "--format=%cI", held)) !== isoDate(n[2])) return head;
   return n ? { ...head, commit: n[1], date: n[2] } : head;

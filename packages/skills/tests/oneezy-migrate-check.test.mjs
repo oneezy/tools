@@ -158,7 +158,6 @@ test('built plugins and linked skills are generated from a source the check alre
   const repo = project({
     'skills/group/x/SKILL.md': 'Run /alpha-old.\n',
     'dist/plugins/alpha/skills/x/SKILL.md': 'Run /alpha-old.\n',
-    'dist/hermes/alpha/skills/x/SKILL.md': 'Run /alpha-old.\n',
     '.claude/skills/x/SKILL.md': 'Run /alpha-old.\n',
     'dist/notes.md': 'Run /alpha-old.\n',
   });

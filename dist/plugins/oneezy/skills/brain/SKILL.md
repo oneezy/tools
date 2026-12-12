@@ -23,7 +23,6 @@ Read through bounded native calls: spreadsheet metadata first, then exact ranges
 
 - Current tasks live only in the Inbox and Backlog tabs. The Personal and Work tabs are read-only views.
 - Context lives in canonical Docs. USER is the existing Communication preferences Doc, MEMORY is a compact index and SOUL is the tone resource. Load other context Docs when the task needs them.
-- GitHub issues in oneezy/brain, Spaces and Pages are history, never task state. Read them only for provenance, a conflict or an explicit historical request. The private References file `source-crosswalk.json` maps historical items to current IDs and Docs. For a historical GitHub read, run `scripts/brain.py --historical-read tree|agenda|find`; it refuses writes.
 - A local cache is allowed only as a deliberately prepared, dated, read-only export, refreshed before use.
 
 ## Choose the operation

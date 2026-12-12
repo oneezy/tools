@@ -15,7 +15,7 @@ let tmpDir: string;
 let up: Upstream;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 
 /**
  * Run the CLI against the temp library, home redirected into the temp folder, every harness override dropped. Its
@@ -135,7 +135,7 @@ beforeEach(() => {
   up.commit("one");
 });
 
-test("refresh snapshots the selected skills and the attribution file, writes .snapshot.json and skills-sync.lock.json with the recipe hashes and the commit, copies the working set; a second refresh is a no-op; there is no skills-lock.json or skills-sources-lock.json", () => {
+test("refresh snapshots the selected skills and the attribution file, writes .snapshot.json and skills-sync.lock.json with the recipe hashes and the commit, copies the working set; a second refresh is a no-op", () => {
   config({ up: source(up) });
   const r = cli("refresh", "--json");
   assert.equal(r.status, 0, r.stderr);
@@ -162,7 +162,6 @@ test("refresh snapshots the selected skills and the attribution file, writes .sn
     );
     assert.equal(lock.sources.up.skills[n].hash, recipeHash(path.join(snap, "skills", n)), `${n} snapshot matches`);
   }
-  assert.ok(!fs.existsSync(path.join(lib.root, "skills-sources-lock.json")), "one lock only");
   assert.deepEqual(
     fs.readdirSync(lib.root).sort(),
     [".agents", "skills", "skills-sync.json", "skills-sync.lock.json", "upstream"],
@@ -335,19 +334,10 @@ test("the config and the local file validate against the shipped schemas; the sk
     "both switches default to true",
   );
   assert.equal(cli("refresh", "--quiet").status, 0);
-  fs.writeFileSync(
-    lib.localFile,
-    JSON.stringify({
-      agents: ["claude-code", "codex"],
-      global: true,
-      mode: "link",
-      wsl: [],
-      links: "auto",
-      unavailable: [],
-    }) + "\n",
-  );
+  fs.writeFileSync(lib.localFile, JSON.stringify({ links: "auto", unavailable: [] }) + "\n");
   assert.deepEqual(validate(shippedSchema("skills-sync.local"), json(lib.localFile)), []);
-  assert.equal(cli("refresh", "--quiet").status, 0, "an old local file does not stop a refresh");
+  assert.deepEqual(validate(shippedSchema("skills-sync.local"), { agents: ["codex"] }), ["$.agents: not allowed"]);
+  assert.equal(cli("refresh", "--quiet").status, 0);
 
   const switched = { ...json(lib.configFile), generate: { skills: false, plugins: true } };
   fs.writeFileSync(lib.configFile, JSON.stringify(switched));
@@ -491,7 +481,7 @@ test("add <path to the upstream> writes the config entry (default branch, all sk
   assert.deepEqual(stagedClones(), [], "temp clones deleted");
 });
 
-test("remove <source> takes out what add put in and what build made of it: the config entry and its plugin, the lock entry, the snapshot, the working-set copies, the package, the catalog entries; an authored group, a plugin id, an unknown or ambiguous source and a plugin still referenced elsewhere are refused with nothing written; --plan writes nothing; check is clean after", () => {
+test("remove <source> takes out what add put in and what build made of it: the config entry and its plugin, the lock entry, the snapshot, the working-set copies, the package, the catalog entries; an authored group, a plugin id, and an unknown or ambiguous source are refused with nothing written; --plan writes nothing; check is clean after", () => {
   config(
     {},
     {
@@ -526,30 +516,6 @@ test("remove <source> takes out what add put in and what build made of it: the c
     assert.match(r.stderr, reason);
     assert.equal(r.stderr.trim().split("\n").length, 1, "one line");
   }
-  const held = json(lib.configFile);
-  fs.writeFileSync(
-    lib.configFile,
-    JSON.stringify(
-      {
-        ...held,
-        releases: {
-          up: {
-            plugin_id: "plugin_up",
-            release_id: "rel_1",
-            sha256: "a".repeat(64),
-            scope: "personal",
-            date: "2026-10-01",
-          },
-        },
-      },
-      null,
-      2,
-    ) + "\n",
-  );
-  const referenced = cli("remove", "up");
-  assert.equal(referenced.status, 1);
-  assert.match(referenced.stderr, /releases\.up records its upload/);
-  fs.writeFileSync(lib.configFile, was[0]);
   assert.deepEqual(before(), was, "nothing written by a refused remove");
 
   const plan = cli("remove", "up", "--plan", "--json");

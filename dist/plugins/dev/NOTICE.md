@@ -2,7 +2,7 @@
 
 `dev` is a plugin package built by @oneezy/skills-sync; its files are copies, not the place to edit.
 
-- Source: `skills/dev` of oneezy/skills (https://github.com/oneezy/tools)
+- Source: `skills/dev` of oneezy/tools (https://github.com/oneezy/tools)
 - Version: 0.62.1
 - License: no LICENSE file in the library
 - Skills: loop-1, loop-2, loop-3

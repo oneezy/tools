@@ -24,7 +24,7 @@ afterEach(() => {
 const fixture = () => JSON.parse(readFileSync(FIXTURE, 'utf8'));
 
 function bots(doc, command, flags = {}, files = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'oneezy-bots-'));
+  const dir = mkdtempSync(join(tmpdir(), 'bots-'));
   dirs.push(dir);
   writeFileSync(join(dir, 'doc.json'), JSON.stringify(doc));
   const args = [BOTS, join(dir, 'doc.json'), command, '--now', NOW];

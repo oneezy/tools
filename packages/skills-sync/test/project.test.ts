@@ -132,14 +132,14 @@ test("a folder or a link that is not this tool's is left alone and reported; the
   assert.ok(pointsAt(path.join(project, ".agents/skills/oneezy"), built("oneezy")));
 });
 
-test("the links an older version made, one per skill into the tools folder, are replaced by the plugin links", () => {
+test("a link into the tools folder that the list does not ask for is removed, and the plugin link made", () => {
   const old = path.join(tools, "packages/skills/skills/oneezy/agents");
-  makeLink(old, path.join(project, ".claude/skills/oneezy-agents"));
-  makeLink(path.join(tools, "packages/skills/skills/oneezy/gone"), path.join(project, ".agents/skills/oneezy-gone"));
+  makeLink(old, path.join(project, ".claude/skills/agents"));
+  makeLink(path.join(tools, "packages/skills/skills/oneezy/gone"), path.join(project, ".agents/skills/gone"));
   const report = linkProject(project, tools, list(["oneezy"]), { plan: false });
   assert.deepEqual(report.conflicts(), []);
-  assert.equal(isLink(path.join(project, ".claude/skills/oneezy-agents")), false);
-  assert.equal(isLink(path.join(project, ".agents/skills/oneezy-gone")), false);
+  assert.equal(isLink(path.join(project, ".claude/skills/agents")), false);
+  assert.equal(isLink(path.join(project, ".agents/skills/gone")), false);
   assert.ok(pointsAt(path.join(project, ".claude/skills/oneezy"), built("oneezy")));
 });
 

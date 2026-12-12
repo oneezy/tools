@@ -28,9 +28,9 @@ test("two frontmatter aliases never resolve by file order", () => {
   const graph = analyze(
     memoryFileSet(
       new Map([
-        ["skills/play/one/SKILL.md", skill("hi")],
-        ["skills/play/two/SKILL.md", skill("hi")],
-        ["skills/play/start/SKILL.md", skill("start", "Run /hi")],
+        ["skills/lab/one/SKILL.md", skill("hi")],
+        ["skills/lab/two/SKILL.md", skill("hi")],
+        ["skills/lab/start/SKILL.md", skill("start", "Run /hi")],
       ]),
     ),
   );
@@ -40,18 +40,18 @@ test("two frontmatter aliases never resolve by file order", () => {
 
 test("live library ownership keeps matching folder names separate and retains file paths", () => {
   const files = new Map([
-    ["skills/play/check/SKILL.md", skill("Check")],
+    ["skills/lab/check/SKILL.md", skill("Check")],
     ["skills/dev/check/SKILL.md", skill("check")],
-    ["skills/play/start/SKILL.md", skill("start", 'Use Skill tool "check" then "dev:check"')],
+    ["skills/lab/start/SKILL.md", skill("start", 'Use Skill tool "check" then "dev:check"')],
   ]);
   const graph = analyze(memoryFileSet(files), {
     skillLibraries: {
-      "skills/play/check": "play",
+      "skills/lab/check": "lab",
       "skills/dev/check": "dev",
-      "skills/play/start": "play",
+      "skills/lab/start": "lab",
     },
   });
   expect(graph.nodes).toHaveLength(3);
-  expect(graph.nodes.find((n) => n.id === "play:check")?.file).toBe("skills/play/check/SKILL.md");
-  expect(graph.edges.map((e) => e.target)).toEqual(["dev:check", "play:check"]);
+  expect(graph.nodes.find((n) => n.id === "lab:check")?.file).toBe("skills/lab/check/SKILL.md");
+  expect(graph.edges.map((e) => e.target)).toEqual(["dev:check", "lab:check"]);
 });

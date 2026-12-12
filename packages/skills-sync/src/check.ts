@@ -5,7 +5,7 @@ import { adaptProblems, type Adapt } from "./adapt.js";
 import { asBuilt, build, type Forbidden, type UnusedRule } from "./build.js";
 import { WORKSPACE_PLUGINS, type LayoutOptions } from "./layout.js";
 import { Library } from "./library.js";
-import { hasOldLock, LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
+import { LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
 import { snapshotLock } from "./refresh.js";
 import { shippedSchema, validate } from "./schema.js";
 import { cmp, groupsOf, readConfig } from "./sources.js";
@@ -166,16 +166,9 @@ export function unusedReason(u: UnusedRule): string {
 /**
  * The lock against the one a refresh would write from the snapshots as they are: an entry edited by hand, one no
  * source selects, a snapshot changed after the refresh. Without a snapshot there is nothing to compare with, so a
- * clone before its first refresh passes. A version 1 lock is one problem, and alone it is the only one: refresh
- * migrates it.
+ * clone before its first refresh passes.
  */
 function lockDrift(lib: Library, result: CheckResult, problem: AddProblem): void {
-  const old = hasOldLock(lib.root);
-  if (old) {
-    problem(lib.npxLockFile, `old lock format; refresh migrates it to ${LOCK_NAME}`);
-    result.fixes.push(`refresh migrates ${path.basename(lib.npxLockFile)}`);
-    if (!fs.existsSync(lib.lockFile)) return;
-  }
   const expected = snapshotLock(lib);
   if (!expected) return;
   const have = fs.existsSync(lib.lockFile) ? fs.readFileSync(lib.lockFile) : null;

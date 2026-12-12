@@ -1,16 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
-import { cmp, lockSource, selection, type Config, type LockEntry } from "./sources.js";
+import { cmp } from "./sources.js";
 
 export const LOCK_NAME = "skills-sync.lock.json";
-/** The npx skills lock: a lock-only library's record of what is installed, and the version 1 lock of a config library. */
-export const NPX_LOCK_NAME = "skills-lock.json";
 
 export interface Lock {
   version: 2;
   sources: Record<string, LockedSource>;
-  /** read from a version 1 lock: no source's version or date is known */
-  migrated?: true;
 }
 
 export interface LockedSource {
@@ -58,68 +54,9 @@ export function readLockFile(root: string): Lock | null {
   }
 }
 
-/** The entries of skills-lock.json, when there is one; {} when absent or unreadable. */
-export function npxLockEntries(root: string): Record<string, LockEntry> {
-  try {
-    return (
-      (JSON.parse(fs.readFileSync(path.join(root, NPX_LOCK_NAME), "utf8")) as { skills?: Record<string, LockEntry> })
-        .skills ?? {}
-    );
-  } catch {
-    return {};
-  }
-}
-
-/**
- * Whether skills-lock.json is a version 1 lock skills-sync wrote: it parses, has at least one entry, and every entry
- * carries the commit it was taken at, which npx skills never writes. An npx skills lock of its own (one without commits,
- * or with no skills), or a file that does not parse (a merge left conflict markers in it), is never migrated or removed.
- */
-export function hasOldLock(root: string): boolean {
-  let entries: unknown;
-  try {
-    entries = (JSON.parse(fs.readFileSync(path.join(root, NPX_LOCK_NAME), "utf8")) as { skills?: unknown })?.skills;
-  } catch {
-    return false;
-  }
-  if (!entries || typeof entries !== "object") return false;
-  const all = Object.values(entries as Record<string, LockEntry>);
-  return all.length > 0 && all.every((e) => typeof e?.commit === "string");
-}
-
-/** The lock of a config library: the version 2 file, else a version 1 lock read as version 2 in memory, else null. */
-export function readLock(root: string, config: Config): Lock | null {
-  const v2 = readLockFile(root);
-  if (v2) return v2;
-  return hasOldLock(root) ? fromV1(npxLockEntries(root), config) : null;
-}
-
-/**
- * Version 1 entries grouped by the config source each belongs to (an entry counts for a source when it names that
- * source's repo). The source's commit is an unpinned skill's, else any skill's; version and date are not known.
- */
-export function fromV1(entries: Record<string, LockEntry>, config: Config): Lock {
-  const sources: Record<string, LockedSource> = {};
-  for (const id of Object.keys(config.sources).sort(cmp)) {
-    const src = config.sources[id];
-    const held = Object.values(entries)
-      .filter((e) => e.source === lockSource(src) && e.skillPath)
-      .map((e) => path.posix.basename(path.posix.dirname(e.skillPath!)));
-    const mine = selection(src, held)
-      .map((s) => [s, entries[s.name]] as const)
-      .filter(([, e]) => e && e.source === lockSource(src) && e.commit && e.skillPath);
-    if (!mine.length) continue;
-    const commit = (mine.find(([s]) => !src.pins?.[s.upstream]) ?? mine[0])[1].commit!;
-    const skills: Record<string, LockedSkill> = {};
-    for (const [s, e] of mine)
-      skills[s.name] = {
-        path: path.posix.dirname(e.skillPath!),
-        hash: e.computedHash ?? "",
-        ...(e.commit !== commit ? { commit: e.commit } : {}),
-      };
-    sources[id] = { repo: src.repo, ref: src.ref, version: null, commit, date: "", skills };
-  }
-  return { version: 2, sources, migrated: true };
+/** The lock of a config library, or null when there is none. */
+export function readLock(root: string): Lock | null {
+  return readLockFile(root);
 }
 
 /** A source's entry in the lock, which counts only while it names the repo the config gives the source. */
