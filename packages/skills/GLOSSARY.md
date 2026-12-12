@@ -27,7 +27,7 @@ The words this library uses, one meaning each. Implementation lives in the tool'
 - **Wrapper**: the `oneezy:skills` skill and its scripts, the way an agent runs the tool.
 - **Manual step**: something only a person can do (switch an account plugin on at claude.ai, type `/reload-plugins`, bring the ChatGPT **account copies** up to the release). The `oneezy:skills` skill ends by naming the ones a run left open.
 - **Invocation**: how a chat calls a skill: `plugin:skill` everywhere, written `/<plugin>:<skill>` in Claude Code and `$<plugin>:<skill>` in Codex. An agent never fetches a `SKILL.md` to run instead.
-- **Rendering opt-in**: a key in the config (`renderings.hermes`) that switches on generator output a tool change added. Justin's library opts into none.
+- **Opt-in key**: a key in the config that switches on generator output a tool change added, such as `adapt` on a source; without it the build is byte for byte what it was.
 - **Plugin**: a package of skills a harness installs as one unit, namespaced by its id (`/oneezy:brain`). The library builds one per plugin in the config (taking its groups, or its source) into `dist/plugins/<id>/`, committed at the repo root.
 - **Form**: how a harness gets the skills. There is one, the **plugin form**: an **account plugin** in the cloud, a **plugin link** in a linked project on the PC.
 - **Account plugin**: a plugin switched on in Justin's claude.ai account. Claude Code receives it as `<id>@synced`, on his PC and in the cloud; a linked project switches the ones not on its list off for itself.

@@ -106,8 +106,6 @@ A library with a config gets its third-party skills through `refresh` (see [Thir
 
 A folder directly under `skills/` that holds `SKILL.md` is a flat own skill. One without `SKILL.md` is a **group**: its children are own skills, packaged in the plugin whose `group` in the config names it (the oneezy library's `oneezy` and `dev` groups are each a plugin of that name; see [Plugins and catalogs](#plugins-and-catalogs)). A skill is known by its folder name alone, so `skills/oneezy/status` is `status`, exactly as `skills/status` would be; its plugin's id goes in front where a harness lists it (`oneezy:status`). One name ships once in a library, whatever its group or source. Groups do not nest: a `SKILL.md` two levels below a group, or a second skill with a name already taken, is reported by `check` and never packaged.
 
-A group named `play` keeps the playground convention: it is packaged, cataloged and linked exactly like any other group, and every skill in it is named `play-<name>` (`skills/play/play-<name>`, used as `/play-<name>`), so it never clashes with a skill from a source; `check` fails on one that is not. The oneezy library has no `play` group: its playground is `dev` (ADR-0026 in `packages/skills/docs/adr`). Other groups' skill names are not held to a prefix.
-
 Everything else in it is generated and should be gitignored:
 
 | path | holds |
@@ -116,7 +114,7 @@ Everything else in it is generated and should be gitignored:
 | `.agents/skills/<name>` | the working set: one copy per third-party skill (from its snapshot, with its rename applied), which `build` packages. |
 | `artifacts/` | the upload archives `build --artifacts` writes: one ZIP per plugin, `releases.json`, and a `<id>.changes.md` note when one is due (see [Artifacts](#artifacts)) |
 
-`oneezy/skills` is one such library, built and released from `packages/skills` in `oneezy/tools`; `/plugin marketplace add oneezy/tools` and `codex plugin marketplace add oneezy/tools` offer its plugins (see [Plugins and catalogs](#plugins-and-catalogs)), and a project on the PC links them straight from the tools folder (see [Projects](#projects)).
+Justin's library is one such library: `packages/skills` in `oneezy/tools`, built and released from there; claude.ai and the Claude Code `/plugin marketplace add oneezy/tools` offer its plugins (see [Plugins and catalogs](#plugins-and-catalogs)), and a project on the PC links them straight from the tools folder (see [Projects](#projects)).
 
 ## Third-party sources
 
@@ -125,9 +123,8 @@ Third-party skills come from **sources** declared in `skills-sync.json`. The con
 ```jsonc
 {
   "version": 1,
-  "library": { "name": "skills", "owner": "oneezy", "homepage": "https://github.com/oneezy/skills" },
+  "library": { "name": "skills", "owner": "oneezy", "homepage": "https://github.com/oneezy/tools" },
   "generate": { "skills": true, "plugins": true },   // the two forms, each behind a switch; both true when absent (read by build)
-  "renderings": { "hermes": "dist/hermes" },         // opt-in: the Hermes rendering of every package, at that folder (read by build)
   "sources": {
     "matt-pocock": {
       "repo": "mattpocock/skills",          // owner/repo, a git URL, or a local path
@@ -248,7 +245,6 @@ plugins/<id>/
 
 Every copied `SKILL.md` gains `metadata.internal: true` in its frontmatter (into an existing `metadata:` map, or a new one at the end; nothing else in it changes). `npx skills` skips a skill so marked, so a consumer of the library installs and updates each own skill from `skills/` exactly once rather than finding it twice; `INSTALL_INTERNAL_SKILLS=1` re-exposes the copies. `build --check` compares after that transform.
 
-Hermes rejects that flag: its portable plugin loader takes a skill's `metadata` only as a map of strings, and skips the skill otherwise. So, for a library that opts in with `"renderings": { "hermes": "dist/hermes" }` in `skills-sync.json`, `build --plugins` also writes a **Hermes rendering** of each package at `dist/hermes/<id>/` (the folder the key names; Justin's library does not opt in, and no command installs from it): the same `plugin.json`, `LICENSE`, `NOTICE.md` and skill folders, without the `.claude-plugin/` and `.codex-plugin/` manifests, each skill's root `SKILL.md` with `name` set to its folder and `metadata` cut to its string entries (`internal`, nested maps, lists, numbers and booleans go; an empty map goes). Every other file is byte for byte the package's, so the release's sha256 of `NOTICE.md` tells whether an installed Hermes copy is the release's package. `hermes plugins install <owner>/<repo>/dist/hermes/<id>` installs it (the machine sync does, at the release commit), and the NOTICE names that repository: the one `library.homepage` points at when it is a GitHub repository (`https://github.com/oneezy/tools` gives `oneezy/tools/dist/hermes/<id>`), else the library's `owner` and `name`; Hermes lists its skills as `agent-plugin-<id>-<hash>:<skill>`. A skill Hermes would still skip (a description over 1024 characters, a folder name that is not a lowercase hyphenated name) is a note; the copy is written all the same so its siblings load. The rendering is reconciled like the package: `build --check` lists a hand-edited or stale copy as drift, a link inside is a conflict, and a package that is no longer in the config loses its rendering with it. Without the key, `build`, `build --check` and `check` are byte for byte what they were, NOTICE.md included: a new output ships behind a library opt-in, so the publish guard (this build's `--check` against the library's main, ADR-0008) stays strict until the library takes it. The order is fixed by the validator: a tool version that knows an opt-in key must be on npm before the key lands in the library, because an older tool refuses an unknown key (`skills-sync.json is not a valid config: $.renderings: not allowed`) and the library's CI, which runs the npm release, stops at `refresh --frozen` until then. `npx skills add` never lists `dist/`, and release.json does not record the rendering: the package's `files` are what it verifies.
 
 The version in `plugin.json` and `.codex-plugin/plugin.json` comes from the package's owner. A third-party plugin uses its source's locked upstream version, with a leading `v` and build metadata removed. A source with no published semantic version stays unversioned: the manifests omit `version`, the archive uses `-unversioned.zip`, and the release record stores `null`. A build never fabricates an upstream version.
 
@@ -279,18 +275,17 @@ Claude Code, claude.ai and Codex read a marketplace catalog at the root of a rep
 ```
 <workspace>/
   dist/plugins/<id>/                the packages, file for file what plugins/<id>/ holds in a library on its own
-  dist/hermes/<id>/                 the Hermes rendering: renderings.hermes, resolved against the workspace
   .claude-plugin/marketplace.json   the Claude Code catalog, each entry's source ./dist/plugins/<id>
   .agents/plugins/marketplace.json  the Codex catalog, the same sources; only when --catalog names codex
 ```
 
 `--catalog claude`, `--catalog codex` or `--catalog claude,codex` picks the catalogs `--catalogs` writes and checks: both by default, Claude Code's alone with `--root`. A catalog not picked is left as it is. The marketplace name stays `<owner>-<name>`.
 
-An own package's `NOTICE.md` there carries no `- Commit:` line: the built files are committed in the same repository as their source, where that line would differ between every two open branches and name a commit nobody has after a squash merge. Every other byte is the standalone build's, so the same inputs build the same files at any HEAD, and two branches that change different skills change no file in common. A third-party package keeps its `- Commit:` line; it comes from the lock. `build --check --root <workspace>` checks that layout and lists drift relative to the workspace. `--root` must be a folder that holds the library, and `skills-sync.json` holds no setting for it, so a copy of the library at a repository's own root (the release mirror) builds as before.
+An own package's `NOTICE.md` there carries no `- Commit:` line: the built files are committed in the same repository as their source, where that line would differ between every two open branches and name a commit nobody has after a squash merge. Every other byte is the standalone build's, so the same inputs build the same files at any HEAD, and two branches that change different skills change no file in common. A third-party package keeps its `- Commit:` line; it comes from the lock. `build --check --root <workspace>` checks that layout and lists drift relative to the workspace. `--root` must be a folder that holds the library, and `skills-sync.json` holds no setting for it, so a library at a repository's own root builds as before.
 
 ## Branches
 
-`branches [owner/repo ...]` applies the branch rules (ADR-0013 in `oneezy/skills`) through GitHub REST, with the token from `GITHUB_TOKEN` or `GH_TOKEN`, to each repository named; with none, to every repository the token's user owns (archived ones left out; without a token that is exit 2). It needs no library and no tools folder. Per branch, in name order:
+`branches [owner/repo ...]` applies the branch rules (ADR-0013 in `packages/skills/docs/adr`) through GitHub REST, with the token from `GITHUB_TOKEN` or `GH_TOKEN`, to each repository named; with none, to every repository the token's user owns (archived ones left out; without a token that is exit 2). It needs no library and no tools folder. Per branch, in name order:
 
 - `main`, `dev`, `next`, the repository's default branch, any branch whose name ends in `-keep`, and any `research/` or `prototype/` branch are kept: never deleted, never the target of a request, merged or not. The names are exact: `Main`, `-Keep` or `Research/x` are other branches.
 - A branch that is the head or the base of an open pull request is left alone (deleting it would close or retarget the pull request; pull requests are never touched).
@@ -334,29 +329,11 @@ The config's optional `releases` section is that record (legacy: since ADR-0015 
 
 **`check`** answers one question: is what is committed consistent? It reads the library and nothing else (no network, no clone, nothing written, no harness folder), prints one line per problem as `<path>: <reason>`, and exits 1 when there is any; a clean library gets one summary line and exit 0. Run it before committing; CI runs it on every push. It is a command, never a git hook. `--json` gives `problems` as `path` and `reason` pairs, and `notes` the same way for what was passed over without failing (a declared group with no skill yet, a group no plugin takes; printed as `note: <path>: <reason>`); `--quiet` says nothing when the library is clean.
 
-1. **Frontmatter of every own skill** (`skills/<name>/SKILL.md` and `skills/<group>/<name>/SKILL.md`): `name` is the folder's name and a valid skill id (lowercase letters, digits and single hyphens, at most 64 characters), and `description` is present. A skill folder under `skills/play/` is named `play-<name>`; one that is not fails as `skills/play/notes: a skill in the play group is named play-<name>; rename the folder (and its frontmatter name) to play-notes`. Third-party skills are upstream's and are not checked. A second own skill of a name already taken (`skills/dev/x` beside `skills/oneezy/x`: the first by path wins) and a `SKILL.md` deeper than `skills/<group>/<name>/` are problems too, with the folder and why; nothing else reports them, and a plugin built from the group would carry the wrong one. A group two plugins take is a problem on the group (its skills would ship twice), and so is a skill in a group named other than its plugin without the `<group>-` prefix. A group no plugin takes ships nowhere: a note here, because the publish guard runs a new version against the library's `main`, and a failure in the library's own check (`pnpm --filter @oneezy/skills check`).
-2. **A `flow.yaml` beside an own `SKILL.md`**, when one exists (the oneezy library's skills have none, ADR-0022), against `schemas/flow.schema.json` and the rules a schema cannot say:
+1. **Frontmatter of every own skill** (`skills/<name>/SKILL.md` and `skills/<group>/<name>/SKILL.md`): `name` is the folder's name and a valid skill id (lowercase letters, digits and single hyphens, at most 64 characters), and `description` is present. Third-party skills are upstream's and are not checked. A second own skill of a name already taken (`skills/dev/x` beside `skills/oneezy/x`: the first by path wins) and a `SKILL.md` deeper than `skills/<group>/<name>/` are problems too, with the folder and why; nothing else reports them, and a plugin built from the group would carry the wrong one. A group two plugins take is a problem on the group (its skills would ship twice), and so is a skill in a group named other than its plugin without the `<group>-` prefix. A group no plugin takes ships nowhere: a note here, because the publish guard runs a new version against the library's `main`, and a failure in the library's own check (`pnpm --filter @oneezy/skills check`).
+2. **Forbidden terms** left in a package file after its source's `adapt` rules, one problem per line and term, and a note for every rule that matches nothing (see [Adapting a source](#third-party-sources)).
+3. **Generated-file drift.** The plugin form, by the same computation as `build --check`: every file a build would write or remove, and every package it cannot build (nothing when `generate.plugins` is false). And `skills-sync.lock.json`, against the lock a `refresh` would write from the snapshots under `upstream/` as they are: an entry edited by hand, an entry no source selects, a snapshot changed since; differences are named `source` (its version, commit or date) and `source:skill`. A config library that still has only the 0.4.0 `skills-lock.json` gets one problem, `old lock format; refresh migrates it`. A source `skills-sync.json` holds at a version the lock does not have it at (the hold was landed, the update was not run) gets one problem on `skills-sync.json`, `sources.<id>.version holds 1.2.0 but the lock has 1.3.1; run update <id>`. A library without snapshots (a clone before its first `refresh`) has nothing to compare the lock with, so CI runs `refresh --frozen` first. `artifacts/` is never drift. A `skills-sync.json` the schema refuses is reported rule by rule and nothing is computed from it. The summary line names the command that writes what drifted (`build --plugins --catalogs`, `refresh`).
 
-   | key | rule |
-   |---|---|
-   | `skill` | required; the folder's name |
-   | `purpose` | required text |
-   | `runtime` | a list of tools and connections |
-   | `refs[]` | `token`, `kind` (`skill`, `plugin`, `app`, `file`, `url`), `id`, `need` (`required`, `optional`, `conditional`, `example`, `mention`), optional `when` |
-   | `unresolved[]` | `token` and `note` |
-   | `agents.max` | an integer, 0 or more |
-   | `steps[]` | required, at least one; each has a unique `id` (lowercase letters, digits, hyphens) |
-   | step `after` | one step id or a list of them, each naming a step of this flow |
-   | step `parallel`, `join` | `parallel` lists at least two member ids and needs `join`, the id where they meet; all name steps of this flow |
-   | step `loop` | `until` required, `every` optional |
-   | step `outcome` | only the keys `done`, `fail`, `input` |
-   | step `does`, `if`, `returns`, `needs[]`, `calls` | free text; `needs` a list; `calls` names a `skill`, `plugin` or `app` |
-
-   Any other key is refused, so a typo is caught. A problem reads `skills/oneezy/x/flow.yaml: $.steps[2].after: no step has the id open-pr`.
-3. **Forbidden terms** left in a package file after its source's `adapt` rules, one problem per line and term, and a note for every rule that matches nothing (see [Adapting a source](#third-party-sources)).
-4. **Generated-file drift.** The plugin form, by the same computation as `build --check`: every file a build would write or remove, and every package it cannot build (nothing when `generate.plugins` is false). And `skills-sync.lock.json`, against the lock a `refresh` would write from the snapshots under `upstream/` as they are: an entry edited by hand, an entry no source selects, a snapshot changed since; differences are named `source` (its version, commit or date) and `source:skill`. A config library that still has only the 0.4.0 `skills-lock.json` gets one problem, `old lock format; refresh migrates it`. A source `skills-sync.json` holds at a version the lock does not have it at (the hold was landed, the update was not run) gets one problem on `skills-sync.json`, `sources.<id>.version holds 1.2.0 but the lock has 1.3.1; run update <id>`. A library without snapshots (a clone before its first `refresh`) has nothing to compare the lock with, so CI runs `refresh --frozen` first. `artifacts/` is never drift. A `skills-sync.json` the schema refuses is reported rule by rule and nothing is computed from it. The summary line names the command that writes what drifted (`build --plugins --catalogs`, `refresh`).
-
-A library without a config has no generated files to check; its frontmatter and flows still are.
+A library without a config has no generated files to check; its frontmatter still is.
 
 ## Rules it never breaks
 
@@ -365,7 +342,7 @@ A library without a config has no generated files to check; its frontmatter and 
 - In a cloud session or without a tools folder, a project command changes nothing.
 - `start`, `push` and `dev` never fail the session, push or task that runs them: exit 0.
 - `build` applies a source's `adapt` rules only to the Markdown and text files it copies into a package: never to a script, the snapshot, the working set or the lock, and with no model or network.
-- `build` writes only `plugins/<id>/` and the catalogs, inside the library (with `--root`, `dist/plugins/<id>/` and the catalogs `--catalog` picks, at the workspace root), plus a Hermes rendering where a library opts in and `artifacts/` when `--artifacts` asks; `build --check` and `check` write nothing at all. A package is rewritten only when its inputs changed. `build` never follows a link: one inside `plugins/<id>` is a conflict and the package is left alone.
+- `build` writes only `plugins/<id>/` and the catalogs, inside the library (with `--root`, `dist/plugins/<id>/` and the catalogs `--catalog` picks, at the workspace root), plus `artifacts/` when `--artifacts` asks; `build --check` and `check` write nothing at all. A package is rewritten only when its inputs changed. `build` never follows a link: one inside `plugins/<id>` is a conflict and the package is left alone.
 - `check` never touches the network and never clones a library to have one to check.
 - Third-party copies in `.agents/skills` of the library are written only by `refresh` (config library; `remove` deletes a removed source's) or by `npx skills` (legacy library).
 - `refresh`, `add` and `remove` touch nothing outside the library.
@@ -406,4 +383,4 @@ node dist/src/cli.js check --repo <library>      # a library command on a checko
 
 Publishing is not done by hand. Bump `version` here (and `VERSION` in `src/version.ts`), merge to `dev`, promote to `main`: `.github/workflows/publish-skills-sync.yml` publishes any version npm does not have yet, through npm trusted publishing (no token, no `npm login`, no 2FA prompt), with provenance. To retry, run that workflow from the Actions tab.
 
-The three JSON Schemas under `schemas/` ship with the package: `skills-sync.schema.json` for the config (sources, plugins, the `generate` switches, the `renderings` opt-in, the `releases` upload record), which `refresh`, `add`, `build` and `check` validate before doing anything; `skills-sync.local.schema.json` for a checkout's `skills-sync.local.json` (the library commands read its `unavailable` and `links` keys; older versions kept this machine's answers in it), validated on every read; and `flow.schema.json` for an own skill's `flow.yaml`, which `check` validates. The validator and the ZIP writer are in the tool; there is no dependency for either.
+The two JSON Schemas under `schemas/` ship with the package: `skills-sync.schema.json` for the config (sources, plugins, the `generate` switches, the `releases` upload record), which `refresh`, `add`, `build` and `check` validate before doing anything; `skills-sync.local.schema.json` for a checkout's `skills-sync.local.json` (the library commands read its `unavailable` and `links` keys; older versions kept this machine's answers in it), validated on every read. The validator and the ZIP writer are in the tool; there is no dependency for either.

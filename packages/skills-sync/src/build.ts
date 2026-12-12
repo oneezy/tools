@@ -1,11 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import YAML from "yaml";
 import { adaptFiles, compileAdapt, forbiddenInFiles, type Compiled, type Hit } from "./adapt.js";
 import { archives, type Built } from "./artifacts.js";
-import { isDir, isLink, isSkillDir, lexists, under } from "./fs.js";
+import { isDir, isLink, isSkillDir, lexists } from "./fs.js";
 import { outputLayout, type Layout, type LayoutOptions } from "./layout.js";
 import { Library } from "./library.js";
 import { apply, Report } from "./plan.js";
@@ -92,17 +90,6 @@ export interface Head {
 
 /** The Agent Plugins 1.0 schema the portable manifest declares. */
 export const PLUGIN_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json";
-/**
- * Where a Hermes rendering of every package goes when a library opts in, / separators: dist/hermes/<id>, the value
- * `renderings.hermes` in skills-sync.json takes. Justin's library does not opt in; no command installs from it.
- */
-export const HERMES_PATH = "dist/hermes";
-const SKILL_MD = /^skills\/([^/]+)\/SKILL\.md$/;
-/** The folder the config sends the Hermes rendering to, / separators; null when the library has not opted in. */
-export function hermesPath(config: Config): string | null {
-  return config.renderings?.hermes ?? null;
-}
-
 /** What the ChatGPT interface and the Codex catalog say every package is; the hosts enumerate neither value in their docs. */
 /** The category every Codex catalog entry of the Library carries. */
 export const CATEGORY = "Developer Tools";
@@ -204,13 +191,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
             ? { kind: "conflict", path: dir, note: `${note}; a link, not a package built here; left alone` }
             : { kind: "delete", path: dir, note },
         );
-      const hermes = layout.rendering(id);
-      if (opts.plugins && hermes && lexists(hermes))
-        changes.add(
-          isLink(hermes)
-            ? { kind: "conflict", path: hermes, note: `${note}; a link, not a rendering built here; left alone` }
-            : { kind: "delete", path: hermes, note },
-        );
     }
     for (const id of whole ? ids : ids.filter((id) => opts.only!.includes(id))) {
       const dir = layout.package(id);
@@ -252,8 +232,6 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
       result.versions[id] = at.version;
       if (opts.plugins) {
         reconcile(changes, dir, disk.files, files, opts.check);
-        const rendering = layout.rendering(id);
-        if (rendering) hermesRendering(layout, rendering, files, changes, opts.check);
       }
       built.push({
         id,
@@ -265,7 +243,7 @@ export function build(lib: Library, opts: BuildOptions): BuildResult {
     }
   }
   if (opts.plugins && whole) {
-    for (const root of [layout.plugins, ...(layout.hermes ? [layout.hermes] : [])]) {
+    for (const root of [layout.plugins]) {
       if (!isDir(root)) continue;
       for (const n of fs.readdirSync(root).sort(cmp)) {
         const p = path.join(root, n);
@@ -445,59 +423,6 @@ function resolvePackage(lib: Library, config: Config, id: string, where: string,
 }
 
 /**
- * The Hermes rendering beside the package, <rendering>/<id>/, reconciled like plugins/<id>/ from the same files: a link
- * inside is a conflict and the rendering is left alone; a skill Hermes would still skip (a description over its limit, a
- * folder name that is not a valid skill name) is a note, the copy is written all the same so its siblings load.
- */
-function hermesRendering(
-  layout: Layout,
-  dir: string,
-  files: Map<string, Buffer>,
-  changes: Report,
-  check: boolean,
-): void {
-  const disk = diskFiles(dir);
-  if (disk.links.length) {
-    for (const l of disk.links)
-      changes.add({
-        kind: "conflict",
-        path: path.join(dir, l),
-        note: `a link inside ${layout.rel(dir)}; build never follows or writes through one; rendering left alone`,
-      });
-    return;
-  }
-  const rendered = renderHermes(files);
-  for (const [rel, bytes] of rendered) {
-    const m = SKILL_MD.exec(rel);
-    if (!m) continue;
-    const problems = hermesSkillProblems(bytes.toString("utf8"), m[1]);
-    if (problems.length)
-      changes.add({
-        kind: "note",
-        path: path.join(dir, ...rel.split("/")),
-        note: `Hermes would skip this skill: ${problems.join("; ")}`,
-      });
-  }
-  reconcile(changes, dir, disk.files, rendered, check);
-}
-
-/**
- * The Hermes rendering of a package from the package's own files: the same plugin.json, LICENSE, NOTICE.md and skill
- * folders, each skill's root SKILL.md through forHermes(); the Claude and Codex manifests left out (Hermes skips those
- * folders as another harness's). Every file but the root SKILL.md files is byte for byte the package's, so the
- * release's sha256 of NOTICE.md says whether an installed Hermes copy is the release's package.
- */
-export function renderHermes(files: Map<string, Buffer>): Map<string, Buffer> {
-  const out = new Map<string, Buffer>();
-  for (const [rel, bytes] of files) {
-    if (rel.startsWith(".claude-plugin/") || rel.startsWith(".codex-plugin/")) continue;
-    const m = SKILL_MD.exec(rel);
-    out.set(rel, m ? Buffer.from(forHermes(bytes.toString("utf8"), m[1]), "utf8") : bytes);
-  }
-  return out;
-}
-
-/**
  * Every file of the package, relative path (/ separators) -> bytes, for the given version and library commit.
  * `ownCommit` replaces what an own package's NOTICE says of the library commit; null leaves the line out.
  */
@@ -580,22 +505,11 @@ function manifests(
 }
 
 /**
- * The GitHub repository that holds the library's built files, owner/repo: the one library.homepage names when it is a
- * GitHub repository (https://github.com/oneezy/tools for a library inside that workspace), else the library's owner and
- * name; `<owner>/<repo>` when the config names neither.
- */
-function releaseRepo(lib: NonNullable<Config["library"]>): string {
-  const home = lib.homepage && /^https?:\/\//.test(lib.homepage) ? githubSlug(lib.homepage) : null;
-  return home ?? (lib.owner && lib.name ? `${lib.owner}/${lib.name}` : "<owner>/<repo>");
-}
-
-/**
  * NOTICE.md: where the files came from, at which commit, under which license, and why every copy is marked internal.
  * `ownCommit` replaces what an own package says of the library commit; null leaves the line out.
  */
 function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | null): string {
   const lib = config.library ?? {};
-  const rendering = hermesPath(config);
   const o = pkg.origin;
   const libraryName = lib.owner && lib.name ? `${lib.owner}/${lib.name}` : (lib.name ?? "the skills library");
   const commitLine =
@@ -643,12 +557,6 @@ function notice(pkg: Package, config: Config, head: Head, ownCommit?: string | n
     "",
     "Every `SKILL.md` under `skills/` carries `metadata.internal: true`: the library's own copies are the ones `npx skills` installs and updates, and these are skipped (`INSTALL_INTERNAL_SKILLS=1` re-exposes them).",
     "",
-    ...(rendering
-      ? [
-          `Hermes rejects that flag (its portable loader takes only string-valued metadata), so the copy it loads is \`${rendering}/${pkg.id}/\` in the library: this package without the flag and every other non-string metadata entry, each skill's \`name\` set to its folder, and without the Claude Code and Codex manifests. \`hermes plugins install ${releaseRepo(lib)}/${rendering}/${pkg.id}\` installs it; Hermes lists its skills as \`${hermesNamespace(pkg.id)}:<skill>\`.`,
-          "",
-        ]
-      : []),
   ].join("\n");
 }
 
@@ -720,147 +628,6 @@ export function withInternal(md: string): string {
     }
   }
   return `---${open}${next.join(open)}${close}---` + md.slice(whole.length);
-}
-
-/** The namespace Hermes gives a portable plugin's skills: agent-plugin-<slug>-<sha256(key)[:8]> (plugins_manifest.py). */
-function hermesNamespace(id: string): string {
-  const slug =
-    id
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/gu, "-")
-      .replace(/^[-_]+|[-_]+$/g, "") || "plugin";
-  return `agent-plugin-${slug}-${createHash("sha256").update(id, "utf8").digest("hex").slice(0, 8)}`;
-}
-
-/**
- * The SKILL.md Hermes loads, from the package copy. Hermes's portable loader (hermes_cli/agent_plugins.py) skips a skill
- * whose `metadata` holds anything but string values, or whose `name` is not its folder's name; the `skills` CLI needs the
- * boolean `metadata.internal: true` the package copy carries. So the Hermes copy drops `internal` and every other
- * non-string entry of `metadata` (a nested map, a list, a number, a boolean), drops `metadata` when nothing is left, and
- * sets `name` to the folder; every other byte stays. Applying it twice gives the same text, which is what lets --check
- * compare the package after the transform with disk.
- */
-export function forHermes(md: string, folder: string): string {
-  const fm = /^---(\r?\n)([\s\S]*?)(\r?\n)---/.exec(md);
-  if (!fm) return md;
-  const [whole, open, body, close] = fm;
-  const lines = body.split(open);
-  const out: string[] = [];
-  let named = false;
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    if (l.startsWith("name:")) {
-      out.push(`name: ${folder}`);
-      named = true;
-      continue;
-    }
-    if (!l.startsWith("metadata:")) {
-      out.push(l);
-      continue;
-    }
-    const rest = l.slice("metadata:".length).trim();
-    if (rest && !rest.startsWith("#")) {
-      const kept = flowStrings(rest);
-      if (kept) out.push(`metadata: ${kept}`);
-      continue;
-    }
-    let j = i + 1;
-    while (j < lines.length && /^\s+\S/.test(lines[j])) j++;
-    const kept = stringEntries(lines.slice(i + 1, j));
-    if (kept.length) out.push("metadata:", ...kept);
-    i = j - 1;
-  }
-  if (!named) out.unshift(`name: ${folder}`);
-  return `---${open}${out.join(open)}${close}---` + md.slice(whole.length);
-}
-
-/**
- * The lines of a block map's entries whose value is a string: the entry's key line and its continuation lines, as
- * written, comments between them included; nothing when no entry is left (a map of comments alone would read as null).
- */
-function stringEntries(children: string[]): string[] {
-  const out: string[] = [];
-  if (!children.length) return out;
-  let entries = 0;
-  const indent = /^\s*/.exec(children[0])![0].length;
-  for (let k = 0; k < children.length;) {
-    const m = /^(\s+)([^\s#][^:]*?):(?:\s+(.*))?$/.exec(children[k]);
-    let e = k + 1;
-    while (e < children.length && /^\s*/.exec(children[e])![0].length > indent) e++;
-    const entry = children.slice(k, e);
-    k = e;
-    if (!m || m[1].length !== indent) {
-      out.push(...entry);
-      continue;
-    }
-    const value = (m[3] ?? "").trim();
-    if (m[2] === "internal" || value === "") continue;
-    if (/^[|>]/.test(value) || isYamlString(value)) {
-      out.push(...entry);
-      entries++;
-    }
-  }
-  return entries ? out : [];
-}
-
-/** A flow map `{a: b, c: 1}` cut to its string entries, as a flow map again; null when none is left. */
-function flowStrings(flow: string): string | null {
-  let v: unknown;
-  try {
-    v = YAML.parse(flow);
-  } catch {
-    return null;
-  }
-  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
-  const entries = Object.entries(v as Record<string, unknown>).filter(
-    ([k, x]) => k !== "internal" && typeof x === "string",
-  );
-  return entries.length ? `{ ${entries.map(([k, x]) => `${k}: ${JSON.stringify(x)}`).join(", ")} }` : null;
-}
-
-/** Does this scalar, as YAML, read as a string (quoted, or a plain scalar that is neither a number, a boolean nor null)? */
-function isYamlString(scalar: string): boolean {
-  try {
-    return typeof YAML.parse(scalar) === "string";
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Why Hermes's portable loader would skip this SKILL.md as the skill in folder `folder` (hermes_cli/agent_plugins.py:
- * `name` equal to the folder, 1 to 64 characters of lowercase letters, digits and single hyphens; a `description` of 1
- * to 1024 characters; `metadata`, when present, a map of strings; `license`, `compatibility` and `allowed-tools`
- * strings). Empty when Hermes loads it. The generator notes these; the Hermes form checks an installed copy with them.
- */
-export function hermesSkillProblems(md: string, folder: string): string[] {
-  const fm = /^---(\r?\n)([\s\S]*?)(\r?\n)---/.exec(md);
-  if (!fm) return ["no frontmatter"];
-  let v: unknown;
-  try {
-    v = YAML.parse(fm[2]);
-  } catch {
-    return ["frontmatter is not YAML"];
-  }
-  if (!v || typeof v !== "object" || Array.isArray(v)) return ["frontmatter is not a map"];
-  const f = v as Record<string, unknown>;
-  const out: string[] = [];
-  if (f.name !== folder) out.push(`name must be ${folder}`);
-  else if (!/^(?!.*--)[a-z0-9]+(?:-[a-z0-9]+)*$/.test(folder) || folder.length > 64)
-    out.push(`${folder} is not a skill name Hermes accepts (lowercase letters, digits, single hyphens, at most 64)`);
-  if (typeof f.description !== "string" || !f.description.trim() || f.description.length > 1024)
-    out.push("description must be 1 to 1024 characters");
-  if (
-    f.metadata !== undefined &&
-    (!f.metadata ||
-      typeof f.metadata !== "object" ||
-      Array.isArray(f.metadata) ||
-      Object.values(f.metadata as Record<string, unknown>).some((x) => typeof x !== "string"))
-  )
-    out.push("metadata must map string keys to string values");
-  for (const key of ["license", "compatibility", "allowed-tools"])
-    if (f[key] !== undefined && typeof f[key] !== "string") out.push(`${key} must be a string`);
-  return out;
 }
 
 /**

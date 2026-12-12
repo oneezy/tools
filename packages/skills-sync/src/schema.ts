@@ -3,7 +3,7 @@ import path from "node:path";
 
 export type Schema = Record<string, any>;
 
-/** The schema files this package ships, by name (skills-sync for the config, skills-sync.local for this machine's answers, flow for flow.yaml). */
+/** The schema files this package ships, by name (skills-sync for the config, skills-sync.local for the project's own list). */
 export function shippedSchema(name: string): Schema {
   return JSON.parse(fs.readFileSync(path.join(packageRoot(), "schemas", `${name}.schema.json`), "utf8")) as Schema;
 }

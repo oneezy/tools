@@ -1,6 +1,6 @@
 ---
 name: agents
-description: Load Justin's rules for every harness from his Google Doc, or from the AGENTS-GLOBAL.md snapshot in this plugin when the Doc can't be read, and follow them for the session. Use at session start when custom instructions or the skills-sync global block say to, when Justin says "reload my instructions" or "reload my agents", or when he asks how he works or what his rules are.
+description: Load Justin's rules for every harness from his Google Doc, or from the AGENTS-GLOBAL.md snapshot in this plugin when the Doc can't be read, and follow them for the session. Use at session start when custom instructions or a repo's AGENTS.md say to, when Justin says "reload my instructions" or "reload my agents", or when he asks how he works or what his rules are.
 ---
 
 Justin's rules for every harness live in his Google Doc, in its tab **AGENTS**, which he edits himself. `references/AGENTS-GLOBAL.md` beside this skill is a snapshot of that tab: the fallback for a session that can't read the Doc.

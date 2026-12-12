@@ -12,7 +12,6 @@ import {
   lockedUpstream,
   readConfigRaw,
   selection,
-  type Config,
   type Plugin,
   type Source,
 } from "./sources.js";
@@ -71,14 +70,8 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
   const mine = Object.keys(plugins)
     .filter((p) => plugins[p].source === id && !plugins[p].group)
     .sort(cmp);
-  const machines = (config.machines as Config["machines"])?.plugins ?? {};
   const releases = (config.releases ?? {}) as Record<string, unknown>;
-  const refs = [
-    ...Object.keys(machines)
-      .sort(cmp)
-      .flatMap((h) => mine.filter((p) => machines[h].includes(p)).map((p) => `machines.plugins.${h} lists ${p}`)),
-    ...mine.filter((p) => releases[p]).map((p) => `releases.${p} records its upload`),
-  ];
+  const refs = mine.filter((p) => releases[p]).map((p) => `releases.${p} records its upload`);
   if (refs.length)
     return {
       ok: false,

@@ -4,7 +4,6 @@ import YAML from "yaml";
 import { adaptProblems, type Adapt } from "./adapt.js";
 import { asBuilt, build, type Forbidden, type UnusedRule } from "./build.js";
 import { WORKSPACE_PLUGINS, type LayoutOptions } from "./layout.js";
-import { firstLine, flowProblems } from "./flow.js";
 import { Library } from "./library.js";
 import { hasOldLock, LOCK_NAME, lockedSource, lockText, readLockFile, type LockedSource } from "./lock.js";
 import { snapshotLock } from "./refresh.js";
@@ -23,8 +22,6 @@ export interface CheckResult {
   notes: Problem[];
   /** own skills whose frontmatter was read */
   skills: number;
-  /** flow.yaml files validated */
-  flows: number;
   /** generated files found as built: the plugin form's, and the lock when a snapshot says what it should be */
   generated: number;
   /** per kind of generated file found drifted, the command that writes it; for the summary line */
@@ -34,30 +31,19 @@ export interface CheckResult {
 /** A skill id by the Agent Skills rule: lowercase letters, digits and single hyphens. */
 const SKILL_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SKILL_ID_MAX = 64;
-/** The playground group: every skill in skills/play/ is named play-<name>, so it never clashes with a source's skill. */
-const PLAY = "play";
 
 /**
  * `layout` is where the plugin form is looked for, as build writes it: inside the library (the default), or at the root
  * of the workspace that holds it (`layout.root`, check --root), where its problems are named relative to that root.
  */
 export function check(lib: Library, layout: LayoutOptions = {}): CheckResult {
-  const result: CheckResult = { problems: [], notes: [], skills: 0, flows: 0, generated: 0, fixes: [] };
+  const result: CheckResult = { problems: [], notes: [], skills: 0, generated: 0, fixes: [] };
   const problem = (file: string, reason: string) => result.problems.push({ path: rel(lib, file), reason });
   const scan = lib.scanOwn();
   for (const s of scan.skills) {
     const md = path.join(s.dir, "SKILL.md");
     result.skills++;
-    if (s.plugin === PLAY && !s.name.startsWith(`${PLAY}-`))
-      problem(
-        s.dir,
-        `a skill in the ${PLAY} group is named ${PLAY}-<name>; rename the folder (and its frontmatter name) to ${PLAY}-${s.name}`,
-      );
     for (const reason of frontmatterProblems(fs.readFileSync(md, "utf8"), s.name)) problem(md, reason);
-    const flow = path.join(s.dir, "flow.yaml");
-    if (!fs.existsSync(flow)) continue;
-    result.flows++;
-    for (const reason of flowProblems(fs.readFileSync(flow, "utf8"), s.name)) problem(flow, reason);
   }
   for (const i of scan.ignored) problem(i.path, i.note);
   if (!lib.hasConfig() || !validConfig(lib, problem)) return result;
@@ -73,7 +59,7 @@ type AddProblem = (file: string, reason: string) => void;
 /**
  * Every group under skills/ ships in exactly one plugin. One two plugins take would ship twice: a problem. One no
  * plugin takes ships nowhere (skills/dev did, silently): a note here, because the published guard runs this check
- * against the release mirror as it is, and a library's own check (oneezy/tools' check-skills.mjs) fails on it. A group
+ * against the library as it is, and a library's own check (oneezy/tools' check-skills.mjs) fails on it. A group
  * a plugin takes beside the one named after it names its skills <group>-<name>, so the folder a skill sits in is the
  * first word of its name. Nothing is asked when generate.plugins is off.
  */
@@ -94,7 +80,7 @@ function groupProblems(lib: Library, result: CheckResult, problem: AddProblem): 
       });
     else if (ids.length > 1)
       problem(dir, `plugins ${ids.join(" and ")} both take this group, so its skills would ship twice; keep it in one`);
-    else if (g !== ids[0] && g !== PLAY)
+    else if (g !== ids[0])
       for (const s of skills.filter((x) => x.plugin === g && !x.name.startsWith(`${g}-`)))
         problem(
           s.dir,
@@ -282,4 +268,12 @@ export function frontmatterProblems(md: string, folder: string): string[] {
   if (description === undefined || description === null || description === "") out.push("description: missing");
   else if (typeof description !== "string") out.push("description: must be a string");
   return out;
+}
+
+/** The first line of an error's message: a YAML parse error says what and where there, and a code frame follows it. */
+export function firstLine(e: unknown): string {
+  return String(e instanceof Error ? e.message : e)
+    .split("\n")[0]
+    .replace(/:$/, "")
+    .trim();
 }
