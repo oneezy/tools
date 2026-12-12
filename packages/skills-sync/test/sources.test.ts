@@ -321,7 +321,7 @@ test("the config and the local file validate against the shipped schemas; the sk
   config(
     { up: source(up, { skills: { a: "a", b: "renamed-b" }, pins: { a: up.head() } }) },
     {
-      library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
+      library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
       plugins: {
         up: { displayName: "Up", source: "up" },
         oneezy: { displayName: "Oneezy", description: "mine", group: "oneezy" },
@@ -491,12 +491,11 @@ test("add <path to the upstream> writes the config entry (default branch, all sk
   assert.deepEqual(stagedClones(), [], "temp clones deleted");
 });
 
-test("remove <source> takes out what add put in and what build made of it: the config entry and its plugin, the lock entry, the snapshot, the working-set copies, the package and its Hermes rendering, the catalog entries; an authored group, a plugin id, an unknown or ambiguous source and a plugin still referenced elsewhere are refused with nothing written; --plan writes nothing; check is clean after", () => {
+test("remove <source> takes out what add put in and what build made of it: the config entry and its plugin, the lock entry, the snapshot, the working-set copies, the package, the catalog entries; an authored group, a plugin id, an unknown or ambiguous source and a plugin still referenced elsewhere are refused with nothing written; --plan writes nothing; check is clean after", () => {
   config(
     {},
     {
       library: { version: "1.0.0" },
-      renderings: { hermes: "dist/hermes" },
       plugins: { oneezy: { displayName: "Oneezy", group: "oneezy" } },
     },
   );
@@ -530,11 +529,26 @@ test("remove <source> takes out what add put in and what build made of it: the c
   const held = json(lib.configFile);
   fs.writeFileSync(
     lib.configFile,
-    JSON.stringify({ ...held, machines: { plugins: { codex: ["up"] } } }, null, 2) + "\n",
+    JSON.stringify(
+      {
+        ...held,
+        releases: {
+          up: {
+            plugin_id: "plugin_up",
+            release_id: "rel_1",
+            sha256: "a".repeat(64),
+            scope: "personal",
+            date: "2026-10-01",
+          },
+        },
+      },
+      null,
+      2,
+    ) + "\n",
   );
   const referenced = cli("remove", "up");
   assert.equal(referenced.status, 1);
-  assert.match(referenced.stderr, /machines\.plugins\.codex/);
+  assert.match(referenced.stderr, /releases\.up records its upload/);
   fs.writeFileSync(lib.configFile, was[0]);
   assert.deepEqual(before(), was, "nothing written by a refused remove");
 
@@ -549,7 +563,6 @@ test("remove <source> takes out what add put in and what build made of it: the c
     "delete .agents/skills/a",
     "delete .agents/skills/b",
     "delete plugins/up",
-    "delete dist/hermes/up",
     "write .claude-plugin/marketplace.json",
   ])
     assert.ok(planned.includes(p), `--plan lists ${p}: ${planned.join(", ")}`);
@@ -574,7 +587,6 @@ test("remove <source> takes out what add put in and what build made of it: the c
     path.join(lib.agents, "a"),
     path.join(lib.agents, "b"),
     path.join(lib.plugins, "up"),
-    path.join(lib.root, "dist", "hermes", "up"),
   ])
     assert.ok(!lexists(gone), `${gone} removed`);
   assert.ok(fs.existsSync(path.join(lib.agents, "c", "SKILL.md")), "another source's copy stays");

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "dev",
-  "version": "0.62.0",
+  "version": "0.62.1",
   "description": "Justin's dev skills: the playground where he tries a skill out before it joins his own.",
   "author": {
     "name": "oneezy",

@@ -25,9 +25,9 @@ export interface LayoutOptions {
 }
 
 /**
- * Where a release build's output goes. A library on its own (the mirror) is its repository's root and holds its
- * output: plugins/<id>/, the Hermes rendering, both catalogs listing ./plugins/<id>. A library inside a workspace
- * writes at the workspace root instead: dist/plugins/<id>/, the Hermes rendering, and the catalogs it is asked for
+ * Where a release build's output goes. A library on its own is its repository's root and holds its output:
+ * plugins/<id>/ and both catalogs listing ./plugins/<id>. A library inside a workspace (packages/skills in
+ * oneezy/tools) writes at the workspace root instead: dist/plugins/<id>/ and the catalogs it is asked for
  * listing ./dist/plugins/<id>. There an own package's NOTICE names no library commit: the built files are committed in
  * the same repository, where that line would differ on every branch and be wrong after a squash merge.
  */
@@ -36,16 +36,12 @@ export interface Layout {
   root: string;
   /** the folder holding one package per plugin */
   plugins: string;
-  /** the folder holding the Hermes rendering of every package; null when the config has not opted in */
-  hermes: string | null;
   /** the catalogs this build writes: name -> file */
   catalogs: Map<CatalogName, string>;
   /** an own package's NOTICE names the library commit it was built at */
   ownCommit: boolean;
   /** a package's folder */
   package(id: string): string;
-  /** a package's Hermes rendering; null when the config has not opted in */
-  rendering(id: string): string | null;
   /** a package's source as a catalog entry names it, relative to the catalog's root */
   source(id: string): string;
   /** a path as a report gives it: relative to the root, / separators */
@@ -57,17 +53,13 @@ export function outputLayout(lib: Library, config: Config, opts: LayoutOptions =
   const root = workspace ? path.resolve(opts.root!) : lib.root;
   const at = (rel: string) => path.join(root, ...rel.split("/"));
   const plugins = workspace ? WORKSPACE_PLUGINS : path.relative(lib.root, lib.plugins).split(path.sep).join("/");
-  const rendering = config.renderings?.hermes ?? null;
-  const hermes = rendering === null ? null : at(rendering);
   const wanted = opts.catalogs ?? (workspace ? ["claude"] : CATALOGS);
   return {
     root,
     plugins: at(plugins),
-    hermes,
     catalogs: new Map(CATALOGS.filter((n) => wanted.includes(n)).map((n) => [n, at(CATALOG_FILES[n])])),
     ownCommit: !workspace,
     package: (id) => path.join(at(plugins), id),
-    rendering: (id) => (hermes === null ? null : path.join(hermes, id)),
     source: (id) => `./${plugins}/${id}`,
     rel: (p) => path.relative(root, p).split(path.sep).join("/"),
   };

@@ -146,7 +146,7 @@ function unzip(buf: Buffer): Entry[] {
 
 const CONFIG = (extra: Record<string, unknown> = {}) => ({
   version: 1,
-  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
+  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
   sources: { up: { repo: up.dir, ref: "main", root: "skills", skills: ["a", "b"], attribution: ["LICENSE"] } },
   plugins: {
     oneezy: { displayName: "Oneezy", description: "Justin's own skills.", group: "oneezy" },

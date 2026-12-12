@@ -144,11 +144,10 @@ test("sync, hook and status, the machine install's commands, do nothing and exit
   }
 });
 
-test("the package ships the built CLI, the three schemas (the flow schema among them) and the README, and its bin is the built CLI", () => {
+test("the package ships the built CLI, the two schemas and the README, and its bin is the built CLI", () => {
   assert.deepEqual(manifest.files, ["dist/src", "schemas", "scripts", "README.md"]);
   assert.deepEqual(manifest.bin, { "skills-sync": "dist/src/cli.js" });
   assert.deepEqual(fs.readdirSync(path.join(PACKAGE, "schemas")).sort(), [
-    "flow.schema.json",
     "skills-sync.local.schema.json",
     "skills-sync.schema.json",
   ]);

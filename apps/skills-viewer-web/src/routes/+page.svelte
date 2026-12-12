@@ -6,7 +6,7 @@
   import { formatRepo, parseRepoInput } from "#lib/repo.ts";
   import type { AnalyzeResult, ApiError } from "#lib/types.ts";
 
-  const EXAMPLES = ["mattpocock/skills", "oneezy/skills", "anthropics/skills"];
+  const EXAMPLES = ["mattpocock/skills", "oneezy/tools", "anthropics/skills"];
 
   let input = $state(page.url.searchParams.get("repo") ?? "");
   let inputError = $state("");

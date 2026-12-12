@@ -115,8 +115,7 @@ Library commands
                    after them is a "forbidden <path>:<line>" line and fails --check; a rule that matches nothing is a
                    note
   check            is what is committed consistent? every own skill's frontmatter (name is its folder's name and a
-                   valid id, description present), every flow.yaml beside one (schemas/flow.schema.json, unique step
-                   ids, after/parallel/join naming steps that exist), and generated-file drift (what build --check
+                   valid id, description present), and generated-file drift (what build --check
                    computes, plus skills-sync.lock.json against the snapshots, and a version skills-sync.json holds a
                    source at that the lock does not have), and every forbid term a source's adapt rules leave in a
                    package file (file, line, term; an allow pattern accepts a line); an adapt rule that matches
@@ -639,7 +638,7 @@ function runAdd(lib: Library, args: Args, log: (m: string) => void, report: Repo
 
 /**
  * remove: add in reverse. The source and the plugins that package it leave the config; its lock entry, snapshot and
- * working-set copies go; then the build drops its packages, their Hermes renderings and its catalog entries from the
+ * working-set copies go; then the build drops its packages and its catalog entries from the
  * config as written, so check is clean after. --plan builds from the config as it would be and writes nothing.
  */
 function runRemove(lib: Library, args: Args, log: (m: string) => void, report: Report): void {
@@ -778,7 +777,7 @@ function runCheck(lib: Library, args: Args): void {
   if (args.json) {
     process.stdout.write(
       JSON.stringify(
-        { check: true, problems: r.problems, notes: r.notes, skills: r.skills, flows: r.flows, generated: r.generated },
+        { check: true, problems: r.problems, notes: r.notes, skills: r.skills, generated: r.generated },
         null,
         2,
       ) + "\n",
@@ -792,7 +791,7 @@ function runCheck(lib: Library, args: Args): void {
     process.stdout.write(`check: ${[count(r.problems.length, "problem"), ...r.fixes].join("; ")}\n`);
   else if (!args.quiet)
     process.stdout.write(
-      `check: clean, ${count(r.skills, "own skill")}, ${count(r.flows, "flow")}, ${count(r.generated, "generated file")} as built\n`,
+      `check: clean, ${count(r.skills, "own skill")}, ${count(r.generated, "generated file")} as built\n`,
     );
 }
 
