@@ -349,13 +349,23 @@ test('the script refuses what the Doc cannot hold, in one line', () => {
   }
 });
 
-test('the skill, the script and the by-hand page name the same rules', () => {
+test('the skill only points: the Google Sheet by default, the Google Doc on request', () => {
   const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/bots/${file}`, import.meta.url)), 'utf8');
   const skill = read('SKILL.md');
   assert.match(skill, /^disable-model-invocation: true$/m);
-  for (const word of ['`Agreed`', '`Needs Justin`', '`--justin`', '`left` is 1', '`idle` true', 'references/by-hand.md']) assert.ok(skill.includes(word), word);
-  assert.doesNotMatch(skill, /\b(7|seven) posts\b|\b30 minutes\b|\b120 seconds\b/, 'the numbers live in the script');
+  const body = skill.split('---\n')[2].trim();
+  assert.equal(body, 'Follow `references/google-sheets.md`.\n\nWhen Justin asks for the Google Docs version, follow `references/google-docs.md` instead.');
+  const sheets = read('references/google-sheets.md');
+  assert.match(sheets, /1p8V0Du9C2SSEw6UvFgaDACoP7dVcRPIp7vxItIpAbz8/);
+  for (const word of ['`Agreed`', '`Needs Justin`', '**CHAT**', 'Only the number (`1.`) or the bullet (`•`) is bold', '☁️ in the cloud, 💻 locally']) assert.ok(sheets.includes(word), word);
+});
+
+test('the Google Docs steps, the script and its by-hand section name the same rules', () => {
+  const read = (file) => readFileSync(fileURLToPath(new URL(`../skills/oneezy/bots/${file}`, import.meta.url)), 'utf8');
+  const docs = read('references/google-docs.md');
+  for (const word of ['`Agreed`', '`Needs Justin`', '`--justin`', '`left` is 1', '`idle` true', '**By hand** below']) assert.ok(docs.includes(word), word);
+  assert.doesNotMatch(docs, /\b(7|seven) posts\b|\b30 minutes\b|\b120 seconds\b/, 'the numbers live in the script');
   const usage = spawnSync(process.execPath, [BOTS, '--help'], {encoding: 'utf8'}).stdout;
   assert.match(usage, /A round holds 7 posts unless Justin names its size/);
-  assert.match(read('references/by-hand.md'), /Read `scripts\/bots\.ts` as the specification/);
+  assert.match(docs, /Read `scripts\/bots\.ts` as the specification/);
 });
