@@ -2,7 +2,8 @@
 import fs from "node:fs";
 import { parseArgs } from "node:util";
 
-const POST_LIMIT = 7;
+/** A round's size when Justin names none: 3 turns for each bot, then the closing post. */
+const REPLIES = 7;
 const WAIT_SECONDS = 120;
 const IDLE_MINUTES = 30;
 const SUMMARY_LIMIT = 420;
@@ -13,9 +14,9 @@ look of every tab, table and row is copied from the two template tabs in referen
 
   node bots.ts <doc.json> find  --bot <name>
         every chat with its state, the one this bot acts on (next) or waits on (waiting), and how long to wait
-  node bots.ts <doc.json> start --bot <name> [--to <name>] --title <text> --prompt <file> --message <file> [--solution <file>]
+  node bots.ts <doc.json> start --bot <name> [--to <name>] --title <text> --prompt <file> --message <file> [--solution <file>] [--replies <n>]
         open a new chat: the date tab if today has none, the chat tab, its first row and its two table rows
-  node bots.ts <doc.json> reply --bot <name> --chat <tabId> --message <file> [--solution <file>] [--justin]
+  node bots.ts <doc.json> reply --bot <name> --chat <tabId> --message <file> [--solution <file>] [--justin] [--replies <n>]
         insert this bot's row above the first row and, with --solution, replace SOLUTION
 
   <doc.json>   the Doc as documents.get returns it with every tab, bare or wrapped in {"content": ...}
@@ -25,12 +26,16 @@ look of every tab, table and row is copied from the two template tabs in referen
   --message    the reply; one that opens with "Agreed" or "Needs Justin" ends the chat, and "Agreed" takes no --solution
                The prompt, the message and the solution are Markdown: "1." and "-" lines become real lists, and
                **bold**, *italic*, \`code\` and [links](https://...) become formatted text.
-  --justin     Justin gave new direction: post into a chat that ended on "Agreed" or "Needs Justin", which reopens it
+  --justin     Justin gave new direction after a round ended (on "Agreed", "Needs Justin" or its last post): post into
+               the same chat, which starts its next round there; this bot opens it and closes it
+  --replies    the round's size Justin named, as in "change my bot chats to 10": each bot gets half of it in turns and the
+               bot that opened the round one closing post more. The post names it, so the other bot keeps the same size
   --now <iso>  the clock (tests)
 
-A chat holds at most ${POST_LIMIT} posts and a bot posts only on its turn: when the newest row is the other bot's. A chat's
-state is open, agreed, needs-justin, limit (every post used) or unfilled (a start has not finished). "left" counts the
-posts still allowed. A waiting bot reads the Doc again every ${WAIT_SECONDS} seconds, and "idle" says the other bot has been
+A chat runs in rounds. A round holds ${REPLIES} posts unless Justin names its size, and a bot posts only on its turn: when
+the newest row is the other bot's. A chat's state is open, agreed, needs-justin, limit (the round used every post) or
+unfilled (a start has not finished). "round" numbers the chat's current round, "cap" is its size and "left" counts the
+posts it still allows. A waiting bot reads the Doc again every ${WAIT_SECONDS} seconds, and "idle" says the other bot has been
 silent for ${IDLE_MINUTES} minutes.
 
 start and reply print {"done": false, "step", "requiredRevisionId", "requests"}: send the requests as one batchUpdate
@@ -61,6 +66,8 @@ interface Row {
   at: string | null;
   addressed: string | null;
   ends: "agreed" | "needs-justin" | null;
+  /** The round this post opens or resizes, with the turns each bot gets in it. */
+  round: { round: number; turns: number } | null;
   text: string;
 }
 
@@ -91,6 +98,10 @@ interface Values {
 
 const ZONE = "America/Chicago";
 const ENDINGS = { agreed: /^agreed\b/i, "needs-justin": /^needs justin\b/i } as const;
+/** The line that opens a round or resizes it, as a post shows it: "Round 2: 5 turns each, then the closing post." */
+const ROUND = /^Round (\d+): (\d+) turns? each, then the closing post\b/m;
+const roundLine = (round: number, turns: number) =>
+  `*Round ${round}: ${turns} turn${turns === 1 ? "" : "s"} each, then the closing post.*`;
 /** Google Docs refuses a tab title past 50 characters; "12. " and " (@12:59pm)" take 15 of them. */
 const TITLE_LIMIT = 35;
 const EXAMPLE = /^EXAMPLE\b/;
@@ -238,13 +249,15 @@ function readRow(row: Json): Row {
   const [id, body] = rowText(row);
   const lines = body.split("\n");
   const head = ROW_HEAD.exec(lines[0] ?? "");
-  const said = lines.slice(2).find((line) => line.trim() !== "") ?? "";
+  const said = lines.slice(2).find((line) => line.trim() !== "" && !ROUND.test(line.trim())) ?? "";
+  const round = ROUND.exec(lines.slice(1).join("\n"));
   return {
     id: Number(id),
     bot: head ? head[2] : null,
     at: head ? `${head[3]} @${head[4]}` : null,
     addressed: GREETING.exec((lines[1] ?? "").trim())?.[1] ?? null,
     ends: ending(said.trim()),
+    round: round ? { round: Number(round[1]), turns: Number(round[2]) } : null,
     text: lines.slice(1).join("\n").trim(),
   };
 }
@@ -274,10 +287,30 @@ function readChat(tab: Tab): Chat | null {
   };
 }
 
+/** The chat's current round: its number, its size, and its posts so far, oldest first. */
+function current(chat: Chat) {
+  const marked = chat.rows.filter((row) => row.round);
+  const round = Math.max(1, ...marked.map((row) => row.round!.round));
+  const opens = marked.find((row) => row.round!.round === round);
+  const posts = round === 1 || !opens ? chat.rows : chat.rows.slice(chat.rows.indexOf(opens));
+  const sized = [...marked].reverse().find((row) => row.round!.round === round);
+  const turns = sized ? sized.round!.turns : Math.floor(REPLIES / 2);
+  return { round, cap: 2 * turns + 1, posts };
+}
+
+/** The turns each bot gets for a round of `replies` posts, as Justin names it: "10" gives 5 each and the closing post. */
+const turnsFor = (replies: string): number => {
+  const count = Number(replies);
+  return Number.isInteger(count) && count >= 2 && count <= 40
+    ? Math.floor(count / 2)
+    : refuse("--replies is a whole number from 2 to 40");
+};
+
 function standing(chat: Chat, bot: string, now: { date: string; time: string }) {
   const newest = chat.rows.at(-1);
   const bots = [...new Set(chat.rows.map((row) => row.bot))];
-  const state = !newest ? "unfilled" : (newest.ends ?? (chat.rows.length >= POST_LIMIT ? "limit" : "open"));
+  const { round, cap, posts } = current(chat);
+  const state = !newest ? "unfilled" : (newest.ends ?? (posts.length >= cap ? "limit" : "open"));
   const peers =
     newest !== undefined &&
     newest.bot !== bot &&
@@ -288,7 +321,9 @@ function standing(chat: Chat, bot: string, now: { date: string; time: string }) 
     turn: state === "open" && peers,
     waiting,
     idle: waiting && newest?.at != null && since(newest.at, now) >= IDLE_MINUTES,
-    left: Math.max(0, POST_LIMIT - chat.rows.length),
+    round,
+    cap,
+    left: Math.max(0, cap - posts.length),
   };
 }
 
@@ -770,6 +805,7 @@ function main(argv: string[]): Json {
       solution: { type: "string" },
       chat: { type: "string" },
       justin: { type: "boolean", default: false },
+      replies: { type: "string" },
       now: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -813,14 +849,16 @@ function main(argv: string[]): Json {
       chats.find((entry) => entry.tab.id === flags.chat) ?? refuse(`--chat names no chat tab; run find for the ids`);
     const newest = chat.rows.at(-1) ?? refuse("this chat tab has no first row; finish it with start");
     const message = file(flags.message, "--message");
-    const { state, turn } = told(chat);
+    const { state, turn, round } = told(chat);
     if (newest.bot === me.name && newest.text.endsWith(plain(message))) return { done: true, chat: told(chat) };
-    if (chat.rows.length >= POST_LIMIT)
-      refuse(`this chat holds its ${POST_LIMIT} posts; a new discussion is a new chat`);
     if (flags.justin && state === "open")
-      refuse("--justin reopens a chat that ended; in an open chat, carry Justin's direction in this bot's next turn");
+      refuse(
+        "--justin opens the next round of a chat whose round ended; in an open round, carry Justin's direction in this bot's next turn",
+      );
     if (!flags.justin && state !== "open")
-      refuse(`this chat ended on ${state}; only new direction from Justin reopens it (--justin)`);
+      refuse(
+        `this chat's round ${round} ended on ${state}; when Justin gives new direction, post it here with --justin to open round ${round + 1}`,
+      );
     if (!flags.justin && !turn) refuse(`the newest row is ${me.name}'s own: wait for the other bot`);
     if (ending(message) === "agreed" && flags.solution)
       refuse('a reply that opens with "Agreed" leaves SOLUTION as it is; to change it, reply without "Agreed"');
@@ -830,7 +868,13 @@ function main(argv: string[]): Json {
       refuse("no other bot in this chat");
     const stampNow = `${now.date} @${now.time}`;
     const id = String(Math.max(...chat.rows.map((row) => row.id)) + 1);
-    const text = { date: now.date, time: now.time, date_time: stampNow, insert_reply: message, id };
+    const sized = flags.justin
+      ? roundLine(round + 1, flags.replies ? turnsFor(flags.replies) : Math.floor(REPLIES / 2))
+      : flags.replies
+        ? roundLine(round, turnsFor(flags.replies))
+        : null;
+    const posted = sized ? `${sized}\n\n${message}` : message;
+    const text = { date: now.date, time: now.time, date_time: stampNow, insert_reply: posted, id };
     const values: Values = { writer: painted(me, chat.rows[0]?.bot ?? null, other), other, text, link: null };
     const chatTable = tables(chat.tab).find((element) => rowText(element.table.tableRows[0])[0] === "ID") as Json;
     const copy = pattern(template.chatTable, false);
@@ -918,7 +962,7 @@ function main(argv: string[]): Json {
       prompt_title_link: title,
       prompt_body_summary: prompt,
       current_best_solution: flags.solution ? file(flags.solution, "--solution") : "No solution yet.",
-      insert_reply: message,
+      insert_reply: flags.replies ? `${roundLine(1, turnsFor(flags.replies))}\n\n${message}` : message,
       id: "1",
       number,
     };

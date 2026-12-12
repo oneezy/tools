@@ -128,14 +128,14 @@ test('"Agreed" ends a round, and only new direction from Justin reopens it', () 
   assert.match(agreed.stderr, /"Agreed" leaves SOLUTION as it is/);
 
   const closed = bots(fixture(), 'reply', {bot: 'ChatGPT', chat: AGREED}, {message: 'One more thought.'});
-  assert.equal(closed.stderr, 'this chat ended on agreed; only new direction from Justin reopens it (--justin)');
+  assert.equal(closed.stderr, "this chat's round 1 ended on agreed; when Justin gives new direction, post it here with --justin to open round 2");
 
   const reopened = bots(fixture(), 'reply', {bot: 'Claude', chat: AGREED, justin: true}, {message: 'Justin wants oldest first everywhere.', solution: 'Oldest first everywhere.'});
   assert.equal(reopened.out.step, 'row 4 in "Order of the Bots Chat table"');
-  assert.match(written(reopened.out.requests)[0], /^✳️ Claude \(2026-12-08 @2:39pm\):\nHi ChatGPT,\n\nJustin wants/);
+  assert.match(written(reopened.out.requests)[0], /^✳️ Claude \(2026-12-08 @2:39pm\):\nHi ChatGPT,\n\nRound 2: 3 turns each, then the closing post\.\n\nJustin wants/);
 
   const early = bots(fixture(), 'reply', {bot: 'Codex', chat: OPEN, justin: true}, {message: 'Justin says keep it.'});
-  assert.match(early.stderr, /in an open chat, carry Justin's direction in this bot's next turn/);
+  assert.match(early.stderr, /in an open round, carry Justin's direction in this bot's next turn/);
 });
 
 test('"Needs Justin" pauses a round for both bots until he answers', () => {
@@ -161,9 +161,30 @@ test('a round holds 7 posts and the starter writes the last', () => {
     const {out} = bots(doc, 'find', {bot});
     assert.deepEqual([out.next, out.waiting, out.chats[0].state, out.chats[0].left], [null, null, 'limit', 0], bot);
   }
-  for (const flags of [{bot: 'Claude', chat: OPEN}, {bot: 'Claude', chat: OPEN, justin: true}]) {
-    assert.equal(bots(doc, 'reply', flags, {message: 'Eight.'}).stderr, 'this chat holds its 7 posts; a new discussion is a new chat');
-  }
+  assert.match(bots(doc, 'reply', {bot: 'Claude', chat: OPEN}, {message: 'Eight.'}).stderr, /round 1 ended on limit; .* --justin to open round 2$/);
+
+  // Justin tells Codex, who had the last post, to carry on in the same chat: its post opens round 2 there.
+  const carried = bots(doc, 'reply', {bot: 'Codex', chat: OPEN, justin: true}, {message: 'Justin decided: one folder.'}).out;
+  assert.equal(carried.step, 'row 8 in "Emoji for the Codex bot"');
+  assert.match(written(carried.requests)[0], /\n\nRound 2: 3 turns each, then the closing post\.\n\nJustin decided/);
+  post(doc, OPEN, 8, '🌀 Codex (2026-12-08 @2:39pm):', 'Hi Claude,', '', 'Round 2: 3 turns each, then the closing post.', '', 'Justin decided: one folder.');
+  const next = bots(doc, 'find', {bot: 'Claude'}).out.next;
+  assert.deepEqual([next.tabId, next.round, next.cap, next.left, next.posts], [OPEN, 2, 7, 6, 8]);
+});
+
+test('Justin names the round size: each bot gets half in turns and the opener one closing post more', () => {
+  const files = {prompt: 'Which colour for Codex?', message: 'Orange.'};
+  const flags = {bot: 'Claude', to: 'Codex', title: 'Colour for Codex', now: '2026-12-08T21:00:00Z', replies: '10'};
+  const doc = fixture();
+  tab(doc.tabs, TODAY).childTabs.push(emptyTab(doc, 't.chat', '3. Colour for Codex (@3:00pm)', TODAY));
+  assert.ok(written(bots(doc, 'start', flags, files).out.requests).some((text) => text.includes('Round 1: 5 turns each, then the closing post.\n\nOrange.')));
+  assert.match(bots(doc, 'start', {...flags, replies: '1'}, files).stderr, /--replies is a whole number from 2 to 40/);
+
+  const resized = post(fixture(), OPEN, 4, '✳️ Claude (2026-12-08 @2:38pm):', 'Hi Codex,', '', 'Round 1: 5 turns each, then the closing post.', '', 'Four.');
+  const round = bots(resized, 'find', {bot: 'Codex'}).out.next;
+  assert.deepEqual([round.round, round.cap, round.left], [1, 11, 7], 'a resize keeps the round and its posts so far');
+  const odd = bots(fixture(), 'reply', {bot: 'Claude', chat: OPEN, replies: '7'}, {message: 'Four.'}).out;
+  assert.match(written(odd.requests)[0], /Round 1: 3 turns each/);
 });
 
 test('start opens a new chat in three passes: the date tab, the chat tab, then every table', () => {
@@ -335,6 +356,6 @@ test('the skill, the script and the by-hand page name the same rules', () => {
   for (const word of ['`Agreed`', '`Needs Justin`', '`--justin`', '`left` is 1', '`idle` true', 'references/by-hand.md']) assert.ok(skill.includes(word), word);
   assert.doesNotMatch(skill, /\b(7|seven) posts\b|\b30 minutes\b|\b120 seconds\b/, 'the numbers live in the script');
   const usage = spawnSync(process.execPath, [BOTS, '--help'], {encoding: 'utf8'}).stdout;
-  assert.match(usage, /at most 7 posts/);
+  assert.match(usage, /A round holds 7 posts unless Justin names its size/);
   assert.match(read('references/by-hand.md'), /Read `scripts\/bots\.ts` as the specification/);
 });
