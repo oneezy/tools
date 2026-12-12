@@ -1,6 +1,6 @@
 {
   "name": "@oneezy/skills",
-  "version": "0.62.1",
+  "version": "0.63.0",
   "private": true,
   "type": "module",
   "description": "Authored skills and locked third-party sources for the tools monorepo.",

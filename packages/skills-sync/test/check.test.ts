@@ -235,15 +235,18 @@ test("check fails when skills-sync.lock.json is not what refresh would write fro
   assert.match(clone.stdout, /^check: clean, 3 own skills, 0 generated files as built$/m);
 });
 
-test("every group under skills/ ships in exactly one plugin: a group no plugin takes is a note (the published guard checks the library as it is; the library's own check fails on it), one two plugins take fails; adding it to a plugin's group list clears both", () => {
+test("every group under skills/ ships in exactly one plugin: a folder of Justin's no plugin names is a plugin of its own (named after it, built like oneezy), one two plugins take fails; adding it to a plugin's group list makes it part of that plugin instead", () => {
   write("skills/dev/dev-loop/SKILL.md", skillMd("dev-loop"));
-  const nowhere = cli("check");
-  assert.equal(nowhere.status, 0, nowhere.stdout);
+  const unbuilt = cli("check");
+  assert.equal(unbuilt.status, 1, unbuilt.stdout);
+  assert.match(unbuilt.stdout, /plugins\/dev\/skills\/dev-loop\/SKILL\.md: missing; build would write it/);
+  assert.equal(cli("build", "--quiet").status, 0);
+  const own = cli("check");
+  assert.equal(own.status, 0, own.stdout);
+  assert.ok(!own.stdout.includes("note: skills/dev"), own.stdout);
   assert.ok(
-    nowhere.stdout.includes(
-      `note: skills/dev: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add "dev" to a plugin's group\n`,
-    ),
-    nowhere.stdout,
+    fs.existsSync(path.join(root, "plugins", "dev", "skills", "dev-loop", "SKILL.md")),
+    "dev built as its own plugin",
   );
   const config = CONFIG();
   const twice = {
@@ -262,7 +265,7 @@ test("every group under skills/ ships in exactly one plugin: a group no plugin t
   const good = cli("check");
   assert.deepEqual(problems(good), []);
   assert.equal(good.status, 0, good.stdout);
-  assert.ok(!good.stdout.includes("note: skills/dev"), good.stdout);
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "dev")), "dev is part of oneezy now, not a plugin of its own");
 });
 
 test("one plugin can take several groups: plugins/oneezy holds the skills of skills/oneezy, skills/team and skills/lab, its NOTICE names the three folders, and a skill in a group beside the plugin's own must be named <group>-<name>", () => {

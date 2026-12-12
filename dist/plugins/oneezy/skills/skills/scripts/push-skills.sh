@@ -18,8 +18,13 @@ tools=$(tools_checkout "$project")
 [ -n "$tools" ] || exit 0
 [ "$tools" != "$project" ] || [ $retry = 1 ] || exit 0
 g() { git -C "$tools" "$@"; }
-# the library, and what a build of it writes
+# the library, and what a build of it writes; a third-party plugin's build stays behind, since its test edits never ship
 sent_paths=(packages/skills dist/plugins .claude-plugin)
+if command -v node >/dev/null 2>&1; then
+  while IFS= read -r id; do
+    [ -n "$id" ] && sent_paths+=(":(exclude)dist/plugins/$id")
+  done < <(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const[id,p]of Object.entries(c.plugins??{}))if(p.source)console.log(id)' "$tools/packages/skills/skills-sync.json" 2>/dev/null)
+fi
 pending=$(g rev-parse --path-format=absolute --git-path oneezy-skill-edits.pending)
 fail() {
   : >"$pending"

@@ -10,7 +10,7 @@ import { isDir, linkMode, real, setLinkMode, under } from "./fs.js";
 import { runBranches } from "./commands/branches.js";
 import { PROJECT_COMMANDS, runProject, type ProjectCommand } from "./commands/project.js";
 import { HOOK_COMMAND, runPush, runStart } from "./commands/start.js";
-import { findLibrary, Library, looksLikeLibrary } from "./library.js";
+import { findLibrary, Library, libraryConfig, looksLikeLibrary } from "./library.js";
 import { apply, line, Report } from "./plan.js";
 import { byDirection, type Moved, type Position } from "./changelog.js";
 import { ownPlugins, withBuildLock } from "./dev.js";
@@ -81,7 +81,7 @@ GitHub
 Library commands
   update [<source>...]
                    resolve the named sources (every one when none is named) at the tip of their ref, or at the version
-                   skills-sync.json holds them at (a pinned skill at its pin), and their upstream version (release tag,
+                   skills-sync.json holds them at, and their upstream version (release tag,
                    else plugin or package manifest): snapshot under upstream/, rebuild the third-party working set, write
                    skills-sync.lock.json. A source not named keeps its lock
                    entry exactly. Reports each source that moved, from and to (version, commit, commits past it), and
@@ -335,8 +335,8 @@ function libraryCommand(args: Args): void {
 }
 
 /**
- * update (refresh is the same command): the named sources (every one when none is named) at the tip of their ref, pins
- * and --frozen excepted; every other source stays at the lock. Gone-upstream skills are remembered like restore's.
+ * update (refresh is the same command): the named sources (every one when none is named) at the tip of their ref,
+ * --frozen excepted; every other source stays at the lock. Gone-upstream skills are remembered like restore's.
  */
 function runUpdate(lib: Library, args: Args, log: (m: string) => void, report: Report): void {
   if (!lib.hasConfig()) bail(`no ${path.basename(lib.configFile)} in ${lib.root}; add <source> writes one`);
@@ -669,7 +669,7 @@ function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Re
       plan: args.plan,
       log,
       layout,
-      only: ownPlugins(readConfig(lib.configFile)),
+      only: ownPlugins(libraryConfig(lib, readConfig(lib.configFile))),
     });
   // a watcher of the same workspace may be writing the same files
   const r = args.own ? withBuildLock(layout.root ?? lib.root, own) : whole();

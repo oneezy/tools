@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "skills-sync.json",
-  "description": "The committed config of a skills library: the library itself, the third-party repositories it takes skills from (what is taken from each, renames, per-skill pins, attribution), the plugins the library builds, and what every machine takes from it at a release. Hand-edited and written by add; read by skills-sync refresh and build in a checkout, and by sync, status and unlink from the release's commit on GitHub.",
+  "description": "The committed config of a skills library: the library itself, the third-party repositories it takes skills from (what is taken from each, renames, attribution), the plugins the library builds, and what every machine takes from it at a release. Hand-edited and written by add; read by skills-sync refresh and build in a checkout, and by sync, status and unlink from the release's commit on GitHub.",
   "type": "object",
   "required": ["version"],
   "additionalProperties": false,
@@ -140,16 +140,6 @@
           "patternProperties": {
             "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
               "$ref": "#/$defs/name"
-            }
-          }
-        },
-        "pins": {
-          "description": "Per-skill commits (by upstream folder name) that hold a skill while its siblings follow ref; edit the commit to move it.",
-          "type": "object",
-          "additionalProperties": false,
-          "patternProperties": {
-            "^[A-Za-z0-9][A-Za-z0-9._-]*$": {
-              "$ref": "#/$defs/commit"
             }
           }
         },

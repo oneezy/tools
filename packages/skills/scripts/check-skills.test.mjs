@@ -6,7 +6,6 @@ import { test } from "node:test";
 import {
   descriptionProblems,
   duplicateProblems,
-  groupProblems,
   invocationProblems,
   problems,
   referenceProblems,
@@ -128,20 +127,18 @@ test("an oneezy skill has a row in /oneezy:ask naming who starts it, and its plu
   );
 });
 
-test("every group under skills/ ships in a plugin: a group no plugin takes fails, a plugin may take several groups", () => {
-  const library = (plugins) => ({
-    "skills-sync.json": JSON.stringify({ plugins }),
-    "skills/oneezy/a/SKILL.md": skill(),
-    "skills/dev/b/SKILL.md": skill(),
-    "skills/lab/c/SKILL.md": skill(),
-  });
-  withLibrary(library({ oneezy: { group: "oneezy" }, lab: { group: "lab" } }), (repo) =>
-    assert.deepEqual(groupProblems(repo), [
-      "skills/dev: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add it to a plugin's group",
-    ]),
-  );
-  withLibrary(library({ oneezy: { group: ["oneezy", "lab", "dev"] }, theirs: { source: "someone/else" } }), (repo) =>
-    assert.deepEqual(groupProblems(repo), []),
+test("a third-party working set under skills/ is not checked: it is restored, never authored", () => {
+  withLibrary(
+    {
+      "skills-sync.json": JSON.stringify({ sources: { "matt-pocock": {}, loose: {} }, plugins: { matt: { source: "matt-pocock" } } }),
+      "skills/matt/a/SKILL.md": skill("Fill in <name>."),
+      "skills/loose/b/SKILL.md": skill("Fill in <name>."),
+      "skills/mine/c/SKILL.md": skill("Fill in <name>."),
+    },
+    (repo) =>
+      assert.deepEqual(descriptionProblems(repo), [
+        "mine/c: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
+      ]),
   );
 });
 

@@ -103,7 +103,7 @@ test("on, list, off and unlink in a project run the tools folder's own build of 
     assert.ok(pointsAt(path.join(w.project, ".claude/skills", id), path.join(w.tools, "dist/plugins", id)), id);
     assert.ok(pointsAt(path.join(w.project, ".agents/skills", id), path.join(w.tools, "dist/plugins", id)), id);
   }
-  assert.ok(pointsAt(path.join(w.project, "skills/oneezy"), path.join(w.tools, "packages/skills/skills/oneezy")));
+  assert.ok(pointsAt(path.join(w.project, "skills"), path.join(w.tools, "packages/skills/skills")));
   assert.deepEqual(JSON.parse(read(path.join(w.project, ".claude/settings.local.json"))), {
     enabledPlugins: { "dev@synced": false },
   });
@@ -131,7 +131,8 @@ test("on, list, off and unlink in a project run the tools folder's own build of 
 
   const unlink = await cli(w.m, ["unlink"], {}, w.project);
   assert.equal(unlink.status, 0, unlink.stdout + unlink.stderr);
-  for (const gone of [".claude", ".agents", "skills"]) assert.equal(fs.existsSync(path.join(w.project, gone)), false);
+  for (const gone of [".claude", ".agents/skills", "skills"])
+    assert.equal(fs.existsSync(path.join(w.project, gone)), false, gone);
   assert.deepEqual(JSON.parse(read(path.join(w.project, LIST_NAME))), { on: ["oneezy"], off: ["figma"] });
 });
 
@@ -156,7 +157,7 @@ test("--plan changes nothing; a name the library does not have links nothing; a 
   assert.ok(isLink(path.join(w.project, ".agents/skills/oneezy")));
 });
 
-test("the tools folder itself goes by every library plugin until it has a list of its own, and never gets a skills folder", async () => {
+test("the tools folder itself goes by every library plugin until it has a list of its own, and gets the skills symlink to its own library", async () => {
   const w = workspace();
   fs.mkdirSync(path.join(w.tools, ".git", "info"), { recursive: true });
   const state = await cli(w.m, ["list", "--json"], {}, w.tools);
@@ -168,7 +169,7 @@ test("the tools folder itself goes by every library plugin until it has a list o
   assert.equal(link.status, 0, link.stdout + link.stderr);
   for (const id of ["oneezy", "dev", "matt"])
     assert.ok(pointsAt(path.join(w.tools, ".claude/skills", id), path.join(w.tools, "dist/plugins", id)), id);
-  assert.equal(fs.existsSync(path.join(w.tools, "skills")), false);
+  assert.ok(pointsAt(path.join(w.tools, "skills"), path.join(w.tools, "packages/skills/skills")));
   assert.equal(fs.existsSync(path.join(w.tools, ".claude/settings.local.json")), false);
   assert.equal(fs.existsSync(path.join(w.tools, LIST_NAME)), false);
 

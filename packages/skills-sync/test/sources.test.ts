@@ -107,7 +107,21 @@ function changes(r: { stdout: string }): Array<{ kind: string; path: string }> {
   );
 }
 
-const body = (name: string) => fs.readFileSync(path.join(lib.agents, name, "SKILL.md"), "utf8");
+/** A third-party skill's working copy: in its plugin's folder under skills/ (the source's id when no plugin packages it). */
+function w(name: string): string {
+  const folders = [...lib.thirdParty()].sort();
+  return (
+    folders.map((f) => path.join(lib.own, f, name)).find((p) => lexists(p)) ??
+    path.join(lib.own, folders[0] ?? "none", name)
+  );
+}
+
+/** Every third-party folder under skills/ gone: the working set as a fresh clone has it. */
+function wipeWorking(): void {
+  for (const f of lib.thirdParty()) fs.rmSync(path.join(lib.own, f), { recursive: true, force: true });
+}
+
+const body = (name: string) => fs.readFileSync(path.join(w(name), "SKILL.md"), "utf8");
 
 beforeAll(() => {
   base = fs.mkdtempSync(path.join(os.tmpdir(), "skills-sync-sources-"));
@@ -164,16 +178,16 @@ test("refresh snapshots the selected skills and the attribution file, writes .sn
   }
   assert.deepEqual(
     fs.readdirSync(lib.root).sort(),
-    [".agents", "skills", "skills-sync.json", "skills-sync.lock.json", "upstream"],
+    ["skills", "skills-sync.json", "skills-sync.lock.json", "upstream"],
     "refresh writes nothing else into the library",
   );
 
   for (const n of ["a", "b"]) {
-    const w = path.join(lib.agents, n);
-    assert.ok(fs.existsSync(path.join(w, "SKILL.md")), `${n} in the working set`);
-    assert.ok(!isLink(w), "a copy, not a link");
+    const copy = w(n);
+    assert.ok(fs.existsSync(path.join(copy, "SKILL.md")), `${n} in the working set`);
+    assert.ok(!isLink(copy), "a copy, not a link");
   }
-  assert.ok(!lexists(path.join(lib.agents, "c")));
+  assert.ok(!lexists(w("c")));
 
   const before = [lib.lockFile, path.join(snap, ".snapshot.json")].map((f) => fs.readFileSync(f, "utf8"));
   const again = cli("refresh", "--json");
@@ -185,9 +199,44 @@ test("refresh snapshots the selected skills and the attribution file, writes .sn
   );
 });
 
-test("latest by default: a new upstream commit moves unpinned skills on refresh, not on refresh --frozen; a per-skill pin holds that skill at its commit while its sibling moves; editing the pin moves it", () => {
+test("the working set sits flat in the skills folder: a source's copies go in its plugin's folder (the source id without one), hidden from git by the .gitignore refresh writes there; the scan of Justin's own skips them", () => {
+  config({ up: source(up) }, { plugins: { matt: { displayName: "Matt", source: "up" } } });
+  const r = cli("refresh", "--quiet");
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fs.existsSync(path.join(lib.own, "matt", "a", "SKILL.md")), "in skills/matt/, the plugin's folder");
+  assert.equal(
+    fs.readFileSync(path.join(lib.own, "matt", ".gitignore"), "utf8"),
+    "# written by skills-sync: a third-party plugin's working set, never committed\n*\n",
+  );
+  assert.deepEqual([...lib.workingSet().keys()], ["a", "b"]);
+  assert.deepEqual(lib.ownSkills(), ["own-one"], "skills/matt is not one of Justin's");
+  assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
+});
+
+test("update wipes a test edit to a third-party skill and says which files it wiped; the copies an older version left in .agents/skills go", () => {
+  config({ up: source(up) });
+  assert.equal(cli("refresh", "--quiet").status, 0);
+  fs.appendFileSync(path.join(w("a"), "SKILL.md"), "a test edit\n");
+  fs.writeFileSync(path.join(w("a"), "notes.md"), "mine\n");
+  const legacy = path.join(lib.root, ".agents", "skills", "a");
+  fs.mkdirSync(legacy, { recursive: true });
+  fs.writeFileSync(path.join(legacy, "SKILL.md"), "---\nname: a\ndescription: old\n---\nold\n");
+
+  const r = cli("refresh", "--json");
+  assert.equal(r.status, 0, r.stderr);
+  const acts = JSON.parse(r.stdout).actions as Array<{ kind: string; path: string; note?: string }>;
+  const copy = acts.find((a) => a.kind === "copy" && a.path === w("a"));
+  assert.equal(copy?.note, "test edits wiped: SKILL.md, notes.md");
+  assert.ok(!body("a").includes("a test edit"), "upstream's file is back");
+  assert.ok(!fs.existsSync(path.join(w("a"), "notes.md")));
+  assert.ok(acts.some((a) => a.kind === "delete" && a.path === legacy && /moved into skills/.test(a.note ?? "")));
+  assert.ok(!fs.existsSync(legacy));
+  assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
+});
+
+test("latest by default: a new upstream commit moves every skill on refresh, not on refresh --frozen; there are no pins: skills-sync.json refuses one", () => {
   const first = up.head();
-  config({ up: source(up), held: source(up, { skills: { a: "held-a", b: "held-b" }, pins: { a: first } }) });
+  config({ up: source(up), other: source(up, { skills: { a: "other-a", b: "other-b" } }) });
   assert.equal(cli("refresh", "--quiet").status, 0);
   up.skill("a", "a, second edition");
   up.skill("b", "b, second edition");
@@ -202,46 +251,16 @@ test("latest by default: a new upstream commit moves unpinned skills on refresh,
   const moved = cli("refresh", "--json");
   assert.equal(moved.status, 0, moved.stderr);
   const lock = json(lib.lockFile);
-  assert.equal(lock.sources.up.commit, second, "unpinned a and b moved with their source");
-  assert.equal(lock.sources.held.commit, second, "the held source is at the tip");
-  assert.equal(
-    lock.sources.held.skills["held-a"].commit,
-    first,
-    "the pinned skill is held at its pin, which the lock shows on the skill",
-  );
-  assert.equal(
-    lock.sources.held.skills["held-b"].commit,
-    undefined,
-    "its sibling in the same source moved with the source",
-  );
-  assert.equal(lock.sources.held.skills["held-a"].hash, recipeHash(path.join(lib.upstream, "held", "skills", "a")));
-  assert.ok(body("a").includes("second edition"));
-  assert.ok(
-    !body("held-a").includes("second edition"),
-    "the working-set copy of the pinned skill is the first edition",
-  );
-  assert.ok(body("held-b").includes("second edition"));
-  assert.ok(
-    fs.readFileSync(path.join(lib.upstream, "up", "skills", "a", "SKILL.md"), "utf8").includes("second edition"),
-  );
-  assert.ok(
-    !fs.readFileSync(path.join(lib.upstream, "held", "skills", "a", "SKILL.md"), "utf8").includes("second edition"),
-  );
+  assert.equal(lock.sources.up.commit, second, "a and b moved with their source");
+  assert.equal(lock.sources.other.commit, second, "and so did every skill of the other source");
+  for (const n of ["other-a", "other-b"]) assert.equal(lock.sources.other.skills[n].commit, undefined);
+  for (const n of ["a", "b", "other-a", "other-b"]) assert.ok(body(n).includes("second edition"), n);
   assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
 
-  config({ up: source(up), held: source(up, { skills: { a: "held-a", b: "held-b" }, pins: { a: second } }) });
-  const edited = cli("refresh", "--json");
-  assert.equal(edited.status, 0, edited.stderr);
-  assert.equal(
-    json(lib.lockFile).sources.held.skills["held-a"].commit,
-    undefined,
-    "pinned at the source's own commit: nothing to show",
-  );
-  assert.ok(body("held-a").includes("second edition"));
-  assert.ok(
-    changes(edited).every((a) => /held|skills-sync\.lock\.json$/.test(a.path)),
-    `only the held source changed: ${JSON.stringify(changes(edited))}`,
-  );
+  config({ up: source(up, { pins: { a: first } }) });
+  const pinned = cli("refresh", "--quiet");
+  assert.notEqual(pinned.status, 0, "a pin is not part of skills-sync.json");
+  assert.match(pinned.stderr, /pins/);
 });
 
 test("refresh --frozen never moves a source upstream: after an upstream commit it installs every source at the lock's commit, from a clone that has only the config and the lock, and never rewrites the lock; a second frozen refresh changes nothing", () => {
@@ -251,7 +270,7 @@ test("refresh --frozen never moves a source upstream: after an upstream commit i
   up.skill("a", "a, newer than the lock");
   up.commit("later");
   fs.rmSync(lib.upstream, { recursive: true });
-  fs.rmSync(lib.agents, { recursive: true });
+  wipeWorking();
   fs.rmSync(lib.localFile, { force: true });
 
   const frozen = cli("refresh", "--frozen", "--quiet", "--json");
@@ -259,7 +278,7 @@ test("refresh --frozen never moves a source upstream: after an upstream commit i
   assert.ok(!body("a").includes("newer"), "restored at the commit in the lock, not the tip");
   assert.equal(fs.readFileSync(lib.lockFile, "utf8"), lockText, "the lock was not rewritten");
   assert.ok(fs.existsSync(path.join(lib.upstream, "up", "skills", "a", "SKILL.md")));
-  assert.equal(lexists(path.join(lib.agents, "own-one")), false);
+  assert.equal(lexists(w("own-one")), false);
   assert.deepEqual(
     changes(cli("refresh", "--frozen", "--quiet", "--json")),
     [],
@@ -275,7 +294,7 @@ test("a rename (tdd -> pstack-tdd) yields .agents/skills/pstack-tdd with name: p
   config({ up: source(up, { skills: { tdd: "pstack-tdd", a: "a" } }) });
   assert.equal(cli("refresh", "--quiet").status, 0);
   assert.equal(body("pstack-tdd"), "---\nname: pstack-tdd\ndescription: tdd skill\n---\nred, green\n");
-  assert.ok(!lexists(path.join(lib.agents, "tdd")));
+  assert.ok(!lexists(w("tdd")));
   const snapshot = fs.readFileSync(path.join(lib.upstream, "up", "skills", "tdd", "SKILL.md"), "utf8");
   assert.equal(
     snapshot,
@@ -291,7 +310,7 @@ test("a rename (tdd -> pstack-tdd) yields .agents/skills/pstack-tdd with name: p
   );
   assert.ok(!("tdd" in lock.sources.up.skills));
   assert.deepEqual(changes(cli("refresh", "--json")), [], "settled");
-  fs.rmSync(lib.agents, { recursive: true });
+  wipeWorking();
   assert.equal(cli("refresh", "--frozen", "--quiet").status, 0);
   assert.equal(body("pstack-tdd"), "---\nname: pstack-tdd\ndescription: tdd skill\n---\nred, green\n");
 });
@@ -318,7 +337,7 @@ test("the config and the local file validate against the shipped schemas; the sk
   const { shippedSchema, validate } = await import("../src/schema.js");
   const { readConfig } = await import("../src/sources.js");
   config(
-    { up: source(up, { skills: { a: "a", b: "renamed-b" }, pins: { a: up.head() } }) },
+    { up: source(up, { skills: { a: "a", b: "renamed-b" } }) },
     {
       library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
       plugins: {
@@ -380,23 +399,20 @@ test("a selected skill missing upstream is reported once, remembered in skills-s
   const retry = cli("refresh", "--retry", "--quiet");
   assert.equal(retry.status, 0, retry.stderr);
   assert.ok("zzz" in json(lib.lockFile).sources.up.skills);
-  assert.ok(fs.existsSync(path.join(lib.agents, "zzz", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(w("zzz"), "SKILL.md")));
   assert.equal(json(lib.localFile).unavailable, undefined);
 
   config({ up: source(up, { skills: ["a", "zzz"] }) });
   const r = cli("refresh", "--json");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(
-    changes(r).some((a) => a.kind === "delete" && a.path.endsWith(path.join(".agents", "skills", "b"))),
+    changes(r).some((a) => a.kind === "delete" && a.path.endsWith(path.join("skills", "up", "b"))),
     "working-set copy of b deleted",
   );
-  assert.ok(!lexists(path.join(lib.agents, "b")));
+  assert.ok(!lexists(w("b")));
   assert.ok(!lexists(path.join(lib.upstream, "up", "skills", "b")), "snapshot of b deleted");
-  assert.ok(fs.existsSync(path.join(lib.agents, "a", "SKILL.md")));
-  assert.ok(
-    isLink(path.join(lib.agents, "own-one")) || !lexists(path.join(lib.agents, "own-one")),
-    "own skills are not the business of refresh",
-  );
+  assert.ok(fs.existsSync(path.join(w("a"), "SKILL.md")));
+  assert.ok(isLink(w("own-one")) || !lexists(w("own-one")), "own skills are not the business of refresh");
   assert.deepEqual(Object.keys(json(lib.lockFile).sources.up.skills), ["a", "zzz"]);
 });
 
@@ -526,8 +542,7 @@ test("remove <source> takes out what add put in and what build made of it: the c
     "write skills-sync.json",
     "write skills-sync.lock.json",
     "delete upstream/up",
-    "delete .agents/skills/a",
-    "delete .agents/skills/b",
+    "delete skills/up",
     "delete plugins/up",
     "write .claude-plugin/marketplace.json",
   ])
@@ -548,14 +563,9 @@ test("remove <source> takes out what add put in and what build made of it: the c
   assert.deepEqual(Object.keys(c.sources), ["other"]);
   assert.deepEqual(Object.keys(c.plugins).sort(), ["oneezy", "other-plugin"], "the authored group stays");
   assert.deepEqual(Object.keys(json(lib.lockFile).sources), ["other"]);
-  for (const gone of [
-    path.join(lib.upstream, "up"),
-    path.join(lib.agents, "a"),
-    path.join(lib.agents, "b"),
-    path.join(lib.plugins, "up"),
-  ])
+  for (const gone of [path.join(lib.upstream, "up"), w("a"), w("b"), path.join(lib.plugins, "up")])
     assert.ok(!lexists(gone), `${gone} removed`);
-  assert.ok(fs.existsSync(path.join(lib.agents, "c", "SKILL.md")), "another source's copy stays");
+  assert.ok(fs.existsSync(path.join(w("c"), "SKILL.md")), "another source's copy stays");
   assert.ok(fs.existsSync(path.join(lib.plugins, "other-plugin")) && fs.existsSync(path.join(lib.plugins, "oneezy")));
   assert.deepEqual(names(), ["oneezy", "other-plugin"]);
   const after = cli("check");
@@ -571,7 +581,7 @@ test("remove <source> takes out what add put in and what build made of it: the c
   );
   const dup = cli("remove", "dup", "--quiet");
   assert.equal(dup.status, 0, dup.stderr);
-  assert.ok(fs.existsSync(path.join(lib.agents, "c", "SKILL.md")), "the copy other holds stays");
+  assert.ok(fs.existsSync(path.join(w("c"), "SKILL.md")), "the copy other holds stays");
   assert.deepEqual(Object.keys(json(lib.configFile).sources), ["other"]);
 
   fs.writeFileSync(

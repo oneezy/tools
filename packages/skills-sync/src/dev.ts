@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { build } from "./build.js";
-import { under } from "./fs.js";
+import { isDir, isFile, under } from "./fs.js";
 import { WORKSPACE_PLUGINS } from "./layout.js";
-import { Library } from "./library.js";
+import { libraryConfig, Library } from "./library.js";
 import { line } from "./plan.js";
 import { linkProject, LIST_NAME, projectList } from "./project.js";
 import { groupsOf, readConfig, type Config } from "./sources.js";
@@ -13,6 +13,8 @@ import { watchSource } from "./watch.js";
 
 /** Where the library sits in the tools folder. */
 const LIBRARY = ["packages", "skills"];
+/** How often the project's list file is looked at for a change. */
+const LIST_POLL_MS = 500;
 /** How old another process's build lock may be before it counts as left behind by one that died. */
 const LOCK_STALE_MS = 60_000;
 
@@ -62,13 +64,30 @@ export function ownPlugins(config: Config): string[] {
 }
 
 /**
- * Build the plugins made of Justin's own skills into the tools folder's built plugins, the same bytes a whole build
- * writes, and only the files that differ. The third-party plugins move only when a source is updated, so they are left
- * as they are.
+ * The plugins a save can rebuild: Justin's own, and every third-party plugin whose working set is restored (its folder
+ * under skills/ and its snapshot are there), so a test edit to a Matt or PStack skill rebuilds that plugin too.
+ */
+export function editablePlugins(lib: Library, config: Config): string[] {
+  const own = ownPlugins(config);
+  const restored = Object.keys(config.plugins).filter((id) => {
+    const source = config.plugins[id].source;
+    return (
+      !!source &&
+      config.sources[source] !== undefined &&
+      isDir(lib.workingDir(source, config)) &&
+      isFile(path.join(lib.upstream, source, ".snapshot.json"))
+    );
+  });
+  return [...own, ...restored];
+}
+
+/**
+ * Build the plugins a save can change into the tools folder's built plugins, the same bytes a whole build writes, and
+ * only the files that differ: Justin's own plugins, and the third-party ones whose working set is restored.
  */
 export function rebuildOwn(tools: string): Rebuild {
   const lib = new Library(path.join(tools, ...LIBRARY));
-  const own = ownPlugins(readConfig(lib.configFile));
+  const own = editablePlugins(lib, libraryConfig(lib, readConfig(lib.configFile)));
   const result = withBuildLock(tools, () =>
     build(lib, {
       plugins: true,
@@ -146,16 +165,18 @@ export function watchProject(options: DevOptions): () => void {
     (error) => say(`skills: the watcher reported ${String(error)}`),
     options.delay,
   );
+  // the list sits in .agents/, which may not exist yet: its file is polled, not watched
+  const listFile = path.join(project, ...LIST_NAME.split("/"));
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const lists = fs.watch(project, (_event, filename) => {
-    if (filename?.toString() !== LIST_NAME) return;
+  const onList = (now: fs.Stats, before: fs.Stats) => {
+    if (now.mtimeMs === before.mtimeMs && now.size === before.size) return;
     clearTimeout(timer);
     timer = setTimeout(() => relinkAndSay(project, tools, say), options.delay ?? 200);
-  });
-  lists.on("error", (error) => say(`skills: the watcher reported ${String(error)}`));
+  };
+  fs.watchFile(listFile, { interval: LIST_POLL_MS }, onList);
   return () => {
     clearTimeout(timer);
-    lists.close();
+    fs.unwatchFile(listFile, onList);
     stopSource();
   };
 }

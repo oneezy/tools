@@ -15,7 +15,7 @@ A skill written in the Library itself, flat or inside a Group.
 _Avoid_: local skill, custom skill
 
 **Group**:
-A folder of own skills under `skills/` (`oneezy`, `dev`). A Plugin's `group` in the config names the Groups it packages, one or several; every Group ships in exactly one Plugin, and a skill in a Group a Plugin takes beside the one named after it is named `<group>-<name>`. In oneezy/tools each Group is a Plugin of its own name, so a skill is its folder name alone (`oneezy:status`, `dev:loop-1`).
+A folder of own skills under `skills/` (`oneezy`, `dev`): every folder there but a Working set. A Group no Plugin in the config takes ships as a Plugin of its own name. A Plugin's `group` in the config names the Groups it packages, one or several; every Group ships in exactly one Plugin, and a skill in a Group a Plugin takes beside the one named after it is named `<group>-<name>`. In oneezy/tools each Group is a Plugin of its own name, so a skill is its folder name alone (`oneezy:status`, `dev:loop-1`).
 _Avoid_: category, namespace
 
 **Playground**:
@@ -33,7 +33,7 @@ A project on the PC whose chats read the Library's Plugins from the Tools folder
 _Avoid_: development project
 
 **List**:
-`.skills-sync.json` at a Linked project's root: `on`, the Library Plugins linked there; `off`, other Account plugins switched off there; `view`, false to leave the View out. Local and hidden from git; `on` and `off` edit it.
+`.agents/skills-sync.json` in a Linked project (1.0 kept it at the root as `.skills-sync.json`; it moves on the next link): `on`, the Library Plugins built and linked there; `off`, other Account plugins switched off there; `view`, false to leave the View out. Local and hidden from git; `on` and `off` edit it.
 _Avoid_: project record, receipt, config (that is the Library's `skills-sync.json`)
 
 **Plugin link**:
@@ -41,13 +41,13 @@ _Avoid_: project record, receipt, config (that is the Library's `skills-sync.jso
 _Avoid_: skill link, alias
 
 **View**:
-The `skills` folder at a Linked project's root, one link per Plugin on the List: a Group of Justin's own to its source, so an edit there is an edit of the Library; any other Plugin to its built skills. Never made in the Tools folder, and never in place of a project's own `skills` folder.
+The `skills` symlink at a Linked project's root, the Tools folder's included: one symlink to the Library's `skills/`, so every Plugin's skills sit in one flat folder and an edit there is an edit of the Library. Never in place of a project's own `skills` folder.
 
 **Off switch**:
 `"<plugin>@synced": false` under `enabledPlugins` in a Linked project's `.claude/settings.local.json`, written for every Library Plugin that is not on and every name under `off`, so the Account plugin stays out of that project's chats. Claude Code only; a cloud chat follows the switches at claude.ai.
 
 **Watcher**:
-`dev`: link, then rebuild a Plugin when one of its Own skills is saved (`build --own`, the bytes a Release build writes) and link again when the List changes. It ends with the terminal that started it.
+`dev`: link, then rebuild a Plugin when one of its skills is saved (an Own skill with `build --own`, the bytes a Release build writes; a restored Working set as a test) and link again when the List changes. It ends with the terminal that started it.
 _Avoid_: daemon, service
 
 **Project command**:
@@ -57,7 +57,7 @@ _Avoid_: machine command
 ### Third-party skills
 
 **Source**:
-A third-party repo the Library takes skills from, declared in the config with its Selection, renames and pins (`matt-pocock`, `pstack`, `anthropic`, `diagram-design`).
+A third-party repo the Library takes skills from, declared in the config with its Selection and renames, always at the latest of its `ref` unless Justin asks for a held version (`matt-pocock`, `pstack`, `anthropic`, `diagram-design`).
 _Avoid_: upstream, vendor, dependency
 
 **Selection**:
@@ -106,7 +106,7 @@ The branch a Checkout's work lands on and its main folder stays on: `next` when 
 _Avoid_: default branch (GitHub's word, `main` in most of Justin's repositories)
 
 **Working set**:
-A copy of each third-party skill under the Library's `.agents/skills/`, written by `refresh` from the Snapshots with renames applied, which `build` packages. Never committed, never in a Linked project.
+A copy of each third-party skill under the Library's `skills/<plugin>/`, the Plugin that ships its Source, written by `refresh` from the Snapshots with renames applied, which `build` packages. A `.gitignore` of `*` keeps it out of git. Editable for a test: the next update wipes every edit and names the files.
 
 ### Packaging
 

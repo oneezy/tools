@@ -30,7 +30,7 @@ To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CL
 ## Session start, dev and push
 
 - `scripts/start.sh` is the session start each harness's hook entry runs through `npx @oneezy/skills-sync@latest start`. It only brings branches up to date: the session's repository and the ones beside it (`scripts/branches.sh`), then the install (`scripts/install.sh`). It installs no plugin and links no skill. `scripts/start.sh --last` shows what the last one printed. Run `start.sh` from the session's folder when Justin asks to catch up now.
-- `skills-sync dev`, run by a project's `pnpm dev`, links the project and watches the tools folder: a saved change to one of Justin's own skills rebuilds its plugin there.
+- `skills-sync dev`, run by a project's `pnpm dev`, links the project and watches the tools folder: a saved change to any skill in the `skills` symlink rebuilds its plugin there. An edit to a third-party plugin (`skills/matt`, `skills/pstack`) is a test: the next update wipes it.
 - `scripts/push-skills.sh`, run by a project's pre-push hook as `skills-sync push`, sends the skill edits waiting in the tools folder, and the plugins rebuilt from them, to tools `dev` as a pull request.
 
 Each script's header says what it does and what it leaves alone.
@@ -45,7 +45,7 @@ Each script's header says what it does and what it leaves alone.
 | reload my skills, Oneezy skills reload | **Reload** |
 | take the skills out of this project | `unlink --plan`, show it, then `unlink` on his yes |
 | a skill he asks for is not here, my skills are missing | **Missing skill** |
-| update my skills, update everything | **Change**: `update` |
+| update my skills, update my Oneezy skills, update everything | **Change**: `update` (every third-party plugin to latest; its result lists the test edits it wiped), then send his own skill edits waiting in the tools folder with them in the same pull request |
 | update or upgrade X (the Matt Pocock skills, or any source) | **Change**: `update <source> --to latest` |
 | upgrade X to 1.4.0, downgrade X to 1.3.0 | **Change**: `update <source> --to <version>` |
 | downgrade X, go back to the previous release | **Change**: `update <source> --to previous` |
@@ -85,9 +85,10 @@ Inside ChatGPT no script runs. There, update and missing-skill requests follow `
 ## Rules
 
 - **Nothing in a home folder.** Never install a plugin, a skill, a hook or a file of this tool under `~/.claude`, `~/.codex` or `~/.hermes`, by this tool or by a harness's own command. A copy found there is an old install: list it for Justin and remove it only when he asks.
-- **What the tool writes.** In a project: the links (`.claude/skills/<plugin>`, `.agents/skills/<plugin>`, the `skills` folder), the list `.skills-sync.json`, the off switches in `.claude/settings.local.json`, and a marked block in `.git/info/exclude` that keeps all of it out of git. In the tools folder: the built plugins. Change them through the tool, never by hand.
+- **What the tool writes.** In a project: the links (`.claude/skills/<plugin>`, `.agents/skills/<plugin>`, the `skills` symlink to the library's `skills/`), the list `.agents/skills-sync.json`, the off switches in `.claude/settings.local.json`, and a marked block in `.git/info/exclude` that keeps all of it out of git. In the tools folder: the built plugins. Change them through the tool, never by hand.
 - **The list is Justin's.** A project gets only the plugins he names. Never turn one on or off, or start a list, that he did not ask for.
-- A source moves only through **Change**, when Justin asks. Keep pins, `disable-model-invocation` and dirty work exactly as they are.
+- **One flat skills folder.** Every folder under the library's `skills/` is one plugin. A third-party plugin's folder (`matt`, `pstack`, `diagram-design`, `frontend-design`) is restored by Skills Sync and never committed; a source comes in only through **Add**. Every other folder there is Justin's own, like `oneezy` and `dev`: a folder he makes ships as a plugin of its own name.
+- A source moves only through **Change**, when Justin asks, always to latest: never hold a version he did not name. Keep `disable-model-invocation` and dirty work exactly as they are.
 - A **review-only** request is one where Justin asks to see the work first or says not to publish. Do the source, build and tests, open a draft pull request, and stop there: nothing lands or uploads.
 
 ## Finish

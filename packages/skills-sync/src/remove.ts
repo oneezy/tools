@@ -1,6 +1,6 @@
 import path from "node:path";
 import { CONFIG_NAME } from "./config.js";
-import { isDir, isLink, isSkillDir } from "./fs.js";
+import { isDir, isLink } from "./fs.js";
 import { Library } from "./library.js";
 import { lockText, readLockFile } from "./lock.js";
 import { Report } from "./plan.js";
@@ -12,6 +12,7 @@ import {
   lockedUpstream,
   readConfigRaw,
   selection,
+  type Config,
   type Plugin,
   type Source,
 } from "./sources.js";
@@ -93,17 +94,10 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
     });
   const snapshot = path.join(lib.upstream, id);
   if (isDir(snapshot)) report.add({ kind: "delete", path: snapshot, note: `source ${id} removed` });
-  const own = new Set(lib.ownSkills());
-  const held = new Set(
-    Object.entries(lock?.sources ?? {})
-      .filter(([other]) => other !== id)
-      .flatMap(([, s]) => Object.keys(s.skills ?? {})),
-  );
-  for (const n of skills) {
-    const copy = path.join(lib.agents, n);
-    if (!own.has(n) && !held.has(n) && !isLink(copy) && isSkillDir(copy))
-      report.add({ kind: "delete", path: copy, note: `source ${id} removed` });
-  }
+  // the source's folder under skills/ is generated (its working set and the .gitignore refresh wrote): it goes whole,
+  // or the folder would be taken for one of Justin's own once the source is gone
+  const folder = path.join(lib.own, lib.workingFolders(config as unknown as Config).get(id) ?? id);
+  if (isDir(folder) && !isLink(folder)) report.add({ kind: "delete", path: folder, note: `source ${id} removed` });
   const note = `sources.${id}${mine.length ? ` and plugins.${mine.join(", plugins.")}` : ""} removed`;
   report.add({ kind: "write", path: lib.configFile, payload: configText(next), note });
   return { ok: true, id, entry, plugins: mine, skills, config: next, report };

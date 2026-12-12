@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, test } from "vite-plus/test";
+import { Library } from "../src/library.js";
 
 let base: string;
 let root: string;
@@ -123,8 +124,17 @@ function releases(u: Upstream): Record<string, string> {
   return at;
 }
 
+/** A third-party skill's working copy: in its plugin's folder under skills/ (the source's id when no plugin takes it). */
+function copyPath(name: string): string {
+  const folders = [...new Library(root).thirdParty()].sort();
+  return (
+    folders.map((f) => path.join(root, "skills", f, name)).find((p) => fs.existsSync(p)) ??
+    path.join(root, "skills", folders[0] ?? "none", name)
+  );
+}
+
 function working(name: string): string {
-  return text(path.join(".agents", "skills", name, "SKILL.md"));
+  return fs.readFileSync(path.join(copyPath(name), "SKILL.md"), "utf8");
 }
 
 test("update <source> moves only that source to the tip of its ref; every other source's lock entry stays byte for byte; skills-sync.json is never written; refresh is the same command for every source", () => {
@@ -735,7 +745,7 @@ test("a listed source names every upstream skill folder it does not select: one 
   assert.equal(t.status, 0, t.stderr);
   assert.match(t.stderr, /^up: not selected upstream: c, poteto-help \(select them in skills-sync\.json/m);
   assert.ok(!("poteto-help" in json(LOCK).sources.up.skills), "a listed source never takes an unselected skill");
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "skills", "poteto-help")));
+  assert.ok(!fs.existsSync(copyPath("poteto-help")));
 
   const again = cli("update", "--json");
   assert.equal(again.status, 0, again.stderr);
@@ -799,7 +809,7 @@ test('"skills": "*" selects every skill folder under the root with "rename" for 
   assert.deepEqual(Object.keys(json(LOCK).sources.up.skills), ["a", "c", "x-b"]);
   assert.equal(json(LOCK).sources.up.skills["x-b"].path, "skills/b");
   assert.ok(working("x-b").startsWith("---\nname: x-b\n"));
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "skills", "b")));
+  assert.ok(!fs.existsSync(copyPath("b")));
 
   up.skill("poteto-help", "new upstream");
   fs.rmSync(path.join(up.dir, "skills", "c"), { recursive: true });
@@ -810,21 +820,24 @@ test('"skills": "*" selects every skill folder under the root with "rename" for 
   assert.equal(json(LOCK).sources.up.commit, head);
   assert.deepEqual(Object.keys(json(LOCK).sources.up.skills), ["a", "poteto-help", "x-b"]);
   assert.equal(working("poteto-help"), "---\nname: poteto-help\ndescription: poteto-help skill\n---\nnew upstream\n");
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "skills", "c")));
+  assert.ok(!fs.existsSync(copyPath("c")));
   assert.ok(!fs.existsSync(path.join(root, "upstream", "up", "skills", "c")));
   const check = cli("check");
   assert.equal(check.status, 0, check.stdout + check.stderr);
 
-  fs.rmSync(path.join(root, ".agents"), { recursive: true });
+  for (const f of new Library(root).thirdParty())
+    fs.rmSync(path.join(root, "skills", f), { recursive: true, force: true });
   up.skill("later");
   up.commit("after the lock");
   const frozen = cli("refresh", "--frozen", "--quiet");
   assert.equal(frozen.status, 0, frozen.stderr);
-  assert.deepEqual(fs.readdirSync(path.join(root, ".agents", "skills")).sort(), ["a", "poteto-help", "x-b"]);
+  assert.deepEqual([...new Library(root).workingSet().keys()].sort(), ["a", "poteto-help", "x-b"]);
 
   const cfg = JSON.parse(text("skills-sync.json"));
   cfg.generate = { skills: true, plugins: true };
   cfg.plugins = { up: { displayName: "Up", source: "up" } };
+  // the own group no plugin names is built as its own plugin, which takes the library's version
+  cfg.library = { ...cfg.library, version: "0.1.0" };
   fs.writeFileSync(path.join(root, "skills-sync.json"), JSON.stringify(cfg, null, 2) + "\n");
   const b = cli("build", "--plugins", "--quiet");
   assert.equal(b.status, 0, b.stdout + b.stderr);
@@ -890,7 +903,7 @@ test('a folder a "*" source gains upstream never displaces a name another source
   assert.deepEqual(Object.keys(lock.sources.s.skills), ["only-star"]);
   assert.equal(working("a"), shipped.a, "first keeps its a");
   assert.equal(working("b"), shipped.b, "zlast keeps its b");
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "skills", "own-one")), "no copy over the own skill's name");
+  assert.ok(!fs.existsSync(copyPath("own-one")), "no copy over the own skill's name");
   assert.ok(!fs.existsSync(path.join(root, "upstream", "s", "skills", "a")), "not snapshotted either");
   const check = cli("check");
   assert.equal(check.status, 0, check.stdout + check.stderr);
@@ -939,6 +952,6 @@ test('update <other> while a "*" source has no lock entry keeps that source\'s w
   fs.writeFileSync(path.join(root, LOCK), JSON.stringify(lock, null, 2) + "\n");
   const r = cli("update", "other", "--json");
   assert.equal(r.status, 0, r.stderr);
-  for (const n of ["a", "b", "c"]) assert.ok(fs.existsSync(path.join(root, ".agents", "skills", n, "SKILL.md")), n);
+  for (const n of ["a", "b", "c"]) assert.ok(fs.existsSync(path.join(copyPath(n), "SKILL.md")), n);
   assert.ok(!JSON.parse(r.stdout).actions.some((a: { kind: string }) => a.kind === "delete"), "nothing deleted");
 });

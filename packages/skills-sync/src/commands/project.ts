@@ -12,6 +12,7 @@ import {
   linkProject,
   LIST_NAME,
   listText,
+  OLD_LIST_NAME,
   projectList,
   projectState,
   switchPlugins,
@@ -213,8 +214,13 @@ export async function runProject(args: ProjectArgs): Promise<number> {
       if (!switched.notes.length) write(`skills: no plugin is on in ${project} yet: nothing to turn off\n`);
       return 1;
     }
-    if (!args.plan && (!list || listText(switched.list) !== listText(list)))
-      fs.writeFileSync(path.join(project, LIST_NAME), listText(switched.list));
+    if (!args.plan && (!list || listText(switched.list) !== listText(list))) {
+      const file = path.join(project, ...LIST_NAME.split("/"));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, listText(switched.list));
+      // the list moved into .agents/: the old one would only be left behind
+      fs.rmSync(path.join(project, OLD_LIST_NAME), { force: true });
+    }
     list = switched.list;
   }
   if (args.command === "unlink") list = null;
