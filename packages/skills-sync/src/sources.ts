@@ -17,7 +17,7 @@ export interface Config {
 export interface Source {
   /** owner/repo on GitHub, a git URL, or a local path */
   repo: string;
-  /** the branch or tag followed: its tip at every refresh, except skills held by a pin; a full commit holds the whole source */
+  /** the branch or tag followed: its tip at every refresh; a full commit holds the whole source */
   ref: string;
   /** the upstream version held (plain semver): update resolves the release's commit instead of the tip; latest when omitted */
   version?: string;
@@ -27,8 +27,6 @@ export interface Source {
   skills: string[] | Record<string, string> | "*";
   /** beside "skills": "*" only: upstream name -> working-set name for the skills taken under another name */
   rename?: Record<string, string>;
-  /** per-skill commits (by upstream folder name) that hold a skill while its siblings follow ref */
-  pins?: Record<string, string>;
   /** upstream paths of the LICENSE and README files to carry */
   attribution?: string[];
   /** find/replace rules build applies to the text files of this source's skills, and the terms none may keep (adapt.ts) */
@@ -63,12 +61,12 @@ export function selectsAll(s: Source): boolean {
 /**
  * The skills a source selects, sorted by upstream name. A list or a map is the selection itself. "*" selects every name
  * in `upstream` (the skill folders under the root at the source's commit as refresh lists them, or the ones a lock or a
- * snapshot holds) and every pinned one, each under its "rename" name when it has one; `upstream` is unused otherwise.
+ * snapshot holds), each under its "rename" name when it has one; `upstream` is unused otherwise.
  */
 export function selection(s: Source, upstream: Iterable<string> = []): Selected[] {
   const pairs: Array<readonly [string, string]> =
     s.skills === "*"
-      ? [...new Set([...upstream, ...Object.keys(s.pins ?? {})])].map((n) => [n, s.rename?.[n] ?? n] as const)
+      ? [...new Set(upstream)].map((n) => [n, s.rename?.[n] ?? n] as const)
       : Array.isArray(s.skills)
         ? s.skills.map((n) => [n, n] as const)
         : Object.entries(s.skills);

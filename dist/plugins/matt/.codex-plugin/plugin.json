@@ -1,7 +1,7 @@
 {
   "name": "matt",
   "version": "1.3.2",
-  "description": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+  "description": "Matt Pocock's skills from mattpocock/skills, following main.",
   "author": {
     "name": "mattpocock",
     "url": "https://github.com/mattpocock"
@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Matt Pocock",
     "shortDescription": "Matt Pocock's skills from",
-    "longDescription": "Matt Pocock's skills from mattpocock/skills, following main; writing-for-agents pinned.",
+    "longDescription": "Matt Pocock's skills from mattpocock/skills, following main.",
     "developerName": "oneezy",
     "category": "Developer Tools",
     "capabilities": [

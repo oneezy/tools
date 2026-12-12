@@ -5,7 +5,7 @@ import { adaptFiles, compileAdapt, forbiddenInFiles, type Compiled, type Hit } f
 import { archives, type Built } from "./artifacts.js";
 import { isDir, isLink, isSkillDir, lexists } from "./fs.js";
 import { outputLayout, type Layout, type LayoutOptions } from "./layout.js";
-import { Library } from "./library.js";
+import { libraryConfig, Library } from "./library.js";
 import { apply, Report } from "./plan.js";
 import {
   cmp,
@@ -157,7 +157,7 @@ interface Package {
 }
 
 export function build(lib: Library, opts: BuildOptions): BuildResult {
-  const config = opts.config ?? readConfig(lib.configFile);
+  const config = libraryConfig(lib, opts.config ?? readConfig(lib.configFile));
   const report = new Report();
   const head = libraryHead(lib.root);
   const result: BuildResult = {
@@ -361,7 +361,7 @@ function resolvePackage(lib: Library, config: Config, id: string, where: string,
   const skills = new Map<string, Map<string, Buffer>>();
   const perSkill: Record<string, string> = {};
   for (const s of selection(src, lockedUpstream(lock.skills))) {
-    const copy = path.join(lib.agents, s.name);
+    const copy = path.join(lib.workingDir(plugin.source!, config), s.name);
     const entry = lock?.skills[s.name];
     if (!entry || isLink(copy) || !isSkillDir(copy)) {
       report.add({
