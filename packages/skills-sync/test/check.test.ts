@@ -12,7 +12,7 @@ let up: Repo;
 let library: Repo;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 
 /** Run the CLI against the temp library, home redirected into the temp folder, every harness override dropped. */
@@ -148,13 +148,13 @@ test("check exits 0 on a clean library and says what it looked at, writing nothi
 test("check fails on generated-file drift, the computation of build --check: a hand-edited plugin copy, a missing catalog, a stale package, a package that cannot be built, each with its path and reason; artifacts/ is never drift; with generate.plugins false the plugin form is ignored", () => {
   write("artifacts/anything.zip", "not looked at");
   assert.equal(cli("check").status, 0, "artifacts/ is not part of the drift");
-  assert.match(cli("check").stdout, /^check: clean, 3 own skills, 16 generated files as built$/m);
+  assert.match(cli("check").stdout, /^check: clean, 3 own skills, 15 generated files as built$/m);
 
   write(
     "plugins/up/skills/a/SKILL.md",
     "---\nname: a\ndescription: a skill\nmetadata:\n  internal: true\n---\nhand edited\n",
   );
-  fs.rmSync(path.join(root, ".agents", "plugins", "marketplace.json"));
+  fs.rmSync(path.join(root, ".claude-plugin", "marketplace.json"));
   write("plugins/old/plugin.json", "{}\n");
   const config = CONFIG();
   write(
@@ -172,10 +172,9 @@ test("check fails on generated-file drift, the computation of build --check: a h
     "plugins/up/skills/a/SKILL.md: differs from what build would write",
     "plugins/ghost: source nosrc is not in skills-sync.json; package not built",
     "plugins/old: no longer in skills-sync.json; build would remove it",
-    ".claude-plugin/marketplace.json: differs from what build would write",
-    ".agents/plugins/marketplace.json: missing; build would write it",
+    ".claude-plugin/marketplace.json: missing; build would write it",
   ]);
-  assert.match(r.stdout, /^check: 5 problems; build --plugins --catalogs writes the plugin form$/m);
+  assert.match(r.stdout, /^check: 4 problems; build --plugins --catalogs writes the plugin form$/m);
   assert.deepEqual(tree(root), before, "check wrote nothing");
   const drift = (JSON.parse(cli("build", "--check", "--json").stdout).drift as string[]).sort();
   assert.deepEqual(
@@ -266,37 +265,37 @@ test("every group under skills/ ships in exactly one plugin: a group no plugin t
   assert.ok(!good.stdout.includes("note: skills/dev"), good.stdout);
 });
 
-test("one plugin can take several groups: plugins/oneezy holds the skills of skills/oneezy, skills/dev and skills/lab, its NOTICE names the three folders, and a skill in a group beside the plugin's own must be named <group>-<name>", () => {
+test("one plugin can take several groups: plugins/oneezy holds the skills of skills/oneezy, skills/team and skills/lab, its NOTICE names the three folders, and a skill in a group beside the plugin's own must be named <group>-<name>", () => {
   const config = CONFIG();
-  const oneezy = { ...config.plugins.oneezy, group: ["oneezy", "dev", "lab"] };
+  const oneezy = { ...config.plugins.oneezy, group: ["oneezy", "team", "lab"] };
   write("skills-sync.json", JSON.stringify({ ...config, plugins: { ...config.plugins, oneezy } }, null, 2) + "\n");
-  write("skills/dev/loop-1/SKILL.md", skillMd("loop-1"));
+  write("skills/team/loop-1/SKILL.md", skillMd("loop-1"));
   write("skills/lab/lab-hi/SKILL.md", skillMd("lab-hi"));
   assert.equal(cli("build", "--quiet").status, 0);
   const reason =
-    "plugin oneezy takes the dev group beside its own, so its skills are named dev-<name>; rename the folder (and its frontmatter name) to dev-loop-1";
+    "plugin oneezy takes the team group beside its own, so its skills are named team-<name>; rename the folder (and its frontmatter name) to team-loop-1";
   const bad = cli("check");
   assert.equal(bad.status, 1, bad.stdout);
-  assert.deepEqual(problems(bad), [`skills/dev/loop-1: ${reason}`]);
+  assert.deepEqual(problems(bad), [`skills/team/loop-1: ${reason}`]);
 
-  fs.renameSync(path.join(root, "skills", "dev", "loop-1"), path.join(root, "skills", "dev", "dev-loop-1"));
-  write("skills/dev/dev-loop-1/SKILL.md", skillMd("dev-loop-1"));
+  fs.renameSync(path.join(root, "skills", "team", "loop-1"), path.join(root, "skills", "team", "team-loop-1"));
+  write("skills/team/team-loop-1/SKILL.md", skillMd("team-loop-1"));
   assert.equal(cli("build", "--quiet").status, 0);
   const good = cli("check");
   assert.deepEqual(problems(good), []);
   assert.equal(good.status, 0, good.stdout);
   assert.deepEqual(fs.readdirSync(path.join(root, "plugins", "oneezy", "skills")).sort(), [
-    "dev-loop-1",
     "lab-hi",
     "own-one",
     "own-two",
+    "team-loop-1",
   ]);
-  assert.ok(!fs.existsSync(path.join(root, "plugins", "dev")) && !fs.existsSync(path.join(root, "plugins", "lab")));
-  assert.match(read("plugins/oneezy/NOTICE.md"), /`skills\/oneezy`, `skills\/dev`, `skills\/lab` of oneezy\/skills/);
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "team")) && !fs.existsSync(path.join(root, "plugins", "lab")));
+  assert.match(read("plugins/oneezy/NOTICE.md"), /`skills\/oneezy`, `skills\/team`, `skills\/lab` of oneezy\/tools/);
   assert.deepEqual(JSON.parse(read("plugins/oneezy/.claude-plugin/plugin.json")).keywords, [
     "skills",
     "oneezy",
-    "dev",
+    "team",
     "lab",
   ]);
 });

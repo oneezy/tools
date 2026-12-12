@@ -90,14 +90,6 @@ test("a session in the tools folder itself, or with $ONEEZY_TOOLS naming it, run
   assert.match(start(m, elsewhere, { ONEEZY_TOOLS: tools }).stdout, /^ran start\.sh\n/);
 });
 
-test("a tools folder that still keeps its scripts under the skill's old name is served the same, and the new name wins", () => {
-  const m = machine();
-  const { tools, project } = workspace(m, 'echo "old name"\n', OLD_SCRIPTS);
-  assert.equal(start(m, project).stdout, "old name\n");
-  write(path.join(tools, SCRIPTS, "start.sh"), 'echo "new name"\n');
-  assert.equal(start(m, project).stdout, "new name\n");
-});
-
 test("push runs the tools folder's push-skills.sh in the project and never blocks the push", () => {
   const m = machine();
   const { tools, project } = workspace(m);

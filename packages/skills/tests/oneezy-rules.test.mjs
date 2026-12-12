@@ -87,26 +87,16 @@ test("the title stands alone, every section and item of the rules snapshot carri
   for (const line of decisions) assert.match(line, / \*\*(?:If \(.+\)|Else If \(.+\)|Else(?: \(.+\))?):\*\*$/, line);
 });
 
-test("the play group is retired: dev is the playground and a plugin of its own, and no own skill names a play skill (ADR-0025, ADR-0026, ADR-0031)", () => {
-  assert.ok(!exists("skills/play"));
+test("dev is the playground and a plugin of its own (ADR-0026, ADR-0031)", () => {
   const { oneezy, dev } = JSON.parse(read("skills-sync.json")).plugins;
   assert.deepEqual([oneezy.group, dev.group], ["oneezy", "dev"]);
   assert.match(
     read("skills/oneezy/skills/references/changes.md"),
     /The `dev` group \(`skills\/dev\/`\) is where Justin tries a skill before it joins `oneezy`/,
   );
-  for (const group of fs.readdirSync(path.join(root, "skills")))
-    for (const name of fs.readdirSync(path.join(root, "skills", group)))
-      for (const file of fs.readdirSync(path.join(root, "skills", group, name), { recursive: true }))
-        if (/\.(md|ya?ml|ts|mjs|sh)$/.test(file))
-          assert.doesNotMatch(
-            read(`skills/${group}/${name}/${file}`),
-            /play-(agents|hi|unslop)|Play Agents|skills\/play|play-<name>|play-\*/,
-            `${group}/${name}/${file}`,
-          );
 });
 
-test("the Session start text only loads Oneezy Agents, one line per harness, and still finds it under a plugin from before the rename", () => {
+test("the Session start text only loads Oneezy Agents, one line per harness, and falls back to a skill of the oneezy plugin ending in agents", () => {
   const page = read("docs/session-start.md");
   const block = page.slice(page.indexOf("```md\n") + 6, page.lastIndexOf("```"));
   const at = (text) => {
@@ -119,7 +109,6 @@ test("the Session start text only loads Oneezy Agents, one line per harness, and
   at("load the `oneezy` skill whose name ends in `agents`. If that fails too, tell me in one line.");
   at('"reload my instructions" or "reload my agents", run Oneezy Agents again, once');
   assert.equal(block.match(/^\d+\. /gm).length, 5, "five lines: one per harness, and one for a skill that does not load");
-  assert.doesNotMatch(block, /play-agents|Play Agents|skills:dev|oneezy-agents|bare name/);
   assert.doesNotMatch(block, /Google Doc|snapshot|SKILL\.md|cloud|local|\.claude|\.agents/, "the skill owns where the rules live and how they load");
 });
 
@@ -193,7 +182,7 @@ test("Brain loads each connector's instructions before the reads that depend on 
   assert.ok(brain.indexOf("Load the Google Drive instructions") < brain.indexOf("read the private registry file"));
   assert.match(brain, /load the Google Sheets instructions and the read-safety reference they require/);
   assert.match(brain, /load the Google Docs instructions and the references their route requires/);
-  assert.match(brain, /GitHub issues in oneezy\/brain, Spaces and Pages are history, never task state/);
+  assert.doesNotMatch(brain, /oneezy\/brain/);
   assert.match(brain, /Before any write, read `references\/writes\.md`/);
 });
 

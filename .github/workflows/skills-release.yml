@@ -8,14 +8,12 @@
 #   - The committed plugins must be a fresh build (`build:check`, as dist.yml checks every pull request), then
 #     `pnpm --filter @oneezy/skills artifacts` writes the archives and artifacts/releases.json under
 #     packages/skills/artifacts/ (ignored by git).
-#   - packages/skills/.github/scripts/release.mjs writes release.json against tools' own latest release-<n>. Numbers
-#     are at least release-45, continuing the retired oneezy/skills mirror's. The mirror's latest release, read when it
-#     can be, keeps the number above the mirror's and is the baseline before tools has a release of its own; an
-#     unreadable or archived mirror is a notice, never a failure. A push that changes no package releases nothing (a
-#     notice says why); a plugin whose version would go backwards fails the job and releases nothing.
+#   - packages/skills/.github/scripts/release.mjs writes release.json against tools' own latest release-<n>; the
+#     new number is that one plus one. A push that changes no package releases nothing (a notice says why); a plugin
+#     whose version would go backwards fails the job and releases nothing.
 #   - skill-changes.json, the record of dropped and renamed skills, is a release asset beside release.json:
-#     oneezy:migrate's check reads it. It starts with the mirror's record at its release-44
-#     (packages/skills/.github/mirror-skill-changes.json), then every skill the history of dist/plugins dropped or
+#     oneezy:migrate's check reads it. It starts with the skills dropped or renamed before
+#     dist/plugins had its history (packages/skills/.github/early-skill-changes.json), then every skill the history of dist/plugins dropped or
 #     renamed. The full history is checked out for it.
 #   - The release is a draft until every asset is up, then published; a draft left by a failed run is deleted and
 #     redone. A published release is never edited or deleted here.
@@ -23,9 +21,9 @@
 # The same plan without GitHub, from the repo root, with the latest release.json downloaded by hand:
 #
 #   pnpm --filter @oneezy/skills artifacts
-#   node packages/skills/.github/scripts/release.mjs packages/skills --plugins dist/plugins --first 45 \
-#     [--previous <oneezy/tools latest release.json>] [--mirror <oneezy/skills latest release.json>] \
-#     --changes packages/skills/.github/mirror-skill-changes.json --repo oneezy/tools --dry-run
+#   node packages/skills/.github/scripts/release.mjs packages/skills --plugins dist/plugins \
+#     [--previous <oneezy/tools latest release.json>] \
+#     --changes packages/skills/.github/early-skill-changes.json --repo oneezy/tools --dry-run
 name: skills-release
 
 on:
@@ -52,7 +50,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      MIRROR_REPO: oneezy/skills
       ARTIFACTS: packages/skills/artifacts
     steps:
       # the whole history: skill-changes.json reads every commit that touched dist/plugins
@@ -79,12 +76,12 @@ jobs:
           fi
           pnpm --filter @oneezy/skills artifacts
 
-      # tools' own latest release-<n>, if any, and the mirror's latest when it can be read
-      - name: The previous releases
+      # tools' own latest release-<n>, if any
+      - name: The previous release
         id: previous
         run: |
           dir="$RUNNER_TEMP/previous"
-          mkdir -p "$dir/own" "$dir/mirror"
+          mkdir -p "$dir/own"
           own=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select(.draft | not) | .tag_name | select(test("^release-[0-9]+$")) | ltrimstr("release-") | tonumber] | max // empty')
           if [[ -n "$own" ]]; then
             gh release download "release-$own" --pattern release.json --dir "$dir/own"
@@ -93,26 +90,17 @@ jobs:
           else
             echo "no release on $GH_REPO yet"
           fi
-          if mirror=$(gh api "repos/$MIRROR_REPO/releases/latest" --jq .tag_name 2>/dev/null) &&
-            gh release download "$mirror" --repo "$MIRROR_REPO" --pattern release.json --dir "$dir/mirror"; then
-            echo "mirror=$dir/mirror/release.json" >> "$GITHUB_OUTPUT"
-            echo "mirror's latest release: $mirror"
-          else
-            echo "::notice title=no mirror release::$MIRROR_REPO's latest release could not be read; numbering goes on from $GH_REPO's own"
-          fi
 
       - name: The release record
         id: plan
         env:
           OWN: ${{ steps.previous.outputs.own }}
-          MIRROR: ${{ steps.previous.outputs.mirror }}
         run: |
           args=()
           if [[ -n "$OWN" ]]; then args+=(--previous "$OWN"); fi
-          if [[ -n "$MIRROR" ]]; then args+=(--mirror "$MIRROR"); fi
           version=$(node -p "require('./packages/skills-sync/package.json').version")
           node packages/skills/.github/scripts/release.mjs packages/skills --plugins dist/plugins "${args[@]}" \
-            --first 45 --changes packages/skills/.github/mirror-skill-changes.json \
+            --changes packages/skills/.github/early-skill-changes.json \
             --tool-version "$version" --repo "$GH_REPO"
 
       - name: Publish the release

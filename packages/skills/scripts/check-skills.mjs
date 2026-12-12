@@ -94,13 +94,11 @@ export function duplicateProblems(repo = root) {
   return errors;
 }
 
-/** Files a skill folder never holds: a second description of the skill, a copied bundle, a Windows-only script. */
+/** Files a skill folder never holds: a Windows-only script. */
 export function strayFileProblems(repo = root) {
   return authoredSkills(repo).flatMap(({ dir }) =>
     walk(dir).flatMap((file) => {
       const relative = repoPath(repo, file);
-      if (path.basename(file) === "flow.yaml") return [`${relative}: SKILL.md is the one description of a skill; delete flow.yaml`];
-      if (relative.includes("/references/capabilities/")) return [`${relative}: shared rules live in oneezy:agents; delete the copy`];
       if (WINDOWS_ONLY.test(file)) return [`${relative}: scripts are shell, run by Git Bash on Windows`];
       return [];
     }),

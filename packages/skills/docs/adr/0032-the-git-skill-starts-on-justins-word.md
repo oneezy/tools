@@ -4,7 +4,7 @@ Date: 2026-12-11. Status: accepted. Decided by Justin in the "Rebuild Skills Syn
 
 ## Context
 
-`/oneezy:git` was user-only: `disable-model-invocation: true` for Claude, `allow_implicit_invocation: false` for Codex. A harness loads a user-only skill only when its line opens a message. Justin wrote `/oneezy-git merge release` as the third item of a list, the harness loaded nothing, the Skill tool refused the agent's own call, and the release waited for him to type the same line again by itself. The switch was guarding against the wrong thing: the risk is an agent that merges or releases on its own judgment, not Justin asking in the middle of a message.
+`/oneezy:git` was user-only: `disable-model-invocation: true` for Claude, `allow_implicit_invocation: false` for Codex. A harness loads a user-only skill only when its line opens a message. Justin wrote `/oneezy:git merge release` as the third item of a list, the harness loaded nothing, the Skill tool refused the agent's own call, and the release waited for him to type the same line again by itself. The switch was guarding against the wrong thing: the risk is an agent that merges or releases on its own judgment, not Justin asking in the middle of a message.
 
 ## Decision
 
@@ -22,4 +22,3 @@ Date: 2026-12-11. Status: accepted. Decided by Justin in the "Rebuild Skills Syn
 
 - An agent can now load `/oneezy:git` without his word; only the skill's text and his global rules stop it. `tests/oneezy-rules.test.mjs` pins that text.
 - The skill's description is in every chat's skill list.
-- The change reaches chats with the release that carries it. Until then a chat loads the copy with the switch.

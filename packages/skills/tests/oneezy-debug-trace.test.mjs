@@ -87,9 +87,9 @@ const codex = [
   {timestamp: '2026-10-12T10:00:00.000Z', type: 'session_meta', payload: {id: 't1', cli_version: '0.9.0', originator: 'codex_cli_rs', model_provider: 'openai', cwd: '/repo', base_instructions: {text: '...'}}},
   {timestamp: '2026-10-12T10:00:00.010Z', type: 'turn_context', payload: {model: 'codex-test', effort: 'high'}},
   {timestamp: '2026-10-12T10:00:00.020Z', type: 'response_item', payload: {type: 'message', role: 'user', content: [{type: 'input_text', text: '# AGENTS.md instructions for /repo\n...'}]}},
-  {timestamp: '2026-10-12T10:00:01.000Z', type: 'event_msg', payload: {type: 'user_message', message: '$oneezy-debug check'}},
+  {timestamp: '2026-10-12T10:00:01.000Z', type: 'event_msg', payload: {type: 'user_message', message: '$oneezy:debug check'}},
   {timestamp: '2026-10-12T10:00:02.000Z', type: 'response_item', payload: {type: 'function_call', name: 'shell', call_id: 'c1',
-    arguments: JSON.stringify({command: ['cat', '/home/u/.codex/skills/oneezy-debug/SKILL.md']})}},
+    arguments: JSON.stringify({command: ['cat', '/repo/.agents/skills/oneezy/skills/debug/SKILL.md']})}},
   {timestamp: '2026-10-12T10:00:02.400Z', type: 'response_item', payload: {type: 'function_call_output', call_id: 'c1',
     output: JSON.stringify({output: '...', metadata: {exit_code: 0}})}},
   {timestamp: '2026-10-12T10:00:03.000Z', type: 'response_item', payload: {type: 'custom_tool_call', name: 'apply_patch', call_id: 'c2',
@@ -103,15 +103,15 @@ test('Codex: rollout turns, exit codes, selected model and effort, AGENTS.md and
   assert.equal(t.effort, 'high');
   assert.equal(t.provider, 'openai');
   assert.deepEqual(t.instructions, ['/repo/AGENTS.md']);
-  assert.deepEqual(t.skills.map(s => s.name), ['oneezy-debug']);
+  assert.deepEqual(t.skills.map(s => s.name), ['debug']);
   assert.equal(t.systemPrompt, 'embedded in the rollout file (session_meta)');
   assert.deepEqual(t.turns[0].children.map(row => [row.title, row.ok]), [
-    ['Run cat /home/u/.codex/skills/oneezy-debug/SKILL.md', true], ['Edit docs/a.md', false],
+    ['Run cat /repo/.agents/skills/oneezy/skills/debug/SKILL.md', true], ['Edit docs/a.md', false],
   ]);
   const out = render({available: true, harness: 'Codex', link: 'codex resume t1', location: 'computer pc', transcript: 'r.jsonl',
     surface: 'Codex CLI', trail: null, ...t, rows: t.turns}, {tz: 'UTC'});
   assert.match(out, /Model: unknown \[verified\] · codex-test \[selected\] · provider openai/);
-  assert.match(out, /\n\| ⚠️ \| Handle prompt: \$oneezy-debug check \| 10:00:01 a\.m\. \| 1 min 12 sec \|/);
+  assert.match(out, /\n\| ⚠️ \| Handle prompt: \$oneezy:debug check \| 10:00:01 a\.m\. \| 1 min 12 sec \|/);
 });
 
 test('formatting: plain titles, time-only starts, named zones, spans', () => {

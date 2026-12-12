@@ -1,50 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "skills-sync.local.json",
-  "description": "The library's local notes, kept beside the committed config and gitignored: skills an earlier refresh found gone upstream, and how links are made. Older versions wrote more keys here (harnesses, projects, installed plugins); they are still accepted so an old file validates, and nothing reads them.",
+  "description": "The library's local notes, kept beside the committed config and gitignored: skills an earlier refresh found gone upstream, and how links are made.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
-    "agents": {
-      "description": "Harness ids to sync (claude-code, codex, goose, hermes).",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "uniqueItems": true
-    },
-    "global": {
-      "description": "Link every skill into each harness's user skills folder.",
-      "type": "boolean"
-    },
-    "dev": {
-      "description": "The folder whose git repositories are offered as projects.",
-      "type": "string",
-      "minLength": 1
-    },
-    "projects": {
-      "description": "Project folder names under dev that get the skills.",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "uniqueItems": true
-    },
-    "mode": {
-      "description": "How projects get their skills: links hidden from git, or committed copies.",
-      "enum": ["link", "copy"]
-    },
-    "wsl": {
-      "description": "WSL distro names whose user folders are synced too (Windows).",
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "uniqueItems": true
-    },
     "unavailable": {
       "description": "Selected skills an earlier refresh or restore could not find upstream; not looked for again until --retry.",
       "type": "array",
@@ -57,48 +17,6 @@
     "links": {
       "description": "auto: a directory symlink, or a junction when Windows refuses one. symlink or junction: that kind only (--symlinks, --junctions).",
       "enum": ["auto", "symlink", "junction"]
-    },
-    "form": {
-      "description": "plugin: harnesses with plugin commands (Claude Code, Codex) get the library's built plugins, and the skills those carry get no loose link there. links: one loose link per skill everywhere, and the plugins the tool installed are uninstalled. Written only when --plugins or --links chose it; absent means the default (plugin, links in a cloud session).",
-      "enum": ["plugin", "links"]
-    },
-    "plugins": {
-      "description": "What the tool installed through each harness's own plugin commands, keyed by the harness's config folder (so a WSL distro's harnesses are told apart from Windows'): rollback and unlink remove only these.",
-      "type": "object",
-      "additionalProperties": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["harness", "plugins"],
-        "properties": {
-          "harness": {
-            "description": "The harness id.",
-            "type": "string",
-            "minLength": 1
-          },
-          "marketplace": {
-            "description": "The marketplace the tool registered (the library folder), when it did.",
-            "type": "string",
-            "minLength": 1
-          },
-          "plugins": {
-            "description": "Plugin ids (name@marketplace) the tool installed.",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "minLength": 1
-            },
-            "uniqueItems": true
-          },
-          "revisions": {
-            "description": "Verified package sha256 per owned plugin. Tracks cache changes independently of the displayed semantic version.",
-            "type": "object",
-            "additionalProperties": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            }
-          }
-        }
-      }
     }
   }
 }

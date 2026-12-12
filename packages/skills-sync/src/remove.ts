@@ -30,7 +30,7 @@ export type RemoveResult =
       /** the config write, the lock write, and the deletes of the snapshot and the working-set copies */
       report: Report;
     }
-  /** code 2: the spec names no source, or more than one; 1: the source is still referenced elsewhere in the config */
+  /** code 2: the spec names no source, or more than one */
   | { ok: false; code: 1 | 2; error: string };
 
 /** The source a spec names: its id, else the one source whose repo it is (owner/repo or a GitHub URL, any case, or the repo as written). */
@@ -70,14 +70,6 @@ export function removeSource(lib: Library, spec: string): RemoveResult {
   const mine = Object.keys(plugins)
     .filter((p) => plugins[p].source === id && !plugins[p].group)
     .sort(cmp);
-  const releases = (config.releases ?? {}) as Record<string, unknown>;
-  const refs = mine.filter((p) => releases[p]).map((p) => `releases.${p} records its upload`);
-  if (refs.length)
-    return {
-      ok: false,
-      code: 1,
-      error: `remove: ${id} is still referenced in ${path.basename(lib.configFile)}: ${refs.join("; ")}; take those out first`,
-    };
 
   const next: Record<string, unknown> = { ...config, sources: without(sources, [id]) };
   if (config.plugins) next.plugins = without(plugins, mine);

@@ -12,7 +12,7 @@ let tmpDir: string;
 let up: Upstream;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 const LOCK = "skills-sync.lock.json";
 

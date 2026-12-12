@@ -13,10 +13,9 @@ let tmpDir: string;
 let up: Upstream;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 const LOCK = "skills-sync.lock.json";
-const OLD_LOCK = "skills-lock.json";
 
 /** Run the CLI against the temp library, home and temp folder redirected, every harness override dropped. */
 function cli(...args: string[]): { status: number | null; stdout: string; stderr: string } {
@@ -129,7 +128,7 @@ beforeEach(() => {
   up.commit("one");
 });
 
-test("refresh writes skills-sync.lock.json, version 2, grouped per source: repo, ref, version, commit, date and the skills with their upstream path and recipe hash, keys in that order; no skills-lock.json; a source with no tag and no manifest has version null and shows its date and short commit", () => {
+test("refresh writes skills-sync.lock.json, version 2, grouped per source: repo, ref, version, commit, date and the skills with their upstream path and recipe hash, keys in that order; a source with no tag and no manifest has version null and shows its date and short commit", () => {
   config({ up: source(up) });
   const r = cli("refresh");
   assert.equal(r.status, 0, r.stderr);
@@ -151,7 +150,6 @@ test("refresh writes skills-sync.lock.json, version 2, grouped per source: repo,
     },
   };
   assert.equal(text, JSON.stringify(expected, null, 2) + "\n", "exact shape, key order, two spaces, trailing newline");
-  assert.ok(!fs.existsSync(path.join(root, OLD_LOCK)), "no npx skills lock is written");
   assert.match(r.stderr, new RegExp(`^up: ${up.date().slice(0, 10)} ${up.head().slice(0, 7)}(, moved)?$`, "m"));
 });
 
@@ -237,132 +235,6 @@ test("a source without tags takes the version of the nearest plugin or package m
   assert.equal(moved.status, 0, moved.stderr);
   assert.match(moved.stderr, /^pstack: 0\.15\.10, moved$/m, "a leading v in the manifest is stripped too");
   assert.equal(json(LOCK).sources.pstack.version, "0.15.10");
-});
-
-test("a version 1 skills-lock.json (what 0.4.0 wrote) is read in memory by refresh --frozen, which writes no lock; check reports it as one problem; refresh migrates it once (pin and rename kept, version resolved), removes it and says so in one line; a second refresh reports nothing; an npx skills lock without commits is never touched", () => {
-  const hashes = () => ({
-    a: recipeHash(path.join(up.dir, "skills", "a")),
-    b: recipeHash(path.join(up.dir, "skills", "b")),
-  });
-  const zero = up.head();
-  const atZero = hashes();
-  up.skill("a", "one");
-  up.skill("b", "one");
-  const one = up.commit("one");
-  up.tag("v1.0.0");
-  const atOne = hashes();
-  config({ up: source(up, { skills: { a: "a", b: "up-b" }, pins: { a: zero } }) });
-  const entry = (dir: string, hash: string, commit: string) => ({
-    source: up.dir,
-    sourceUrl: up.dir,
-    ref: "main",
-    sourceType: "git",
-    skillPath: `skills/${dir}/SKILL.md`,
-    computedHash: hash,
-    commit,
-  });
-  const v1 =
-    JSON.stringify(
-      { version: 1, skills: { a: entry("a", atZero.a, zero), "up-b": entry("b", atOne.b, one) } },
-      null,
-      2,
-    ) + "\n";
-  fs.writeFileSync(path.join(root, OLD_LOCK), v1);
-
-  const frozen = cli("refresh", "--frozen", "--quiet", "--json");
-  assert.equal(frozen.status, 0, frozen.stderr);
-  assert.ok(
-    fs.readFileSync(path.join(root, ".agents", "skills", "a", "SKILL.md"), "utf8").includes("do the thing"),
-    "a at its pin, read from the version 1 lock",
-  );
-  assert.ok(fs.readFileSync(path.join(root, ".agents", "skills", "up-b", "SKILL.md"), "utf8").includes("one"));
-  assert.ok(!fs.existsSync(path.join(root, LOCK)), "a frozen refresh writes no lock");
-  assert.equal(fs.readFileSync(path.join(root, OLD_LOCK), "utf8"), v1, "and leaves the old one as it is");
-
-  const checked = cli("check");
-  assert.equal(checked.status, 1);
-  assert.deepEqual(
-    checked.stdout.split("\n").filter((l) => l && !l.startsWith("check:")),
-    ["skills-lock.json: old lock format; refresh migrates it to skills-sync.lock.json"],
-  );
-
-  const metaFile = path.join(root, "upstream", "up", ".snapshot.json");
-  const meta = JSON.parse(fs.readFileSync(metaFile, "utf8"));
-  delete meta.version;
-  delete meta.ahead;
-  fs.writeFileSync(metaFile, JSON.stringify(meta, null, 2) + "\n");
-
-  const r = cli("refresh");
-  assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(
-    r.stdout
-      .split("\n")
-      .filter((l) => l.includes(OLD_LOCK))
-      .map((l) => l.replace(/\s+/g, " ")),
-    [`- delete ${path.join(root, OLD_LOCK)} (old lock format, migrated to skills-sync.lock.json)`],
-  );
-  assert.ok(!fs.existsSync(path.join(root, OLD_LOCK)), "removed");
-  assert.deepEqual(json(LOCK), {
-    version: 2,
-    sources: {
-      up: {
-        repo: up.dir,
-        ref: "main",
-        version: "1.0.0",
-        commit: one,
-        date: up.date(),
-        skills: { a: { path: "skills/a", hash: atZero.a, commit: zero }, "up-b": { path: "skills/b", hash: atOne.b } },
-      },
-    },
-  });
-  assert.equal(cli("check").status, 0, "the migrated lock is what the snapshots give");
-
-  const again = cli("refresh", "--json");
-  assert.equal(again.status, 0, again.stderr);
-  assert.deepEqual(
-    JSON.parse(again.stdout).actions.filter((a: { kind: string }) => a.kind !== "skip"),
-    [],
-    "nothing to migrate the second time",
-  );
-
-  // npx skills' own lock: entries without a commit
-  const npx =
-    JSON.stringify(
-      {
-        version: 1,
-        skills: {
-          other: {
-            source: "someone/else",
-            sourceType: "github",
-            skillPath: "skills/other/SKILL.md",
-            computedHash: "x",
-          },
-        },
-      },
-      null,
-      2,
-    ) + "\n";
-  fs.writeFileSync(path.join(root, OLD_LOCK), npx);
-  assert.equal(cli("refresh", "--quiet").status, 0);
-  assert.equal(fs.readFileSync(path.join(root, OLD_LOCK), "utf8"), npx);
-  assert.equal(cli("check").status, 0, "and not a problem");
-});
-
-test("skills-lock.json counts as a version 1 lock only when it parses, has an entry and every entry has a commit: an npx skills lock with no skills, or a file with merge-conflict markers, in a config library is neither a check problem nor removed by update or refresh", () => {
-  config({ up: source(up) });
-  assert.equal(cli("refresh", "--quiet").status, 0);
-  const empty = JSON.stringify({ version: 1, skills: {} }, null, 2) + "\n";
-  const conflicted = `{\n<<<<<<< HEAD\n  "version": 1,\n=======\n  "version": 2,\n>>>>>>> other\n  "skills": {}\n}\n`;
-  for (const body of [empty, conflicted]) {
-    fs.writeFileSync(path.join(root, OLD_LOCK), body);
-    const checked = cli("check");
-    assert.equal(checked.status, 0, checked.stdout);
-    for (const cmd of ["refresh", "update"]) {
-      const r = cli(cmd, "--quiet");
-      assert.equal(r.status, 0, r.stderr);
-      assert.equal(fs.readFileSync(path.join(root, OLD_LOCK), "utf8"), body, `${cmd} leaves it`);
-    }
-  }
 });
 
 test("a lock checked out with CRLF line endings (core.autocrlf=true) that says what an update would write is not rewritten: its bytes stay, no write is reported, and check passes", () => {

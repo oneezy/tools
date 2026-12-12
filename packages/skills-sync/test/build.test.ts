@@ -11,7 +11,7 @@ let homeDir: string;
 let up: Upstream;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 
 /** Run the CLI against the temp library, home redirected into the temp folder, every harness override dropped. */
@@ -268,12 +268,12 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "only Agent Plugins 1.0 fields at the root",
   );
 
-  const legacy = json(path.join(root, "plugins", "oneezy", ".codex-plugin", "plugin.json"));
-  assert.equal(legacy.name, "oneezy");
-  assert.equal(legacy.version, version);
-  assert.equal(legacy.skills, "./skills/");
-  assert.deepEqual(legacy.interface, iface);
-  assert.ok(!("extensions" in legacy));
+  const codex = json(path.join(root, "plugins", "oneezy", ".codex-plugin", "plugin.json"));
+  assert.equal(codex.name, "oneezy");
+  assert.equal(codex.version, version);
+  assert.equal(codex.skills, "./skills/");
+  assert.deepEqual(codex.interface, iface);
+  assert.ok(!("extensions" in codex));
 
   const claude = json(path.join(root, "plugins", "oneezy", ".claude-plugin", "plugin.json"));
   assert.deepEqual(
@@ -319,7 +319,7 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
   assert.deepEqual(fs.readdirSync(homeDir), [], "nothing written outside the library");
 });
 
-test("build --catalogs writes the Claude Code catalog (name from the library's owner and name, owner, ./plugins/<id> sources with descriptions) and the Codex catalog (interface.displayName, policy AVAILABLE and ON_USE, category), in the config's order", () => {
+test("build --catalogs writes the Claude Code catalog (name from the library's owner and name, owner, ./plugins/<id> sources with descriptions), in the config's order, and no Codex catalog", () => {
   const r = cli("build", "--catalogs", "--json");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!fs.existsSync(path.join(root, "plugins")), "--catalogs alone builds no package");
@@ -335,16 +335,7 @@ test("build --catalogs writes the Claude Code catalog (name from the library's o
     },
     { name: "up", source: "./plugins/up", description: "Up's skills, following main." },
   ]);
-  const codex = json(path.join(root, ".agents", "plugins", "marketplace.json"));
-  assert.equal(codex.name, "oneezy-skills");
-  assert.equal(codex.interface.displayName, "oneezy/skills");
-  assert.equal(codex.plugins.length, 2);
-  for (const [i, id] of ["oneezy", "up"].entries()) {
-    assert.equal(codex.plugins[i].name, id);
-    assert.equal(codex.plugins[i].source, `./plugins/${id}`);
-    assert.deepEqual(codex.plugins[i].policy, { installation: "AVAILABLE", authentication: "ON_USE" });
-    assert.equal(typeof codex.plugins[i].category, "string");
-  }
+  assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")), "no Codex catalog");
   assert.deepEqual(changes(cli("build", "--catalogs", "--json")), [], "a second run changes nothing");
 });
 
@@ -429,7 +420,7 @@ test("build --check computes every output in memory, prints each drifted path an
     "---\nname: a\ndescription: a skill\nmetadata:\n  internal: true\n---\nhand edited\n",
   );
   write("skills/oneezy/own-one/SKILL.md", "---\nname: own-one\ndescription: mine\n---\nmine, edited after the build\n");
-  fs.rmSync(path.join(root, ".agents", "plugins", "marketplace.json"));
+  fs.rmSync(path.join(root, ".claude-plugin", "marketplace.json"));
   write("plugins/old/plugin.json", "{}\n");
   const before = tree(root);
   assert.equal(cli("build", "--plan").status, 0);
@@ -440,7 +431,7 @@ test("build --check computes every output in memory, prints each drifted path an
   const lines = drifted.stdout.split("\n").filter((l) => l.startsWith("drift"));
   const paths = lines.map((l) => l.replace(/^drift\s+/, "").trim()).sort();
   assert.deepEqual(paths, [
-    ".agents/plugins/marketplace.json",
+    ".claude-plugin/marketplace.json",
     "plugins/old",
     "plugins/oneezy/skills/own-one/SKILL.md",
     "plugins/up/skills/a/SKILL.md",
@@ -505,57 +496,7 @@ test("generate.plugins: false builds nothing and --check ignores the plugin form
   assert.equal(record.up.commit, up.head());
 });
 
-test("the config schema admits a releases section (the ChatGPT upload record per plugin: plugin_id, release_id, sha256, scope, date, optional files) and nothing else inside it", async () => {
-  const { shippedSchema, validate } = await import("../src/schema.js");
-  const sha = "a".repeat(64);
-  const releases = {
-    oneezy: { plugin_id: "plugin_abc", release_id: "rel_1", sha256: sha, scope: "personal", date: "2026-10-01" },
-    up: {
-      plugin_id: "plugin_def",
-      release_id: "rel_2",
-      sha256: sha,
-      scope: "personal",
-      date: "2026-10-01",
-      files: ["plugin.json", "skills/a/SKILL.md"],
-    },
-  };
-  config({ ...CONFIG(), releases });
-  assert.deepEqual(validate(shippedSchema("skills-sync"), json(path.join(root, "skills-sync.json"))), []);
-  assert.equal(cli("build", "--plugins", "--quiet").status, 0, "a config with releases builds");
-  const bad = {
-    ...CONFIG(),
-    releases: {
-      oneezy: {
-        plugin_id: "plugin_abc",
-        release_id: "rel_1",
-        sha256: "nope",
-        scope: "personal",
-        date: "2026-10-01",
-        extra: 1,
-      },
-      up: { release_id: "rel_2" },
-    },
-  };
-  const errors = validate(shippedSchema("skills-sync"), bad);
-  assert.ok(
-    errors.some((e) => /\$\.releases\.oneezy\.extra: not allowed/.test(e)),
-    errors.join("\n"),
-  );
-  assert.ok(
-    errors.some((e) => /\$\.releases\.oneezy\.sha256: must match/.test(e)),
-    errors.join("\n"),
-  );
-  assert.ok(
-    errors.some((e) => /\$\.releases\.up: missing plugin_id/.test(e)),
-    errors.join("\n"),
-  );
-  config(bad);
-  const r = cli("build", "--plugins", "--quiet");
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /releases\.oneezy\.extra/);
-});
-
-test("the declared version repairs manifest tampering, while legacy commit metadata and NOTICE dates are still verified", () => {
+test("the declared version repairs manifest tampering, while the NOTICE commit and its date are still verified", () => {
   assert.equal(cli("build", "--quiet").status, 0);
   const c1 = library.head();
   const c2 = library.commit("built");
@@ -770,7 +711,7 @@ test("an explicit authored version survives the first commit; only NOTICE proven
   assert.equal(cliIn(fresh.dir, "build", "--check").status, 0);
 });
 
-test("a dev (playground) group with skills is packaged and cataloged exactly like oneezy: the same files in plugins/dev as in plugins/oneezy, its skill copies marked internal, its NOTICE naming skills/dev, an entry in both catalogs; build --check and check are clean", () => {
+test("a dev (playground) group with skills is packaged and cataloged exactly like oneezy: the same files in plugins/dev as in plugins/oneezy, its skill copies marked internal, its NOTICE naming skills/dev, an entry in the catalog; build --check and check are clean", () => {
   config({
     ...CONFIG(),
     plugins: { ...CONFIG().plugins, dev: { displayName: "Dev", description: "Justin's playground.", group: "dev" } },
@@ -789,14 +730,14 @@ test("a dev (playground) group with skills is packaged and cataloged exactly lik
       .sort();
   assert.deepEqual(shape("dev", "unslop"), shape("oneezy", "own-two"));
   assert.match(read("plugins", "dev", "skills", "unslop", "SKILL.md"), /metadata:\n  internal: true\n/);
-  assert.match(read("plugins", "dev", "NOTICE.md"), /^- Source: `skills\/dev` of oneezy\/skills/m);
+  assert.match(read("plugins", "dev", "NOTICE.md"), /^- Source: `skills\/dev` of oneezy\/tools/m);
   assert.match(read("plugins", "dev", "NOTICE.md"), /^- Skills: unslop$/m);
   assert.equal(
     json(path.join(root, "plugins", "dev", "plugin.json")).version,
     json(path.join(root, "plugins", "oneezy", "plugin.json")).version,
     "both new at the same HEAD",
   );
-  for (const catalog of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
+  for (const catalog of [".claude-plugin/marketplace.json"]) {
     assert.deepEqual(
       json(path.join(root, catalog)).plugins.map((p: { name: string }) => p.name),
       ["oneezy", "up", "dev"],
@@ -808,26 +749,26 @@ test("a dev (playground) group with skills is packaged and cataloged exactly lik
 });
 
 test("a group declared as a plugin but holding no skills yet is skipped with one note, exit 0: build writes no package and no catalog entry for it, build --check and check are clean and print the note; once it has a skill it is built, and when its last skill goes its package and catalog entries go too", () => {
-  const withPlay = () =>
+  const withLab = () =>
     config({
       ...CONFIG(),
       plugins: {
         ...CONFIG().plugins,
-        play: { displayName: "Play", description: "Justin's playground.", group: "play" },
+        lab: { displayName: "Lab", description: "Justin's playground.", group: "lab" },
       },
     });
-  withPlay();
-  const NOTE = "no skills under skills/play yet; not built, not cataloged";
+  withLab();
+  const NOTE = "no skills under skills/lab yet; not built, not cataloged";
   const r = cli("build", "--json");
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  const about = actions(r).filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/play"));
+  const about = actions(r).filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/lab"));
   assert.deepEqual(
     about.map((a) => [a.kind, a.note]),
     [["note", NOTE]],
-    "one note, nothing else about plugins/play",
+    "one note, nothing else about plugins/lab",
   );
-  assert.ok(!fs.existsSync(path.join(root, "plugins", "play")));
-  for (const catalog of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "lab")));
+  for (const catalog of [".claude-plugin/marketplace.json"]) {
     assert.deepEqual(
       json(path.join(root, catalog)).plugins.map((p: { name: string }) => p.name),
       ["oneezy", "up"],
@@ -843,33 +784,31 @@ test("a group declared as a plugin but holding no skills yet is skipped with one
   assert.equal(check.status, 0, check.stdout);
   assert.deepEqual(
     check.stdout.split("\n").filter((l) => l && !l.startsWith("check:")),
-    [`note: plugins/play: ${NOTE}`],
+    [`note: plugins/lab: ${NOTE}`],
   );
-  assert.deepEqual(JSON.parse(cli("check", "--json").stdout).notes, [{ path: "plugins/play", reason: NOTE }]);
+  assert.deepEqual(JSON.parse(cli("check", "--json").stdout).notes, [{ path: "plugins/lab", reason: NOTE }]);
 
-  write("skills/play/play-unslop/SKILL.md", "---\nname: play-unslop\ndescription: unslop\n---\nunslop\n");
+  write("skills/lab/unslop/SKILL.md", "---\nname: unslop\ndescription: unslop\n---\nunslop\n");
   assert.equal(cli("build", "--quiet").status, 0);
-  assert.ok(fs.existsSync(path.join(root, "plugins", "play", "skills", "play-unslop", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(root, "plugins", "lab", "skills", "unslop", "SKILL.md")));
   assert.ok(
-    json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.some(
-      (p: { name: string }) => p.name === "play",
-    ),
+    json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.some((p: { name: string }) => p.name === "lab"),
   );
-  library.commit("first play skill");
-  fs.rmSync(path.join(root, "skills", "play"), { recursive: true });
+  library.commit("first lab skill");
+  fs.rmSync(path.join(root, "skills", "lab"), { recursive: true });
   const stale = cli("check");
   assert.equal(stale.status, 1, "the committed package is drift once its group is empty");
-  assert.ok(stale.stdout.includes(`plugins/play: ${NOTE}; build would remove it`), stale.stdout);
+  assert.ok(stale.stdout.includes(`plugins/lab: ${NOTE}; build would remove it`), stale.stdout);
   const emptied = cli("build", "--json");
   assert.equal(emptied.status, 0, emptied.stdout);
   assert.deepEqual(
     actions(emptied)
-      .filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/play"))
+      .filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/lab"))
       .map((a) => [a.kind, a.note]),
     [["delete", NOTE]],
     "one line: the removal, with the reason",
   );
-  assert.ok(!fs.existsSync(path.join(root, "plugins", "play")));
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "lab")));
   assert.deepEqual(
     json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.map((p: { name: string }) => p.name),
     ["oneezy", "up"],
@@ -892,8 +831,8 @@ test("a package that cannot be built is a conflict that fails the run: a source 
     .sort();
   assert.deepEqual(
     paths,
-    [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", "plugins/src"],
-    "the catalogs gained an entry; the package cannot be built",
+    [".claude-plugin/marketplace.json", "plugins/src"],
+    "the catalog gained an entry; the package cannot be built",
   );
   const r = cli("build", "--json");
   assert.equal(r.status, 1, "a conflict fails build too");
@@ -1066,7 +1005,7 @@ function workspace(): string {
   return path.dirname(root);
 }
 
-test("build --root <workspace> writes into the workspace: dist/plugins/<id> and the Claude Code catalog at its root listing ./dist/plugins/<id>; the Codex catalog only when --catalog names it; nothing inside the library", () => {
+test("build --root <workspace> writes into the workspace: dist/plugins/<id> and the Claude Code catalog at its root listing ./dist/plugins/<id>; no Codex catalog; nothing inside the library", () => {
   const ws = workspace();
   const r = cli("build", "--root", ws, "--json");
   assert.equal(r.status, 0, r.stderr + r.stdout);
@@ -1080,18 +1019,9 @@ test("build --root <workspace> writes into the workspace: dist/plugins/<id> and 
       ["up", "./dist/plugins/up"],
     ],
   );
-  assert.ok(!fs.existsSync(path.join(ws, ".agents")), "no Codex catalog unless asked");
-  for (const rel of ["plugins", "dist", ".claude-plugin", ".agents/plugins"])
+  assert.ok(!fs.existsSync(path.join(ws, ".agents")), "no Codex catalog");
+  for (const rel of ["plugins", "dist", ".claude-plugin"])
     assert.ok(!fs.existsSync(path.join(root, rel)), `nothing under the library's ${rel}`);
-
-  const both = cli("build", "--root", ws, "--catalog", "claude,codex", "--json");
-  assert.equal(both.status, 0, both.stderr + both.stdout);
-  const codex = json(path.join(ws, ".agents", "plugins", "marketplace.json"));
-  assert.deepEqual(
-    codex.plugins.map((p: { source: string }) => p.source),
-    ["./dist/plugins/oneezy", "./dist/plugins/up"],
-  );
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")));
 });
 
 test("check --root checks the workspace layout as build --check --root does: a fresh workspace build is clean, a hand edit under dist/plugins is a problem named relative to the workspace, exit 1; the library's own layout is not looked at", () => {
@@ -1145,7 +1075,7 @@ test("in a workspace an own package's NOTICE names no library commit, a source's
   );
 });
 
-test("build --check --root checks the workspace layout: drift is listed relative to the workspace and exits 1, a fresh build is clean; the library's own layout is not looked at; --root must hold the library and --catalog names only claude and codex", () => {
+test("build --check --root checks the workspace layout: drift is listed relative to the workspace and exits 1, a fresh build is clean; the library's own layout is not looked at; --root must hold the library", () => {
   const ws = workspace();
   const missing = cli("build", "--check", "--root", ws, "--json");
   assert.equal(missing.status, 1);
@@ -1163,11 +1093,6 @@ test("build --check --root checks the workspace layout: drift is listed relative
   assert.equal(drifted.status, 1);
   assert.deepEqual(drift(drifted), [".claude-plugin/marketplace.json", "dist/plugins/up/skills/a/SKILL.md"]);
   assert.ok(!fs.existsSync(path.join(root, "plugins")), "--check wrote nothing");
-  assert.equal(
-    cli("build", "--check", "--root", ws, "--catalog", "codex", "--catalogs").status,
-    1,
-    "no Codex catalog yet",
-  );
   assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
   assert.equal(cli("build", "--check", "--root", ws).status, 0, "clean again");
 
@@ -1177,7 +1102,4 @@ test("build --check --root checks the workspace layout: drift is listed relative
   assert.equal(outside.status, 1);
   assert.match(outside.stderr, /--root .*not a folder the library .* sits in/);
   assert.ok(!fs.existsSync(path.join(elsewhere, "dist")));
-  const bad = cli("build", "--root", ws, "--catalog", "claude,cursor");
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /--catalog takes claude, codex or claude,codex, not cursor/);
 });

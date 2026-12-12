@@ -30,7 +30,7 @@ _Avoid_: library clone, source checkout
 
 **Linked project**:
 A project on the PC whose chats read the Library's Plugins from the Tools folder. It opts in by adding `@oneezy/skills-sync` and running `link` or `dev`; the Tools folder is one too, with every Plugin on until it holds a List.
-_Avoid_: development project (the retired mode that linked single skills)
+_Avoid_: development project
 
 **List**:
 `.skills-sync.json` at a Linked project's root: `on`, the Library Plugins linked there; `off`, other Account plugins switched off there; `view`, false to leave the View out. Local and hidden from git; `on` and `off` edit it.
@@ -38,7 +38,7 @@ _Avoid_: project record, receipt, config (that is the Library's `skills-sync.jso
 
 **Plugin link**:
 `.claude/skills/<plugin>` (Claude Code) and `.agents/skills/<plugin>` (Codex) in a Linked project: one link each to the Tools folder's `dist/plugins/<plugin>`, so its skills are called `<plugin>:<skill>`. A junction on Windows.
-_Avoid_: skill link (the retired one link per skill), alias
+_Avoid_: skill link, alias
 
 **View**:
 The `skills` folder at a Linked project's root, one link per Plugin on the List: a Group of Justin's own to its source, so an edit there is an edit of the Library; any other Plugin to its built skills. Never made in the Tools folder, and never in place of a project's own `skills` folder.
@@ -52,7 +52,7 @@ _Avoid_: daemon, service
 
 **Project command**:
 A command that acts on the project it runs in: `list`, `on`, `off`, `link`, `unlink`, `dev`. In a cloud session, or with no Tools folder, it changes nothing.
-_Avoid_: machine command (the retired runs that wrote into a Host's home folders)
+_Avoid_: machine command
 
 ### Third-party skills
 
@@ -95,7 +95,7 @@ _Avoid_: refresh (the internal step), bump
 
 **Session hook**:
 The `SessionStart` entry Justin keeps in a Harness's user hooks file, the same line everywhere: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`. `start` finds the Tools folder and runs its `oneezy:skills` skill's `scripts/start.sh` through Git Bash on Windows, which tends the Checkouts; it links and installs nothing and always exits 0. The tool never writes or changes the entry (ADR-0030 in `packages/skills`).
-_Avoid_: startup hook, the old `sync-dev.sh`
+_Avoid_: startup hook
 
 **Checkout**:
 A local git repository the session start tends (`skills/oneezy/skills/scripts/branches.sh`), whoever owns it and wherever its `origin` points, when it has an `origin` and a `dev` or `next` branch: fetched; `main`, `dev` and `next` fast-forwarded; its main folder moved to its Integration branch only from a `main`, `dev` or `next` with no tracked change (untracked files come along), and named and left alone on any other branch or with a tracked change; local branches already on the Integration branch deleted, except the kept names. Found on every run: the repository the session started in (its main worktree, when the session started in a linked one such as `<repo>/.claude/worktrees/<name>`) and the git repositories directly beside it, or, outside any repository, the ones directly inside the session's folder; a linked worktree is never a Checkout.
@@ -123,7 +123,7 @@ How a chat gets the Library's skills. Two, never both for one Plugin in one chat
 _Avoid_: mode, install mode
 
 **User-only skill**:
-A skill only the user starts, marked `disable-model-invocation: true` in its `SKILL.md`; the Library gives it an `agents/openai.yaml` with `policy.allow_implicit_invocation: false` for Codex. Codex loads it and runs it when the user names it (`$name`), but keeps it out of the model's skill list, so `codex debug prompt-input` never shows it: the Codex form reads it from the copy Codex runs under `~/.codex/plugins/cache/` instead, and counts it as loaded.
+A skill only the user starts, marked `disable-model-invocation: true` in its `SKILL.md`; the Library gives it an `agents/openai.yaml` with `policy.allow_implicit_invocation: false` for Codex. Codex loads it and runs it when the user names it (`$plugin:skill`), but keeps it out of the model's skill list.
 _Avoid_: hidden skill, manual skill
 
 **Account copy**:

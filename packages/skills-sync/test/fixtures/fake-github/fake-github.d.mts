@@ -1,51 +1,5 @@
 // Types for fake-github.mjs, so the TypeScript tests import it with its shapes.
 
-export interface FixturePlugin {
-  /** a string, or null for an unversioned source */
-  version?: string | null;
-  skills: string[];
-  /** extra files, path -> text */
-  files?: Record<string, string>;
-  versionScheme?: "authored" | "upstream";
-}
-
-export interface ReleaseJsonPlugin {
-  version: string | null;
-  versionScheme: string;
-  commit: string;
-  archive: string;
-  sha256: string;
-  content: string;
-  files: Record<string, string>;
-}
-
-export interface ReleaseJson {
-  schema: 3;
-  release: string;
-  number: number;
-  previous: string | null;
-  source: { repo: string; commit: string; tree: string };
-  /** release-17 and before carry the tool's commit; release-18 on its npm version (or null) */
-  tool: { repo: string; package: string; commit: string } | { repo: string; package: string; version: string | null };
-  digests: Record<string, string>;
-  content: string;
-  changes: { added: string[]; changed: string[]; removed: string[] };
-  plugins: Record<string, ReleaseJsonPlugin>;
-}
-
-export interface FixtureRelease {
-  tag: string;
-  number: number;
-  commit: string;
-  json: ReleaseJson;
-  /** per plugin, the bytes of each file, so a test can lay the same plugin down on the pretend machine */
-  plugins: Record<string, { files: Map<string, Buffer> }>;
-  /** cut without a release.json asset */
-  noReleaseJson?: boolean;
-  /** the skill-changes.json asset's text, as releases on oneezy/tools carry it; absent: no such asset */
-  changes?: string;
-}
-
 export interface FixtureBranch {
   sha: string;
   protected?: boolean;
@@ -84,11 +38,6 @@ export interface FixtureRepo {
 }
 
 export interface Fixture {
-  /** the one repository with releases */
-  repo: string;
-  releases: FixtureRelease[];
-  /** GET /repos/:o/:r/contents/:path?ref=<ref>: ref -> path -> text */
-  contents?: Record<string, Record<string, string>>;
   /** the repositories `branches` works on, "owner/name" -> state */
   repos?: Record<string, FixtureRepo>;
   /** when set, the only bearer token accepted */
@@ -113,34 +62,8 @@ export interface FakeGithub {
   url: string;
   requests: RecordedRequest[];
   fixture: Fixture;
-  addRelease(release: FixtureRelease): void;
   close(): Promise<void>;
 }
-
-export function fixtureRelease(options: {
-  repo?: string;
-  number: number;
-  previous?: string | null;
-  commit: string;
-  plugins: Record<string, FixturePlugin>;
-  /** release-18 on: tool.version; undefined keeps the older tool.commit shape */
-  toolVersion?: string | null;
-}): FixtureRelease;
-
-/** The release repository every machine reads by default: oneezy/tools. */
-export const RELEASE_REPO: string;
-
-/** The mirror machines read before oneezy/tools: oneezy/skills, its library at the repository root. */
-export const MIRROR_REPO: string;
-
-/** The default fixture library, released from `repo` (default RELEASE_REPO), its config where that repo keeps it. */
-export function fixtureLibrary(repo?: string): Fixture;
-
-/**
- * The library's committed skills-sync.json as the release's commit carries it, in the real file's shape, with
- * `version` as library.version and `extra` merged in (a `machines` key, say). Returns the file's text.
- */
-export function fixtureConfig(repo?: string, version?: string, extra?: Record<string, unknown>): string;
 
 /** A 40-character commit sha a test can read: the seed repeated. */
 export function sha(seed: string): string;

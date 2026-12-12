@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { CONFIG_NAME, configKind, LOCAL_NAME } from "./config.js";
+import { CONFIG_NAME, LOCAL_NAME } from "./config.js";
 import { isDir, isSkillDir, real } from "./fs.js";
-import { LOCK_NAME, NPX_LOCK_NAME, readLock, type Lock } from "./lock.js";
+import { LOCK_NAME, readLock, type Lock } from "./lock.js";
 import { readConfig } from "./sources.js";
 
 /** Names a harness must never see as a skill folder. */
@@ -20,10 +20,6 @@ export class Library {
   /** A config library's lock: per source, the version, commit and skills refresh resolved; written by refresh. */
   get lockFile(): string {
     return path.join(this.root, LOCK_NAME);
-  }
-  /** The npx skills lock: what a library without a config has installed; in a config library, the version 1 lock refresh migrates. */
-  get npxLockFile(): string {
-    return path.join(this.root, NPX_LOCK_NAME);
   }
   /** The committed config: the hand-edited declaration of third-party sources, selections, renames, pins, plugins. */
   get configFile(): string {
@@ -45,9 +41,9 @@ export class Library {
   get artifacts(): string {
     return path.join(this.root, "artifacts");
   }
-  /** A config library: refresh owns the third-party working set and the lock. A legacy answers-only skills-sync.json does not count. */
+  /** A config library: refresh owns the third-party working set and the lock. */
   hasConfig(): boolean {
-    return configKind(this.root) === "config";
+    return fs.existsSync(this.configFile);
   }
 
   /** Own skill names, sorted. */
@@ -109,10 +105,10 @@ export class Library {
     return out;
   }
 
-  /** A config library's lock, a version 1 lock read in memory when there is no other; null without one, or when the config is invalid. */
+  /** A config library's lock; null without one. */
   lock(): Lock | null {
     try {
-      return readLock(this.root, readConfig(this.configFile));
+      return readLock(this.root);
     } catch {
       return null;
     }
@@ -142,8 +138,6 @@ function folders(dir: string): string[] {
     .sort();
 }
 
-export type { LockEntry } from "./sources.js";
-
 /**
  * Where the library is, for a library command run without --repo: $SKILLS_REPO, else a library folder above the
  * current directory. null when there is none. ~/.skills-sync is not looked at: nothing keeps a clone there any more.
@@ -161,8 +155,8 @@ export function findLibrary(from: string, env = process.env): string | null {
   return null;
 }
 
-/** The files that mark a library, any one beside skills/: the committed config, the npx skills lock, or the lock. */
-export const LIBRARY_MARKERS = [CONFIG_NAME, NPX_LOCK_NAME, LOCK_NAME];
+/** The files that mark a library, any one beside skills/: the committed config or the lock. */
+export const LIBRARY_MARKERS = [CONFIG_NAME, LOCK_NAME];
 
 /**
  * A library has skills/ beside one of the marker files, and is never a dot-folder: a harness config dir

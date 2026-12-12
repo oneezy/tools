@@ -130,14 +130,14 @@ check "ready for review still moves the linked issue to Review" \
 check "a PR opened ready (not draft) moves the linked issue to Review" \
   "would move #3: In Progress -> Review" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=false
 
-reset; pr 9 feat/153-hermes-rendering
+reset; pr 9 feat/153-widget-rendering
 check "a PR whose branch names a number that is not an issue here skips it" \
-  "skipped #153: not an issue of acme/widgets (branch feat/153-hermes-rendering)" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
+  "skipped #153: not an issue of acme/widgets (branch feat/153-widget-rendering)" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
 check "and moves nothing for it, exiting 0" "(exit 0)" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
 check "ready for review skips it the same way" \
-  "skipped #153: not an issue of acme/widgets (branch feat/153-hermes-rendering)" EVENT=pull_request ACTION=ready_for_review PR=9 PR_DRAFT=false
+  "skipped #153: not an issue of acme/widgets (branch feat/153-widget-rendering)" EVENT=pull_request ACTION=ready_for_review PR=9 PR_DRAFT=false
 
-reset; pr 9 feat/153-hermes-rendering 3; issue 3 Todo
+reset; pr 9 feat/153-widget-rendering 3; issue 3 Todo
 check "a closing reference beside such a branch is still moved" "would move #3: Todo -> In Progress" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
 check "merging such a PR still closes the closing reference" "would close #3 (merged into dev by #9)" EVENT=pull_request ACTION=closed PR=9 PR_MERGED=true PR_BASE=dev
 check "and the run with both exits 0" "(exit 0)" EVENT=pull_request ACTION=closed PR=9 PR_MERGED=true PR_BASE=dev
@@ -146,8 +146,8 @@ reset; pr 9 fix/9-self
 check "a branch named after a pull request number is skipped too" "skipped #9: not an issue of acme/widgets (branch fix/9-self)" EVENT=pull_request ACTION=opened PR=9 PR_DRAFT=true
 
 reset
-check "creating such a branch skips it" "skipped #153: not an issue of acme/widgets (branch feat/153-hermes-rendering)" EVENT=create REF_TYPE=branch REF=feat/153-hermes-rendering
-check "and exits 0" "(exit 0)" EVENT=create REF_TYPE=branch REF=feat/153-hermes-rendering
+check "creating such a branch skips it" "skipped #153: not an issue of acme/widgets (branch feat/153-widget-rendering)" EVENT=create REF_TYPE=branch REF=feat/153-widget-rendering
+check "and exits 0" "(exit 0)" EVENT=create REF_TYPE=branch REF=feat/153-widget-rendering
 
 reset; issue 3 Todo; issue 4 "Next Up"; issue 5 -; issue 6 Review; issue 7 Done; issue 8 Done CLOSED
 check "start moves an issue from Todo to In Progress" "would move #3: Todo -> In Progress" EVENT=start ISSUE=3

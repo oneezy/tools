@@ -8,7 +8,7 @@
     "dev": "skills-sync refresh --frozen --repo . && skills-sync dev --root ../..",
     "restore": "skills-sync refresh --frozen --repo .",
     "build": "skills-sync refresh --frozen --repo . && vp run package-plugins",
-    "build:check": "skills-sync refresh --frozen --repo . && skills-sync build --check --repo . --root ../.. --catalog claude",
+    "build:check": "skills-sync refresh --frozen --repo . && skills-sync build --check --repo . --root ../..",
     "artifacts": "skills-sync refresh --frozen --repo . && skills-sync build --artifacts --repo . --root ../..",
     "check": "node scripts/check-skills.mjs"
   },

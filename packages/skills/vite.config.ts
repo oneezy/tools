@@ -11,7 +11,7 @@ export default defineConfig({
         cache: false,
       },
       "package-plugins": {
-        command: "skills-sync build --repo . --root ../.. --plugins --catalogs --catalog claude",
+        command: "skills-sync build --repo . --root ../.. --plugins --catalogs",
         cache: {
           input: [
             { auto: true },

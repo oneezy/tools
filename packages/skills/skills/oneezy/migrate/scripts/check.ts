@@ -439,7 +439,7 @@ function replacementFor(match: string, sigil: string, stale: Stale, before = "",
 }
 
 /** Linked skills, and the plugins a workspace builds at its root: copies of a source that is searched itself. */
-const GENERATED = /(^|\/)\.(claude|agents)\/skills\/|^dist\/(plugins|hermes)\//;
+const GENERATED = /(^|\/)\.(claude|agents)\/skills\/|^dist\/plugins\//;
 
 /** Each Markdown file git knows in a repository (tracked or new, never ignored or generated), searched line by line. */
 function scanRepo(dir: string, release: Release): RepoReport {

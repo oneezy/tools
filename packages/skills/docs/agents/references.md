@@ -1,6 +1,6 @@
 # References and registry
 
-How an authored document in this library names other things. Decided in ADR-0004; ADR-0022 retired its `flow.yaml` half. Vocabulary: `GLOSSARY.md`.
+How an authored document in this library names other things. Decided in ADR-0004. Vocabulary: `GLOSSARY.md`.
 
 Status (2026-12-10): the tokens are in force; the registry is deferred until the Skills app exists. Since ADR-0031 a skill is always named with its plugin: `pnpm --filter @oneezy/skills check` fails a `` `/plugin:skill` `` token that names no skill of that plugin, and a `` `/name` `` token that is not a harness command. The registry section is the design that follow-up will build.
 
@@ -46,9 +46,7 @@ Third-party entries carry `source`, the upstream path, the lock's commit and has
 
 `need` is one of `required` (the skill cannot finish without it), `optional` (used when present), `conditional` (used when `when` holds), `example` (named only as an example). `confidence` is `confirmed` when the relationship is declared in `meta/`, `inferred` when it was parsed from prose; an inferred relationship records `at` (file and line).
 
-## Rules added 2026-10-01
-
-From the flow review (`docs/research/flow-review.md`) and Justin's third set of decisions on #27:
+## More rules
 
 - Code fences are exempt from the token rule: `@render`, `@sveltejs/kit` and the like inside a fenced block are code, not references.
 - In a multi-word backticked span (`/matt:wayfinder Work through map #<map> …`) the first word is the token; the rest is argument text.

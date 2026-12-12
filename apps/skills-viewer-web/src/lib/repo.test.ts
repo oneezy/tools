@@ -5,8 +5,8 @@ describe("formatRepo", () => {
   it.each([
     ["mattpocock/skills", "mattpocock/skills"],
     ["https://github.com/mattpocock/skills.git", "mattpocock/skills"],
-    ["git@github.com:oneezy/skills.git", "oneezy/skills"],
-    ["oneezy/skills@dev", "oneezy/skills@dev"],
+    ["git@github.com:oneezy/tools.git", "oneezy/tools"],
+    ["oneezy/tools@dev", "oneezy/tools@dev"],
     ["https://github.com/a/b/tree/main/plugins/x", "github.com/a/b/tree/main/plugins/x"],
     ["https://github.com/a/b/blob/main/skills/x/SKILL.md", "github.com/a/b/tree/main/skills/x/SKILL.md"],
   ])("%s → %s", (input, want) => {

@@ -14,7 +14,7 @@ Fill missing evidence through the tool's own readbacks. Never rerun a change to 
 - **A library change** is done when its pull request is merged into `dev`. It reaches the cloud and ChatGPT only with the next release, which is Justin's to start: say so.
 - In a cloud thread there is no project to link: `list` says so in one line, and that line is the whole project part.
 
-Skills Sync installs nothing on a computer, so there is no machine to call done. A plugin, hook or file of an older version found in a home folder is not a red line: list it under **Left for Justin**.
+Skills Sync installs nothing on a computer, so there is no machine to call done.
 
 ## Project lines
 

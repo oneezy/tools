@@ -49,19 +49,17 @@ test("two skills holding the same file fail: one owns it and the other invokes t
   );
 });
 
-test("a flow.yaml, a capability copy or a Windows-only script inside a skill fails", () => {
+test("a Windows-only script inside a skill fails", () => {
   withLibrary(
     {
       "skills/oneezy/a/SKILL.md": skill(),
-      "skills/oneezy/a/flow.yaml": "skill: a\n",
-      "skills/oneezy/a/references/capabilities/contract.md": "copy\n",
       "skills/oneezy/a/scripts/sync.ps1": "exit 0\n",
       "skills/oneezy/a/scripts/sync.sh": "exit 0\n",
     },
     (repo) =>
       assert.deepEqual(
         strayFileProblems(repo).map((line) => line.split(":")[0]),
-        ["skills/oneezy/a/flow.yaml", "skills/oneezy/a/references/capabilities/contract.md", "skills/oneezy/a/scripts/sync.ps1"],
+        ["skills/oneezy/a/scripts/sync.ps1"],
       ),
   );
 });
@@ -89,13 +87,13 @@ test("a description with angle brackets fails, because claude.ai strips them", (
   withLibrary(
     {
       "skills/oneezy/quoted/SKILL.md": `---\nname: quoted\ndescription: "Use for 'into <branch>'."\n---\nbody with <tags> is fine\n`,
-      "skills/play/folded/SKILL.md": '---\nname: folded\ndescription: >-\n  Use for\n  add <owner/repo> skills.\nargument-hint: "<x>"\n---\n',
+      "skills/lab/folded/SKILL.md": '---\nname: folded\ndescription: >-\n  Use for\n  add <owner/repo> skills.\nargument-hint: "<x>"\n---\n',
       "skills/oneezy/clean/SKILL.md": '---\nname: clean\ndescription: >-\n  Use for into a branch.\nargument-hint: "into <branch>"\n---\n',
     },
     (repo) =>
       assert.deepEqual(descriptionProblems(repo), [
+        "lab/folded: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
         "oneezy/quoted: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
-        "play/folded: description holds angle brackets, which claude.ai strips; write the placeholder as plain words",
       ]),
   );
 });
@@ -105,12 +103,12 @@ const userOnly = "---\nname: x\ndescription: Does one job.\ndisable-model-invoca
 test("an oneezy skill has a row in /oneezy:ask naming who starts it, and its plugin's description names it", () => {
   const router = (...rows) => `${skill("Routes.")}| Skill | Starts | Reach for it when |\n|---|---|---|\n${rows.join("\n")}\n`;
   const library = (routerText, description) => ({
-    "skills-sync.json": JSON.stringify({ plugins: { oneezy: { group: "oneezy", description }, play: { group: "play" } } }),
+    "skills-sync.json": JSON.stringify({ plugins: { oneezy: { group: "oneezy", description }, lab: { group: "lab" } } }),
     "skills/oneezy/ask/SKILL.md": routerText,
     "skills/oneezy/a/SKILL.md": skill(),
     "skills/oneezy/b/SKILL.md": userOnly,
     "skills/oneezy/c/SKILL.md": skill(),
-    "skills/play/d/SKILL.md": skill(),
+    "skills/lab/d/SKILL.md": skill(),
   });
   const rows = ["| `/oneezy:a` | agent | a |", "| `/oneezy:b` | Justin | b |", "| `/oneezy:c` | agent | c |"];
   withLibrary(library(router(...rows), "Justin's own skills: a, ask, b, c."), (repo) => assert.deepEqual(routerProblems(repo), []));
@@ -135,14 +133,14 @@ test("every group under skills/ ships in a plugin: a group no plugin takes fails
     "skills-sync.json": JSON.stringify({ plugins }),
     "skills/oneezy/a/SKILL.md": skill(),
     "skills/dev/b/SKILL.md": skill(),
-    "skills/play/c/SKILL.md": skill(),
+    "skills/lab/c/SKILL.md": skill(),
   });
-  withLibrary(library({ oneezy: { group: "oneezy" }, play: { group: "play" } }), (repo) =>
+  withLibrary(library({ oneezy: { group: "oneezy" }, lab: { group: "lab" } }), (repo) =>
     assert.deepEqual(groupProblems(repo), [
       "skills/dev: no plugin in skills-sync.json takes this group, so its skills ship nowhere; add it to a plugin's group",
     ]),
   );
-  withLibrary(library({ oneezy: { group: ["oneezy", "play", "dev"] }, theirs: { source: "someone/else" } }), (repo) =>
+  withLibrary(library({ oneezy: { group: ["oneezy", "lab", "dev"] }, theirs: { source: "someone/else" } }), (repo) =>
     assert.deepEqual(groupProblems(repo), []),
   );
 });
@@ -163,7 +161,7 @@ test("Codex and Claude agree on who starts a skill: openai.yaml's implicit invoc
       "skills/oneezy/user-ok/agents/openai.yaml": yaml(false),
       "skills/oneezy/user-bad/SKILL.md": userOnly,
       "skills/oneezy/user-bad/agents/openai.yaml": yaml(true),
-      "skills/play/no-yaml/SKILL.md": userOnly,
+      "skills/lab/no-yaml/SKILL.md": userOnly,
     },
     (repo) =>
       assert.deepEqual(invocationProblems(repo), [
