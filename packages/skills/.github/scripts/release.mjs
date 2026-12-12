@@ -6,21 +6,16 @@
 // every file with its sha256.
 //
 //   node release.mjs <library> [--previous <release.json>] [--tool-version <semver>] [--repo <owner/repo>]
-//                    [--plugins <dir>] [--mirror <release.json>] [--first <n>] [--changes <skill-changes.json>] [--dry-run]
+//                    [--plugins <dir>] [--changes <skill-changes.json>] [--dry-run]
 //
 //   --plugins   the committed packages (default <library>/plugins; dist/plugins in a workspace)
-//   --mirror    the latest release of the repository this one takes over from: the baseline while there is no
-//               --previous, and the number stays above it
-//   --first     the lowest release number
 //   --changes   the record of dropped and renamed skills to continue: also writes artifacts/skill-changes.json, that
 //               record's changes followed by every skill the git history of the --plugins folder dropped or renamed
 //   --dry-run   print what would be released (tag, plugins, removed, skill-changes count) or why nothing would be, as
 //               JSON; write nothing and exit 0. Reads local files and git only.
 //
-// The release number is the baseline's plus one (1 when there is none), at least --first and the mirror's plus one,
-// and its tag is release-<n>. Nothing is released, and the step outputs say so (release=false), when the content is the
-// previous release's: a promotion that changes no package, or a replay of the job. Against another repository's
-// release an own package is compared without its NOTICE, which there names the commit it was built at. It exits 1,
+// The release number is the previous release's plus one (1 when there is none), and its tag is release-<n>. Nothing is released, and the step outputs say so (release=false), when the content is the
+// previous release's: a promotion that changes no package, or a replay of the job. It exits 1,
 // releasing nothing, when a plugin would go backwards: a lower authored version than the previous release, or
 // unchanged authored versions for changed files. Locked upstream versions can remain unchanged across snapshots or
 // move back in an intentional downgrade. With GITHUB_OUTPUT set it writes release, tag, number and reason as step
@@ -32,7 +27,6 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const SCHEMA = 3;
-const VERSION_RE = /^0\.(\d+)\.0\+([0-9a-f]{12,40}|nogit)$/;
 
 /** The record each release carries of the skills its plugins dropped or renamed, read by oneezy:migrate's check. */
 export const CHANGES_FILE = "skill-changes.json";
@@ -108,13 +102,7 @@ export function contentDigest(files) {
   return sha256(Object.entries(files).map(([p, h]) => `${p}\0${h}\n`).join(""));
 }
 
-/** The minor of a version of the rule; null for anything else. */
-export function minor(version) {
-  const m = VERSION_RE.exec(String(version ?? ""));
-  return m ? Number(m[1]) : null;
-}
-
-/** Compare plain semantic precedence; build metadata in legacy records is ignored. */
+/** Compare plain semantic precedence; build metadata is ignored. */
 function semver(version) {
   const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/.exec(version ?? "");
   if (!m) return null;
@@ -139,14 +127,8 @@ function precedence(a, b) {
   return 0;
 }
 
-/** An own package's files without its NOTICE, which in a library on its own names the commit it was built at. */
-const withoutNotice = (files) => contentDigest(Object.fromEntries(Object.entries(files ?? {}).filter(([f]) => f !== "NOTICE.md")));
-
-/**
- * Authored releases advance deliberately; upstream packages retain the version of their locked snapshot. With
- * `across`, the previous release is another repository's, and an own package is compared without its NOTICE.
- */
-export function compare(previous, plugins, { across = false } = {}) {
+/** Authored releases advance deliberately; upstream packages retain the version of their locked snapshot. */
+export function compare(previous, plugins) {
   const problems = [], changed = [], added = [], removed = [];
   const before = previous?.plugins ?? {};
   for (const [id, p] of Object.entries(plugins)) {
@@ -156,7 +138,7 @@ export function compare(previous, plugins, { across = false } = {}) {
     if (!valid) problems.push(`${id}: invalid ${upstream ? "upstream" : "authored"} semantic version ${p.version}`);
     const was = before[id];
     if (!was) { added.push(id); continue; }
-    if (across && !upstream ? withoutNotice(was.files) === withoutNotice(p.files) : was.content === p.content) {
+    if (was.content === p.content) {
       if (was.version !== p.version) problems.push(`${id}: same files as ${previous.release} but version ${p.version} instead of ${was.version}`);
       continue;
     }
@@ -172,12 +154,9 @@ export function compare(previous, plugins, { across = false } = {}) {
 
 /**
  * The release record and its notes, or why there is none. `plugins` is the folder holding the committed packages
- * (plugins/ in the library unless named). `mirror`, the latest release of the repository this one takes over from, is
- * the baseline while `previous` is null, and its number plus one is the lowest this release may take; `first` is the
- * lowest number at all.
+ * (plugins/ in the library unless named), and `previous` the latest release, or null before the first.
  */
-export function plan({ library, plugins: packages = path.join(library, "plugins"), previous: own, mirror = null, first = 1, toolVersion, repo, commit, tree }) {
-  const previous = own ?? mirror;
+export function plan({ library, plugins: packages = path.join(library, "plugins"), previous = null, toolVersion, repo, commit, tree }) {
   const record = JSON.parse(fs.readFileSync(path.join(library, "artifacts", "releases.json"), "utf8"));
   const plugins = {};
   for (const [id, r] of Object.entries(record.plugins).sort(([a], [b]) => cmp(a, b))) {
@@ -192,11 +171,9 @@ export function plan({ library, plugins: packages = path.join(library, "plugins"
   const content = contentDigest(Object.fromEntries(Object.entries(plugins).map(([id, p]) => [id, p.content])));
   if (previous && previous.source?.commit === commit) return { release: false, reason: `${commit.slice(0, 12)} is already ${previous.release}` };
   if (previous && previous.content === content) return { release: false, reason: `no package changed since ${previous.release}` };
-  const across = Boolean(previous && previous.source?.repo !== repo);
-  const diff = compare(previous, plugins, { across });
+  const diff = compare(previous, plugins);
   if (diff.problems.length) return { release: false, problems: diff.problems, reason: "invalid plugin version transition" };
-  if (across && !diff.added.length && !diff.changed.length && !diff.removed.length) return { release: false, reason: `no package changed since ${previous.release} of ${previous.source.repo}` };
-  const number = Math.max((previous?.number ?? 0) + 1, (mirror?.number ?? 0) + 1, first);
+  const number = (previous?.number ?? 0) + 1;
   const tag = `release-${number}`;
   const out = {
     schema: SCHEMA,
@@ -252,15 +229,11 @@ function main(argv) {
   };
   const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const prevFile = opt("--previous");
-  const mirrorFile = opt("--mirror");
-  const first = Number(opt("--first") ?? 1);
-  if (!Number.isSafeInteger(first) || first < 1) throw new Error("--first takes a release number");
   const seed = opt("--changes");
   const pluginsDir = opt("--plugins");
   const toolVersion = opt("--tool-version");
   const repo = opt("--repo") ?? process.env.GITHUB_REPOSITORY ?? "oneezy/tools";
   const dry = flag("--dry-run");
-  const mirror = mirrorFile ? read(mirrorFile) : null;
   const record = seed ? read(seed) : null;
   // real paths: git names the top level by its resolved path (a Windows short name or macOS /private differs)
   const library = fs.realpathSync.native(path.resolve(argv[0] ?? "."));
@@ -268,7 +241,7 @@ function main(argv) {
   const root = fs.realpathSync.native(git("rev-parse", "--show-toplevel"));
   const plugins = pluginsDir ? fs.realpathSync.native(path.resolve(pluginsDir)) : undefined;
   const previous = prevFile && fs.existsSync(prevFile) ? read(prevFile) : null;
-  const r = plan({ library, plugins, previous, mirror, first, toolVersion, repo, commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}") });
+  const r = plan({ library, plugins, previous, toolVersion, repo, commit: git("rev-parse", "HEAD"), tree: git("rev-parse", "HEAD^{tree}") });
   const layout = {
     plugins: path.relative(root, plugins ?? path.join(library, "plugins")).split(path.sep).join("/"),
     config: path.relative(root, path.join(library, "skills-sync.json")).split(path.sep).join("/"),

@@ -12,7 +12,7 @@
 # push to main then holds, so the publish skips `prepublishOnly` (--ignore-scripts) and does not run the suite again.
 # A pull request into dev builds and guards only: automerge.yml runs the suite there.
 #
-# The guard (ADR-0008 in packages/skills): every caller runs `@oneezy/skills-sync@latest`, so a broken version on
+# The guard: every caller runs `@oneezy/skills-sync@latest`, so a broken version on
 # npm would reach all of them at once. Before publishing, the new build runs against the library it serves, in this
 # same checkout: packages/skills, built into the committed dist/ and root catalog. `refresh --frozen` installs the
 # lock, `build --check --root` and `check` prove that the committed plugins and generated files are what this version

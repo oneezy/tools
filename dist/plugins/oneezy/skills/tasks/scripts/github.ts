@@ -55,7 +55,7 @@ export class GitHub implements Api {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "oneezy-tasks",
+        "User-Agent": "oneezy/tasks",
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(60_000),

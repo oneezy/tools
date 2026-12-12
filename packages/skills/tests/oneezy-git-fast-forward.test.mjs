@@ -18,7 +18,7 @@ const commit = (cwd, file, text) => {
 };
 
 function promoted() {
-  const dir = mkdtempSync(join(tmpdir(), 'oneezy-git-ff-'));
+  const dir = mkdtempSync(join(tmpdir(), 'git-ff-'));
   const remote = join(dir, 'remote.git');
   const work = join(dir, 'work');
   git(dir, 'init', '-q', '--bare', '-b', 'main', remote);

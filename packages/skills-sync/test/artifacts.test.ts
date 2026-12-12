@@ -14,7 +14,7 @@ let up: Repo;
 let library: Repo;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 
 /** Run the CLI against the temp library, home redirected into the temp folder, every harness override dropped. */
@@ -146,7 +146,7 @@ function unzip(buf: Buffer): Entry[] {
 
 const CONFIG = (extra: Record<string, unknown> = {}) => ({
   version: 1,
-  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
+  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
   sources: { up: { repo: up.dir, ref: "main", root: "skills", skills: ["a", "b"], attribution: ["LICENSE"] } },
   plugins: {
     oneezy: { displayName: "Oneezy", description: "Justin's own skills.", group: "oneezy" },
@@ -248,8 +248,7 @@ test("two builds of the same input give byte-identical archives and record, from
   const v1 = "0.1.0";
   assert.deepEqual([...first.keys()].sort(), [`oneezy-${v1}.zip`, "releases.json", `up-${v1}.zip`]);
 
-  for (const d of ["artifacts", "plugins", ".claude-plugin", ".agents/plugins"])
-    fs.rmSync(path.join(root, d), { recursive: true });
+  for (const d of ["artifacts", "plugins", ".claude-plugin"]) fs.rmSync(path.join(root, d), { recursive: true });
   assert.equal(cli(...ALL, "--quiet").status, 0);
   assert.ok(same(files("artifacts"), first), "byte-identical archives and releases.json");
   fs.rmSync(path.join(root, "artifacts"), { recursive: true });
@@ -404,35 +403,18 @@ test("the archives do not depend on the checkout's line endings: a clone git con
   assert.equal(files("plugins/up").get("skills/a/windows.txt")!.toString("utf8"), "upstream\nwith CRLF\n");
 });
 
-test("artifacts/releases.json records per plugin its archive, sha256, version, source commit, entries and the last release the config records (null without one); artifacts/<id>.changes.md appears only when that release's files name a file the new archive lacks, lists them and requires explicit guarded deletion without replacing the plugin; it goes once the record names no such file", () => {
-  const sha = "a".repeat(64);
-  const recorded = {
-    plugin_id: "plugin_up",
-    release_id: "rel_7",
-    sha256: sha,
-    scope: "personal",
-    date: "2026-09-30",
-    files: [
-      "up/plugin.json",
-      "up/skills/a/SKILL.md",
-      "up/skills/old-name/SKILL.md",
-      "skills/b/SKILL.md",
-      "skills/removed/notes.md",
-    ],
-  };
-  const own = { plugin_id: "plugin_own", release_id: "rel_1", sha256: sha, scope: "personal", date: "2026-09-30" };
-  config({ releases: { up: recorded, oneezy: own } });
-  const head = library.commit("releases");
+test("artifacts/releases.json records per plugin its archive, sha256, version, source commit and entries", () => {
+  const head = library.git("rev-parse", "HEAD");
   assert.equal(cli(...ALL, "--quiet").status, 0);
   const version = "0.1.0";
-  assert.deepEqual(artifacts(), [`oneezy-${version}.zip`, "releases.json", `up-${version}.zip`, "up.changes.md"]);
+  assert.deepEqual(artifacts(), [`oneezy-${version}.zip`, "releases.json", `up-${version}.zip`]);
 
   const record = json("artifacts/releases.json");
   assert.deepEqual(Object.keys(record), ["plugins"]);
   assert.deepEqual(Object.keys(record.plugins), ["oneezy", "up"]);
   for (const id of ["oneezy", "up"]) {
     const r = record.plugins[id];
-    assert.deepEqual(Object.keys(r), ["archive", "sha256", "version", "versionScheme", "commit", "files", "release"]);
+    assert.deepEqual(Object.keys(r), ["archive", "sha256", "version", "versionScheme", "commit", "files"]);
     assert.equal(r.archive, `artifacts/${id}-${version}.zip`);
     const bytes = fs.readFileSync(path.join(root, r.archive));
     assert.equal(r.sha256, sha256(bytes));
@@ -444,43 +426,9 @@ test("artifacts/releases.json records per plugin its archive, sha256, version, s
   }
   assert.equal(record.plugins.up.commit, up.git("rev-parse", "HEAD"), "a source plugin: the upstream commit");
   assert.equal(record.plugins.oneezy.commit, head, "an own plugin: the library commit it was built at");
-  assert.deepEqual(record.plugins.up.release, recorded);
-  assert.deepEqual(record.plugins.oneezy.release, own);
-
-  const note = fs.readFileSync(path.join(root, "artifacts", "up.changes.md"), "utf8");
-  assert.deepEqual(
-    note.split("\n").filter((l) => l.startsWith("- ")),
-    ["- `skills/removed/notes.md`", "- `up/skills/old-name/SKILL.md`"],
-    "only the files the archive lacks; a recorded path counts with or without the <id>/ folder",
-  );
-  assert.match(note, /plugin_up/);
-  assert.match(note, /rel_7/);
-  assert.ok(note.includes(`artifacts/up-${version}.zip`), "names the archive to upload");
-  assert.match(note, /explicit deletion authorization/);
-  assert.match(note, /expected_release_id/);
-  assert.match(note, /delete_paths/);
-  assert.match(note, /do not automatically create a replacement or uninstall/);
-  assert.doesNotMatch(note, /cannot delete|Upload .*new plugin/);
-  assert.match(note, /overlay/);
-  assert.ok(
-    !fs.existsSync(path.join(root, "artifacts", "oneezy.changes.md")),
-    "a release without files, or with every file still there, gets no note",
-  );
-
-  config({ releases: { up: { ...recorded, files: ["up/plugin.json", "skills/a/SKILL.md"] } } });
-  const fixed = cli("build", "--artifacts", "--json");
-  assert.equal(fixed.status, 0, fixed.stderr);
-  assert.deepEqual(artifacts(), [`oneezy-${version}.zip`, "releases.json", `up-${version}.zip`]);
-  assert.deepEqual(
-    changes(fixed)
-      .map((a) => `${a.kind} ${path.basename(a.path)}`)
-      .sort(),
-    ["delete up.changes.md", "write releases.json"],
-  );
-  assert.equal(json("artifacts/releases.json").plugins.oneezy.release, null);
 });
 
-test("artifacts are upload material, apart from the committed form: --artifacts alone writes no package and no catalog; a check never reads or writes artifacts/; --plan writes nothing; generate.plugins false writes nothing; a link inside a skill folder is left out of the archive with a report line; an older archive or a stale note goes, any other file in artifacts/ is left alone", () => {
+test("artifacts are upload material, apart from the committed form: --artifacts alone writes no package and no catalog; a check never reads or writes artifacts/; --plan writes nothing; generate.plugins false writes nothing; a link inside a skill folder is left out of the archive with a report line; an older archive goes, any other file in artifacts/ is left alone", () => {
   const alone = cli("build", "--artifacts", "--json");
   assert.equal(alone.status, 0, alone.stderr);
   const version = "0.1.0";
@@ -537,7 +485,6 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
 
   write("artifacts/oneezy-0.0.0+nogit.zip", "an older archive");
   write("artifacts/gone-0.7.0+0123456789ab.zip", "a plugin no longer in the config");
-  write("artifacts/gone.changes.md", "a stale note");
   write("artifacts/notes.txt", "mine");
   write("artifacts/backup.zip", "not an archive of the rule");
   const pruned = cli("build", "--artifacts", "--json");
@@ -554,7 +501,7 @@ test("artifacts are upload material, apart from the committed form: --artifacts 
       .filter((a) => a.kind === "delete")
       .map((a) => path.basename(a.path))
       .sort(),
-    ["gone-0.7.0+0123456789ab.zip", "gone.changes.md", "oneezy-0.0.0+nogit.zip"],
+    ["gone-0.7.0+0123456789ab.zip", "oneezy-0.0.0+nogit.zip"],
   );
 
   fs.rmSync(path.join(root, "upstream"), { recursive: true });

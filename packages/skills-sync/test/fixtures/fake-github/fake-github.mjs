@@ -1,155 +1,13 @@
 // A stand-in for api.github.com, started in-process by a test and named to the CLI through SKILLS_SYNC_GITHUB_API.
-// It serves the REST calls the machine commands make (the latest release and its assets, a release by tag, a file at
-// a commit; and for `branches`: a repository's branches, pull requests, a compare, git refs read, made and deleted,
-// the token's repositories) from a fixture: a small library whose release.json is computed in the real schema-3 shape,
-// with real sha256 digests of the fixture bytes, and repositories whose branch and pull request state a test writes as
-// a small object. Every request is recorded (method, path, the headers that matter, the JSON body of a write) so a test
-// can say "status only read" or "--plan wrote nothing". Assets redirect like GitHub's do, so the client's redirect
-// following is exercised too; lists page like GitHub's do (per_page, page, a Link header), so the paging is too.
+// It serves the REST calls `branches` makes (a repository's branches, pull requests, a compare, git refs read, made
+// and deleted, the token's repositories) from repositories whose branch and pull request state a test writes as a
+// small object. Every request is recorded (method, path, the headers that matter, the JSON body of a write) so a test
+// can say "--plan wrote nothing". Lists page like GitHub's do (per_page, page, a Link header), so the paging is
+// exercised too.
 import { createHash } from "node:crypto";
 import http from "node:http";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
-
-/**
- * One release of a fixture library, as .github/scripts/release.mjs in oneezy/skills would cut it. `plugins` maps a
- * plugin id to { version (a string, or null for an unversioned source), skills (folder names), files (extra
- * path -> text) }. The bytes of every file are kept so a test can lay the same plugin down on the pretend machine.
- * `toolVersion` (release-18 on) is the skills-sync version the release was built with, written as tool.version; left
- * undefined, the release carries the older tool.commit shape of release-17 and before.
- */
-export function fixtureRelease({ repo = RELEASE_REPO, number, previous = null, commit, plugins, toolVersion }) {
-  const tag = `release-${number}`;
-  const out = {};
-  const built = {};
-  for (const [id, p] of Object.entries(plugins)) {
-    const files = new Map();
-    const version = p.version ?? null;
-    const manifest = {
-      $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-      name: id,
-      ...(version ? { version } : {}),
-      description: `${id} plugin`,
-    };
-    files.set("plugin.json", Buffer.from(JSON.stringify(manifest, null, 2) + "\n"));
-    // the library's Claude manifest carries no version, so `claude plugin list` prints "unknown" for it
-    files.set(".claude-plugin/plugin.json", Buffer.from(JSON.stringify({ name: id, description: `${id} plugin` }, null, 2) + "\n"));
-    files.set(
-      ".codex-plugin/plugin.json",
-      Buffer.from(JSON.stringify({ name: id, ...(version ? { version } : {}), skills: "./skills/" }, null, 2) + "\n"),
-    );
-    files.set("NOTICE.md", Buffer.from(`# ${id}\n\nBuilt by skills-sync from ${repo}.\n`));
-    for (const s of p.skills)
-      files.set(
-        `skills/${s}/SKILL.md`,
-        Buffer.from(`---\nname: ${s}\ndescription: ${s} skill\nmetadata:\n  internal: true\n---\n${s} body (${version ?? "unversioned"})\n`),
-      );
-    for (const [rel, text] of Object.entries(p.files ?? {})) files.set(rel, Buffer.from(text));
-    const digests = Object.fromEntries(
-      [...files].sort(([a], [b]) => a.localeCompare(b)).map(([rel, bytes]) => [rel, sha256(bytes)]),
-    );
-    const content = sha256(JSON.stringify(digests));
-    out[id] = {
-      version,
-      versionScheme: p.versionScheme ?? "authored",
-      commit,
-      archive: `${id}-${version ?? "unversioned"}.zip`,
-      sha256: sha256(`zip:${id}:${content}`),
-      content,
-      files: digests,
-    };
-    built[id] = { files };
-  }
-  const json = {
-    schema: 3,
-    release: tag,
-    number,
-    previous,
-    source: { repo, commit, tree: sha256(`tree:${commit}`) },
-    tool:
-      toolVersion === undefined
-        ? { repo: "oneezy/tools", package: "@oneezy/skills-sync", commit: sha256(`tool:${number}`) }
-        : { repo: "oneezy/tools", package: "@oneezy/skills-sync", version: toolVersion },
-    digests: { "skills-sync.json": sha256(`config:${number}`), "skills-sync.lock.json": sha256(`lock:${number}`) },
-    content: sha256(JSON.stringify(Object.values(out).map((p) => p.content))),
-    changes: { added: [], changed: Object.keys(plugins), removed: [] },
-    plugins: out,
-  };
-  return { tag, number, commit, json, plugins: built };
-}
-
-/**
- * The library's committed skills-sync.json as the release's commit carries it, in the real file's shape (version,
- * library, generate, sources, plugins), with `version` as library.version and `extra` merged in (a `machines` key, say).
- * The CLI reads it from GET /contents/skills-sync.json?ref=<commit>; a test narrows what a machine installs through it.
- */
-export function fixtureConfig(repo = "oneezy/skills", version = "0.43.1", extra = {}) {
-  const [owner, name] = repo.split("/");
-  const config = {
-    version: 1,
-    library: { name, owner, homepage: `https://github.com/${repo}`, version },
-    generate: { skills: true, plugins: true },
-    sources: {
-      "matt-pocock": {
-        repo: "mattpocock/skills",
-        ref: "main",
-        root: "skills",
-        skills: ["grilling", "tdd"],
-        attribution: ["LICENSE"],
-      },
-    },
-    plugins: {
-      oneezy: { displayName: "Oneezy", description: "the library's own skills", group: "oneezy" },
-      "matt-pocock": { displayName: "Matt Pocock", description: "Matt Pocock's skills", source: "matt-pocock" },
-      play: { displayName: "Play", description: "the playground", group: "play" },
-    },
-    ...extra,
-  };
-  return JSON.stringify(config, null, 2) + "\n";
-}
-
-/** The release repository every machine reads by default, as Skills Sync's DEFAULT_REPO names it. */
-export const RELEASE_REPO = "oneezy/tools";
-
-/** The mirror machines read before oneezy/tools: its library sits at the repository root. */
-export const MIRROR_REPO = "oneezy/skills";
-
-/**
- * The default fixture library: three plugins with a couple of skills each, released twice. release-16 is the older
- * cut; release-17 bumps oneezy and matt-pocock and leaves play as it was, so a machine on release-16 is behind. Each
- * release's commit carries the library's skills-sync.json (fixtureConfig, naming the library oneezy/skills) at that
- * version, where `repo` keeps it: packages/skills/ on oneezy/tools, the root on the mirror.
- */
-export function fixtureLibrary(repo = RELEASE_REPO) {
-  const config = repo.toLowerCase() === MIRROR_REPO ? "skills-sync.json" : "packages/skills/skills-sync.json";
-  const r16 = fixtureRelease({
-    repo,
-    number: 16,
-    previous: "release-15",
-    commit: "1616161616161616161616161616161616161616",
-    plugins: {
-      oneezy: { version: "0.43.0", skills: ["oneezy-merge", "oneezy-status"] },
-      "matt-pocock": { version: "1.3.0", skills: ["grilling", "tdd"] },
-      play: { version: "0.43.0", skills: ["play-unslop"] },
-    },
-  });
-  const r17 = fixtureRelease({
-    repo,
-    number: 17,
-    previous: "release-16",
-    commit: "1717171717171717171717171717171717171717",
-    plugins: {
-      oneezy: { version: "0.43.1", skills: ["oneezy-merge", "oneezy-status"] },
-      "matt-pocock": { version: "1.3.1", skills: ["grilling", "tdd"] },
-      play: { version: "0.43.0", skills: ["play-unslop"] },
-    },
-  });
-  const contents = {
-    [r16.commit]: { [config]: fixtureConfig(MIRROR_REPO, "0.43.0") },
-    [r17.commit]: { [config]: fixtureConfig(MIRROR_REPO, "0.43.1") },
-  };
-  return { repo, releases: [r16, r17], contents, repos: {} };
-}
 
 /** A 40-character commit sha a test can read: the seed repeated. */
 export const sha = (seed) => seed.repeat(40).slice(0, 40);
@@ -162,13 +20,8 @@ const readBody = (req) =>
   });
 
 /**
- * Start the server on a free local port. `fixture.repo` is the one repository with releases; `fixture.releases` the
- * releases (the highest number is the latest); `fixture.contents[<ref>][<path>]` the files GET /contents serves (a
- * path with files below it and none at it is a directory: the listing GitHub gives, one entry per child);
- * `fixture.token`, when set, is the only bearer token accepted; `fixture.failures[<path>]`, a status every request for
- * that path (without its query) is answered with. A release with `noReleaseJson: true` is cut without
- * its release.json asset; one with `changes` (text) carries it as its skill-changes.json asset, as releases on
- * oneezy/tools do.
+ * Start the server on a free local port. `fixture.token`, when set, is the only bearer token accepted;
+ * `fixture.failures[<path>]`, a status every request for that path (without its query) is answered with.
  *
  * `fixture.repos["owner/name"]` is a repository `branches` works on: { branches: { <name>: { sha, protected?, ahead?,
  * movedTo? } }, pulls: [{ number, head, base?, state, merged?, sha? }], tags: { "archive/<name>": sha }, writable?,
@@ -178,38 +31,9 @@ const readBody = (req) =>
  * write; `defaultBranch` defaults to main. The server is live: a test writes `fixture.repos` before a run and reads it
  * after. `fixture.pageSize` caps per_page, so a test can make the client turn pages.
  */
-export async function startFakeGithub(fixture = fixtureLibrary()) {
+export async function startFakeGithub(fixture = { repos: {} }) {
   const requests = [];
   fixture.repos ??= {};
-  const releaseRepoPath = `/repos/${fixture.repo}`;
-  const assetsOf = (rel) => {
-    const list = [];
-    if (!rel.noReleaseJson) list.push({ name: "release.json", type: "application/json", bytes: Buffer.from(JSON.stringify(rel.json, null, 2) + "\n") });
-    for (const [id, p] of Object.entries(rel.json.plugins)) list.push({ name: p.archive, type: "application/zip", bytes: Buffer.from(`zip:${id}`) });
-    if (rel.changes !== undefined) list.push({ name: "skill-changes.json", type: "application/json", bytes: Buffer.from(rel.changes) });
-    return list.map((a, i) => ({ ...a, id: rel.number * 1000 + i + 1 }));
-  };
-  const releaseJson = (rel, base) => ({
-    id: rel.number * 1000,
-    tag_name: rel.tag,
-    name: rel.tag,
-    draft: false,
-    prerelease: false,
-    target_commitish: rel.commit,
-    html_url: `https://github.com/${fixture.repo}/releases/tag/${rel.tag}`,
-    assets: assetsOf(rel).map((a) => ({
-      id: a.id,
-      name: a.name,
-      content_type: a.type,
-      size: a.bytes.length,
-      url: `${base}${releaseRepoPath}/releases/assets/${a.id}`,
-      browser_download_url: `https://github.com/${fixture.repo}/releases/download/${rel.tag}/${a.name}`,
-    })),
-  });
-  const findAsset = (id) => {
-    for (const rel of fixture.releases) for (const a of assetsOf(rel)) if (a.id === id) return a;
-    return null;
-  };
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, "http://fake");
     const rawBody = req.method === "GET" || req.method === "HEAD" ? "" : await readBody(req);
@@ -282,12 +106,6 @@ export async function startFakeGithub(fixture = fixtureLibrary()) {
           permissions: { admin: r.writable !== false, push: r.writable !== false, pull: true },
         }));
       return page(list);
-    }
-    const download = /^\/_download\/(\d+)$/.exec(url.pathname);
-    if (download) {
-      if (req.method !== "GET") return notFound();
-      const a = findAsset(Number(download[1]));
-      return a ? send(200, a.bytes) : notFound();
     }
     const repoMatch = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (!repoMatch) return notFound();
@@ -379,8 +197,6 @@ export async function startFakeGithub(fixture = fixtureLibrary()) {
           const s = ref[1] === "tags" ? repo.tags[ref[2]] : (b?.movedTo ?? b?.sha);
           return s ? send(200, refJson(`refs/${ref[1]}/${ref[2]}`, s)) : notFound();
         }
-        // the release repo keeps its release routes beside its branch routes (the hook reads both)
-        if (full !== fixture.repo) return notFound();
       }
       if (req.method === "POST" && rest === "/git/refs") {
         if (repo.writable === false) return forbidden();
@@ -401,58 +217,6 @@ export async function startFakeGithub(fixture = fixtureLibrary()) {
         delete store[del[2]];
         return send(204);
       }
-      if (full !== fixture.repo || req.method !== "GET") return notFound();
-    }
-    if (full !== fixture.repo || req.method !== "GET") return notFound();
-    const sorted = [...fixture.releases].sort((a, b) => b.number - a.number);
-    if (rest === "/releases/latest") return sorted.length ? send(200, releaseJson(sorted[0], base)) : notFound();
-    const byTag = /^\/releases\/tags\/([^/]+)$/.exec(rest);
-    if (byTag) {
-      const rel = fixture.releases.find((r) => r.tag === byTag[1]);
-      return rel ? send(200, releaseJson(rel, base)) : notFound();
-    }
-    const asset = /^\/releases\/assets\/(\d+)$/.exec(rest);
-    if (asset) {
-      const a = findAsset(Number(asset[1]));
-      if (!a) return notFound();
-      // GitHub answers an octet-stream request with a redirect to its object store; anything else gets the metadata
-      if ((req.headers.accept ?? "").includes("application/octet-stream"))
-        return send(302, { message: "redirect" }, { location: `${base}/_download/${a.id}` });
-      return send(200, { id: a.id, name: a.name, content_type: a.type, size: a.bytes.length });
-    }
-    const contents = /^\/contents\/(.+)$/.exec(rest);
-    if (contents) {
-      const ref = url.searchParams.get("ref") ?? "main";
-      const text = fixture.contents?.[ref]?.[contents[1]];
-      if (text === undefined) {
-        const dir = contents[1].replace(/\/$/, "") + "/";
-        const children = [
-          ...new Set(
-            Object.keys(fixture.contents?.[ref] ?? {})
-              .filter((p) => p.startsWith(dir))
-              .map((p) => p.slice(dir.length).split("/")[0]),
-          ),
-        ].sort();
-        if (!children.length) return notFound();
-        return send(
-          200,
-          children.map((name) => ({
-            type: fixture.contents[ref][dir + name] === undefined ? "dir" : "file",
-            name,
-            path: dir + name,
-          })),
-        );
-      }
-      const bytes = Buffer.from(text);
-      return send(200, {
-        type: "file",
-        encoding: "base64",
-        size: bytes.length,
-        name: contents[1].split("/").pop(),
-        path: contents[1],
-        sha: sha256(bytes),
-        content: bytes.toString("base64"),
-      });
     }
     return notFound();
   });
@@ -462,7 +226,6 @@ export async function startFakeGithub(fixture = fixtureLibrary()) {
     url,
     requests,
     fixture,
-    addRelease: (rel) => fixture.releases.push(rel),
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
 }

@@ -29,7 +29,7 @@ function wholeBuild(...flags: string[]): { status: number | null; stdout: string
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: base, USERPROFILE: base };
   return spawnSync(
     process.execPath,
-    [CLI, "build", "--repo", path.join(tools, "packages/skills"), "--root", tools, "--catalog", "claude", ...flags],
+    [CLI, "build", "--repo", path.join(tools, "packages/skills"), "--root", tools, ...flags],
     { encoding: "utf8", env },
   );
 }

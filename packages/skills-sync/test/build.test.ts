@@ -11,7 +11,7 @@ let homeDir: string;
 let up: Upstream;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 
 /** Run the CLI against the temp library, home redirected into the temp folder, every harness override dropped. */
@@ -84,8 +84,7 @@ const MIT =
 
 const CONFIG = () => ({
   version: 1,
-  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
-  renderings: { hermes: "dist/hermes" },
+  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
   sources: {
     up: {
       repo: up.dir,
@@ -244,52 +243,6 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "---\nname: a\ndescription: a skill\nmetadata:\n  internal: true\n---\ndo the thing\n",
   );
 
-  // Hermes's portable loader takes only string-valued metadata, so its SKILL.md drops metadata.internal
-  assert.deepEqual(Object.keys(tree(path.join(root, "dist", "hermes", "oneezy"))), [
-    "NOTICE.md",
-    "plugin.json",
-    "skills/own-one/SKILL.md",
-    "skills/own-one/agents/openai.yaml",
-    "skills/own-two/SKILL.md",
-  ]);
-  assert.deepEqual(Object.keys(tree(path.join(root, "dist", "hermes", "up"))), [
-    "LICENSE",
-    "NOTICE.md",
-    "plugin.json",
-    "skills/a/SKILL.md",
-    "skills/b/SKILL.md",
-    "skills/up-tdd/SKILL.md",
-  ]);
-  assert.equal(
-    read("dist/hermes/oneezy/skills/own-one/SKILL.md"),
-    "---\nname: own-one\ndescription: mine\n---\nmine\n",
-  );
-  assert.equal(
-    read("dist/hermes/oneezy/skills/own-two/SKILL.md"),
-    "---\nname: own-two\ndescription: two\nmetadata:\n  author: justin\n---\ntwo\n",
-    "the string entries of metadata stay, internal goes",
-  );
-  assert.equal(
-    read("dist/hermes/up/skills/up-tdd/SKILL.md"),
-    "---\nname: up-tdd\ndescription: tdd skill\n---\nred, green\n",
-    "the rename holds in the Hermes copy too",
-  );
-  for (const [id, rel] of [
-    ["oneezy", "NOTICE.md"],
-    ["oneezy", "plugin.json"],
-    ["oneezy", "skills/own-one/agents/openai.yaml"],
-    ["up", "NOTICE.md"],
-    ["up", "plugin.json"],
-    ["up", "LICENSE"],
-  ])
-    assert.equal(read(`dist/hermes/${id}/${rel}`), read(`plugins/${id}/${rel}`), `${id}/${rel} is the package's`);
-  assert.ok(
-    read("plugins/oneezy/NOTICE.md").includes("`dist/hermes/oneezy/`") &&
-      read("plugins/oneezy/NOTICE.md").includes("hermes plugins install oneezy/skills/dist/hermes/oneezy") &&
-      read("plugins/oneezy/NOTICE.md").includes("agent-plugin-oneezy-80c7eb0f:<skill>"),
-    "the NOTICE says where the Hermes copy is, how it installs and what Hermes calls its skills",
-  );
-
   const version = "0.1.0";
 
   const portable = json(path.join(root, "plugins", "oneezy", "plugin.json"));
@@ -298,8 +251,8 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
   assert.equal(portable.version, version);
   assert.equal(portable.description, "Justin's own skills, for every harness and project on the machine.");
   assert.deepEqual(portable.author, { name: "oneezy", url: "https://github.com/oneezy" });
-  assert.equal(portable.homepage, "https://github.com/oneezy/skills");
-  assert.equal(portable.repository, "https://github.com/oneezy/skills");
+  assert.equal(portable.homepage, "https://github.com/oneezy/tools");
+  assert.equal(portable.repository, "https://github.com/oneezy/tools");
   assert.ok(!("license" in portable), "no LICENSE in the library: no license field");
   assert.ok(portable.keywords.includes("oneezy"));
   const iface = portable.extensions["com.openai"].interface;
@@ -315,12 +268,12 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
     "only Agent Plugins 1.0 fields at the root",
   );
 
-  const legacy = json(path.join(root, "plugins", "oneezy", ".codex-plugin", "plugin.json"));
-  assert.equal(legacy.name, "oneezy");
-  assert.equal(legacy.version, version);
-  assert.equal(legacy.skills, "./skills/");
-  assert.deepEqual(legacy.interface, iface);
-  assert.ok(!("extensions" in legacy));
+  const codex = json(path.join(root, "plugins", "oneezy", ".codex-plugin", "plugin.json"));
+  assert.equal(codex.name, "oneezy");
+  assert.equal(codex.version, version);
+  assert.equal(codex.skills, "./skills/");
+  assert.deepEqual(codex.interface, iface);
+  assert.ok(!("extensions" in codex));
 
   const claude = json(path.join(root, "plugins", "oneezy", ".claude-plugin", "plugin.json"));
   assert.deepEqual(
@@ -330,8 +283,8 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
       displayName: "Oneezy",
       description: "Justin's own skills, for every harness and project on the machine.",
       author: { name: "oneezy", url: "https://github.com/oneezy" },
-      homepage: "https://github.com/oneezy/skills",
-      repository: "https://github.com/oneezy/skills",
+      homepage: "https://github.com/oneezy/tools",
+      repository: "https://github.com/oneezy/tools",
       keywords: portable.keywords,
     },
     "no version, so Claude Code tracks commits",
@@ -366,7 +319,7 @@ test("build --plugins writes plugins/<id>/ for an own group and a refreshed sour
   assert.deepEqual(fs.readdirSync(homeDir), [], "nothing written outside the library");
 });
 
-test("build --catalogs writes the Claude Code catalog (name from the library's owner and name, owner, ./plugins/<id> sources with descriptions) and the Codex catalog (interface.displayName, policy AVAILABLE and ON_USE, category), in the config's order", () => {
+test("build --catalogs writes the Claude Code catalog (name from the library's owner and name, owner, ./plugins/<id> sources with descriptions), in the config's order, and no Codex catalog", () => {
   const r = cli("build", "--catalogs", "--json");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(!fs.existsSync(path.join(root, "plugins")), "--catalogs alone builds no package");
@@ -382,16 +335,7 @@ test("build --catalogs writes the Claude Code catalog (name from the library's o
     },
     { name: "up", source: "./plugins/up", description: "Up's skills, following main." },
   ]);
-  const codex = json(path.join(root, ".agents", "plugins", "marketplace.json"));
-  assert.equal(codex.name, "oneezy-skills");
-  assert.equal(codex.interface.displayName, "oneezy/skills");
-  assert.equal(codex.plugins.length, 2);
-  for (const [i, id] of ["oneezy", "up"].entries()) {
-    assert.equal(codex.plugins[i].name, id);
-    assert.equal(codex.plugins[i].source, `./plugins/${id}`);
-    assert.deepEqual(codex.plugins[i].policy, { installation: "AVAILABLE", authentication: "ON_USE" });
-    assert.equal(typeof codex.plugins[i].category, "string");
-  }
+  assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")), "no Codex catalog");
   assert.deepEqual(changes(cli("build", "--catalogs", "--json")), [], "a second run changes nothing");
 });
 
@@ -423,15 +367,12 @@ test("build is idempotent and deterministic: a second build changes nothing byte
   assert.deepEqual(
     touched,
     [
-      "dist/hermes/oneezy/NOTICE.md",
-      "dist/hermes/oneezy/plugin.json",
-      "dist/hermes/oneezy/skills/own-one/SKILL.md",
       "plugins/oneezy/.codex-plugin/plugin.json",
       "plugins/oneezy/NOTICE.md",
       "plugins/oneezy/plugin.json",
       "plugins/oneezy/skills/own-one/SKILL.md",
     ],
-    "only the edited package and its Hermes rendering, and only their files that changed",
+    "only the edited package, and only its files that changed",
   );
   const version = "0.2.0";
   assert.equal(
@@ -450,32 +391,15 @@ test("build is idempotent and deterministic: a second build changes nothing byte
     read("plugins/oneezy/skills/own-one/SKILL.md"),
     "---\nname: own-one\ndescription: mine\nmetadata:\n  internal: true\n---\nmine, edited\n",
   );
-  assert.equal(
-    read("dist/hermes/oneezy/skills/own-one/SKILL.md"),
-    "---\nname: own-one\ndescription: mine\n---\nmine, edited\n",
-  );
-  assert.equal(read("dist/hermes/oneezy/NOTICE.md"), read("plugins/oneezy/NOTICE.md"));
   assert.deepEqual(changes(cli("build", "--json")), [], "settled");
 
   fs.rmSync(path.join(root, "skills", "oneezy", "own-two"), { recursive: true });
   write("plugins/old/plugin.json", "{}\n");
   write("plugins/old/skills/x/SKILL.md", "---\nname: x\n---\n");
-  write("dist/hermes/old/plugin.json", "{}\n");
   const pruned = cli("build", "--json");
   assert.equal(pruned.status, 0, pruned.stderr);
   assert.ok(!fs.existsSync(path.join(root, "plugins", "oneezy", "skills", "own-two")), "own-two's copy is gone");
-  assert.ok(!fs.existsSync(path.join(root, "dist", "hermes", "oneezy", "skills", "own-two")), "and its Hermes copy");
   assert.ok(!fs.existsSync(path.join(root, "plugins", "old")), "the stale package is gone");
-  assert.ok(!fs.existsSync(path.join(root, "dist", "hermes", "old")), "the stale Hermes rendering is gone");
-  assert.ok(
-    actions(pruned).some(
-      (a) =>
-        a.kind === "delete" &&
-        a.path.endsWith(path.join("hermes", "old")) &&
-        /no longer in skills-sync\.json/.test(a.note ?? ""),
-    ),
-    pruned.stdout,
-  );
   assert.ok(
     actions(pruned).some(
       (a) => a.kind === "delete" && a.path.endsWith("old") && /no longer in skills-sync\.json/.test(a.note ?? ""),
@@ -496,9 +420,8 @@ test("build --check computes every output in memory, prints each drifted path an
     "---\nname: a\ndescription: a skill\nmetadata:\n  internal: true\n---\nhand edited\n",
   );
   write("skills/oneezy/own-one/SKILL.md", "---\nname: own-one\ndescription: mine\n---\nmine, edited after the build\n");
-  fs.rmSync(path.join(root, ".agents", "plugins", "marketplace.json"));
+  fs.rmSync(path.join(root, ".claude-plugin", "marketplace.json"));
   write("plugins/old/plugin.json", "{}\n");
-  write("dist/hermes/up/skills/b/SKILL.md", "---\nname: b\ndescription: b skill\n---\nhand edited Hermes copy\n");
   const before = tree(root);
   assert.equal(cli("build", "--plan").status, 0);
   assert.deepEqual(tree(root), before, "--plan wrote nothing");
@@ -508,9 +431,7 @@ test("build --check computes every output in memory, prints each drifted path an
   const lines = drifted.stdout.split("\n").filter((l) => l.startsWith("drift"));
   const paths = lines.map((l) => l.replace(/^drift\s+/, "").trim()).sort();
   assert.deepEqual(paths, [
-    ".agents/plugins/marketplace.json",
-    "dist/hermes/oneezy/skills/own-one/SKILL.md",
-    "dist/hermes/up/skills/b/SKILL.md",
+    ".claude-plugin/marketplace.json",
     "plugins/old",
     "plugins/oneezy/skills/own-one/SKILL.md",
     "plugins/up/skills/a/SKILL.md",
@@ -529,82 +450,9 @@ test("build --check computes every output in memory, prints each drifted path an
     "the hand edit was overwritten from the working set",
   );
   assert.ok(read("plugins/oneezy/skills/own-one/SKILL.md").includes("edited after the build"));
-  assert.ok(read("dist/hermes/oneezy/skills/own-one/SKILL.md").includes("edited after the build"));
-  assert.equal(read("dist/hermes/up/skills/b/SKILL.md"), "---\nname: b\ndescription: b skill\n---\ndo the thing\n");
   write("plugins/up/skills/a/SKILL.md", "drifted again\n");
   assert.equal(cli("build", "--check", "--catalogs").status, 0, "catalogs are clean");
   assert.equal(cli("build", "--check", "--plugins").status, 1, "the package is not");
-});
-
-test("without renderings.hermes in skills-sync.json the build is what it was: no dist/hermes, no Hermes paragraph in NOTICE.md, build --check and check clean; opting in afterwards renders every package and rewrites every NOTICE, nothing else", () => {
-  const { renderings: _off, ...plain } = CONFIG();
-  config(plain);
-  const r = cli("build", "--json");
-  assert.equal(r.status, 0, r.stderr);
-  assert.ok(!fs.existsSync(path.join(root, "dist")), "no rendering was written");
-  for (const id of ["oneezy", "up"]) {
-    const notice = read(`plugins/${id}/NOTICE.md`);
-    assert.ok(!/Hermes|dist\/hermes/.test(notice), `${id}'s NOTICE says nothing of Hermes:\n${notice}`);
-    assert.ok(notice.includes("`INSTALL_INTERNAL_SKILLS=1` re-exposes them).\n"), notice);
-  }
-  assert.ok(!changes(r).some((a) => a.path.includes("dist")), JSON.stringify(changes(r)));
-  const check = cli("build", "--check");
-  assert.equal(check.status, 0, check.stdout + check.stderr);
-  const checked = cli("check");
-  assert.match(checked.stdout, /^check: clean, 3 own skills, 0 flows, 18 generated files as built$/m, checked.stdout);
-  config();
-  const on = cli("build", "--json");
-  assert.equal(on.status, 0, on.stderr);
-  const touched = changes(on)
-    .map((a) => `${a.kind} ${path.relative(root, a.path).split(path.sep).join("/")}`)
-    .sort();
-  assert.ok(
-    touched.includes("write plugins/oneezy/NOTICE.md") && touched.includes("write plugins/up/NOTICE.md"),
-    touched.join("\n"),
-  );
-  assert.ok(
-    touched.filter((t) => !t.includes("dist/hermes/")).every((t) => t.endsWith("/NOTICE.md")),
-    `only NOTICE.md changed outside dist/hermes:\n${touched.join("\n")}`,
-  );
-  assert.deepEqual(fs.readdirSync(path.join(root, "dist", "hermes")).sort(), ["oneezy", "up"]);
-  assert.ok(read("plugins/oneezy/NOTICE.md").includes("`dist/hermes/oneezy/`"));
-  assert.equal(cli("build", "--check").status, 0);
-  const frozen = cli("refresh", "--frozen", "--quiet");
-  assert.equal(frozen.status, 0, frozen.stderr);
-  // 18 package and catalog files plus the 11 of the two renderings
-  assert.match(cli("check").stdout, /^check: clean, 3 own skills, 0 flows, 29 generated files as built$/m);
-  config({ ...CONFIG(), rendering: { hermes: "dist/hermes" } });
-  for (const args of [["refresh", "--frozen", "--quiet"], ["build", "--check"], ["check"]]) {
-    const typo = cli(...args);
-    assert.equal(typo.status, 1, args.join(" "));
-    assert.match(typo.stdout + typo.stderr, /\$\.rendering: not allowed/, args.join(" "));
-  }
-  for (const bad of ["/dist/hermes", "dist/../hermes", "dist/hermes/", "", ".hidden"]) {
-    config({ ...CONFIG(), renderings: { hermes: bad } });
-    const refused = cli("build", "--check");
-    assert.equal(refused.status, 1, bad);
-    assert.match(refused.stderr, /renderings\.hermes/, bad);
-  }
-  config({ ...CONFIG(), renderings: { hermes: "dist/hermes", goose: "dist/goose" } });
-  assert.match(cli("build", "--check").stderr, /renderings\.goose: not allowed/);
-});
-
-test("the NOTICE's Hermes install line names the repository library.homepage is on GitHub, which holds the rendering: oneezy/tools once the homepage is https://github.com/oneezy/tools, owner/name for a homepage that is not a GitHub repository", () => {
-  const line = (id: string) => /`hermes plugins install ([^`]+)`/.exec(read(`plugins/${id}/NOTICE.md`))?.[1];
-  const r = cli("build");
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(line("oneezy"), "oneezy/skills/dist/hermes/oneezy", "the homepage oneezy/skills");
-  const tools = CONFIG();
-  tools.library.homepage = "https://github.com/oneezy/tools";
-  config(tools);
-  assert.equal(cli("build").status, 0);
-  assert.equal(line("oneezy"), "oneezy/tools/dist/hermes/oneezy");
-  assert.equal(line("up"), "oneezy/tools/dist/hermes/up");
-  const site = CONFIG();
-  site.library.homepage = "https://oneezy.dev/skills";
-  config(site);
-  assert.equal(cli("build").status, 0);
-  assert.equal(line("oneezy"), "oneezy/skills/dist/hermes/oneezy", "owner and name when the homepage is no repository");
 });
 
 test("generate.plugins: false builds nothing and --check ignores the plugin form; a build with no output named writes packages and catalogs and no archive; a library without git gets version 0.0.0+nogit, its archives too", () => {
@@ -648,57 +496,7 @@ test("generate.plugins: false builds nothing and --check ignores the plugin form
   assert.equal(record.up.commit, up.head());
 });
 
-test("the config schema admits a releases section (the ChatGPT upload record per plugin: plugin_id, release_id, sha256, scope, date, optional files) and nothing else inside it", async () => {
-  const { shippedSchema, validate } = await import("../src/schema.js");
-  const sha = "a".repeat(64);
-  const releases = {
-    oneezy: { plugin_id: "plugin_abc", release_id: "rel_1", sha256: sha, scope: "personal", date: "2026-10-01" },
-    up: {
-      plugin_id: "plugin_def",
-      release_id: "rel_2",
-      sha256: sha,
-      scope: "personal",
-      date: "2026-10-01",
-      files: ["plugin.json", "skills/a/SKILL.md"],
-    },
-  };
-  config({ ...CONFIG(), releases });
-  assert.deepEqual(validate(shippedSchema("skills-sync"), json(path.join(root, "skills-sync.json"))), []);
-  assert.equal(cli("build", "--plugins", "--quiet").status, 0, "a config with releases builds");
-  const bad = {
-    ...CONFIG(),
-    releases: {
-      oneezy: {
-        plugin_id: "plugin_abc",
-        release_id: "rel_1",
-        sha256: "nope",
-        scope: "personal",
-        date: "2026-10-01",
-        extra: 1,
-      },
-      up: { release_id: "rel_2" },
-    },
-  };
-  const errors = validate(shippedSchema("skills-sync"), bad);
-  assert.ok(
-    errors.some((e) => /\$\.releases\.oneezy\.extra: not allowed/.test(e)),
-    errors.join("\n"),
-  );
-  assert.ok(
-    errors.some((e) => /\$\.releases\.oneezy\.sha256: must match/.test(e)),
-    errors.join("\n"),
-  );
-  assert.ok(
-    errors.some((e) => /\$\.releases\.up: missing plugin_id/.test(e)),
-    errors.join("\n"),
-  );
-  config(bad);
-  const r = cli("build", "--plugins", "--quiet");
-  assert.equal(r.status, 1);
-  assert.match(r.stderr, /releases\.oneezy\.extra/);
-});
-
-test("the declared version repairs manifest tampering, while legacy commit metadata and NOTICE dates are still verified", () => {
+test("the declared version repairs manifest tampering, while the NOTICE commit and its date are still verified", () => {
   assert.equal(cli("build", "--quiet").status, 0);
   const c1 = library.head();
   const c2 = library.commit("built");
@@ -711,7 +509,6 @@ test("the declared version repairs manifest tampering, while legacy commit metad
   // git < 2.45 prints UTC as +00:00; the NOTICE spells it Z
   const date = (c: string) => library.git("log", "-1", "--format=%cI", c).replace(/[+-]00:00$/, "Z");
   const manifests = [
-    "dist/hermes/oneezy/NOTICE.md",
     "plugins/oneezy/.codex-plugin/plugin.json",
     "plugins/oneezy/NOTICE.md",
     "plugins/oneezy/plugin.json",
@@ -733,11 +530,7 @@ test("the declared version repairs manifest tampering, while legacy commit metad
   tamper(`0.1.0+${short(c1)}`, c2, date(c2));
   r = cli("build", "--check", "--json");
   assert.equal(r.status, 1);
-  assert.deepEqual(drift(r), [
-    "dist/hermes/oneezy/NOTICE.md",
-    "plugins/oneezy/.codex-plugin/plugin.json",
-    "plugins/oneezy/plugin.json",
-  ]);
+  assert.deepEqual(drift(r), ["plugins/oneezy/.codex-plugin/plugin.json", "plugins/oneezy/plugin.json"]);
   tamper(`0.1.0+${short(c1)}`, c1, "1999-01-01T00:00:00+00:00");
   r = cli("build", "--check", "--json");
   assert.equal(r.status, 1);
@@ -864,9 +657,6 @@ test("a shallow clone is as built: at depth 1 (what actions/checkout fetches) it
   const drifted = cliIn(clone, "build", "--check", "--json");
   assert.equal(drifted.status, 1);
   assert.deepEqual(drift(drifted), [
-    "dist/hermes/oneezy/NOTICE.md",
-    "dist/hermes/oneezy/plugin.json",
-    "dist/hermes/oneezy/skills/own-two/SKILL.md",
     "plugins/oneezy/.codex-plugin/plugin.json",
     "plugins/oneezy/NOTICE.md",
     "plugins/oneezy/plugin.json",
@@ -921,16 +711,16 @@ test("an explicit authored version survives the first commit; only NOTICE proven
   assert.equal(cliIn(fresh.dir, "build", "--check").status, 0);
 });
 
-test("a play group with skills is packaged and cataloged exactly like oneezy: the same files in plugins/play as in plugins/oneezy, its skill copies marked internal, its NOTICE naming skills/play, an entry in both catalogs; build --check and check are clean", () => {
+test("a dev (playground) group with skills is packaged and cataloged exactly like oneezy: the same files in plugins/dev as in plugins/oneezy, its skill copies marked internal, its NOTICE naming skills/dev, an entry in the catalog; build --check and check are clean", () => {
   config({
     ...CONFIG(),
-    plugins: { ...CONFIG().plugins, play: { displayName: "Play", description: "Justin's playground.", group: "play" } },
+    plugins: { ...CONFIG().plugins, dev: { displayName: "Dev", description: "Justin's playground.", group: "dev" } },
   });
-  write("skills/play/play-unslop/SKILL.md", "---\nname: play-unslop\ndescription: unslop\n---\nunslop\n");
-  write("skills/play/play-unslop/agents/openai.yaml", "interface:\n  display_name: play-unslop\n");
+  write("skills/dev/unslop/SKILL.md", "---\nname: unslop\ndescription: unslop\n---\nunslop\n");
+  write("skills/dev/unslop/agents/openai.yaml", "interface:\n  display_name: unslop\n");
   write("skills/oneezy/own-two/agents/openai.yaml", "interface:\n  display_name: own-two\n");
   write("LICENSE", MIT);
-  library.commit("playground");
+  library.commit("dev playground");
   const r = cli("build", "--json");
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const shape = (id: string, skill: string) =>
@@ -938,19 +728,19 @@ test("a play group with skills is packaged and cataloged exactly like oneezy: th
       .filter((f) => !f.startsWith("skills/") || f.startsWith(`skills/${skill}/`))
       .map((f) => f.replace(`skills/${skill}/`, "skills/<skill>/"))
       .sort();
-  assert.deepEqual(shape("play", "play-unslop"), shape("oneezy", "own-two"));
-  assert.match(read("plugins", "play", "skills", "play-unslop", "SKILL.md"), /metadata:\n  internal: true\n/);
-  assert.match(read("plugins", "play", "NOTICE.md"), /^- Source: `skills\/play` of oneezy\/skills/m);
-  assert.match(read("plugins", "play", "NOTICE.md"), /^- Skills: play-unslop$/m);
+  assert.deepEqual(shape("dev", "unslop"), shape("oneezy", "own-two"));
+  assert.match(read("plugins", "dev", "skills", "unslop", "SKILL.md"), /metadata:\n  internal: true\n/);
+  assert.match(read("plugins", "dev", "NOTICE.md"), /^- Source: `skills\/dev` of oneezy\/tools/m);
+  assert.match(read("plugins", "dev", "NOTICE.md"), /^- Skills: unslop$/m);
   assert.equal(
-    json(path.join(root, "plugins", "play", "plugin.json")).version,
+    json(path.join(root, "plugins", "dev", "plugin.json")).version,
     json(path.join(root, "plugins", "oneezy", "plugin.json")).version,
     "both new at the same HEAD",
   );
-  for (const catalog of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
+  for (const catalog of [".claude-plugin/marketplace.json"]) {
     assert.deepEqual(
       json(path.join(root, catalog)).plugins.map((p: { name: string }) => p.name),
-      ["oneezy", "up", "play"],
+      ["oneezy", "up", "dev"],
       catalog,
     );
   }
@@ -959,26 +749,26 @@ test("a play group with skills is packaged and cataloged exactly like oneezy: th
 });
 
 test("a group declared as a plugin but holding no skills yet is skipped with one note, exit 0: build writes no package and no catalog entry for it, build --check and check are clean and print the note; once it has a skill it is built, and when its last skill goes its package and catalog entries go too", () => {
-  const withPlay = () =>
+  const withLab = () =>
     config({
       ...CONFIG(),
       plugins: {
         ...CONFIG().plugins,
-        play: { displayName: "Play", description: "Justin's playground.", group: "play" },
+        lab: { displayName: "Lab", description: "Justin's playground.", group: "lab" },
       },
     });
-  withPlay();
-  const NOTE = "no skills under skills/play yet; not built, not cataloged";
+  withLab();
+  const NOTE = "no skills under skills/lab yet; not built, not cataloged";
   const r = cli("build", "--json");
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  const about = actions(r).filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/play"));
+  const about = actions(r).filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/lab"));
   assert.deepEqual(
     about.map((a) => [a.kind, a.note]),
     [["note", NOTE]],
-    "one note, nothing else about plugins/play",
+    "one note, nothing else about plugins/lab",
   );
-  assert.ok(!fs.existsSync(path.join(root, "plugins", "play")));
-  for (const catalog of [".claude-plugin/marketplace.json", ".agents/plugins/marketplace.json"]) {
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "lab")));
+  for (const catalog of [".claude-plugin/marketplace.json"]) {
     assert.deepEqual(
       json(path.join(root, catalog)).plugins.map((p: { name: string }) => p.name),
       ["oneezy", "up"],
@@ -994,33 +784,31 @@ test("a group declared as a plugin but holding no skills yet is skipped with one
   assert.equal(check.status, 0, check.stdout);
   assert.deepEqual(
     check.stdout.split("\n").filter((l) => l && !l.startsWith("check:")),
-    [`note: plugins/play: ${NOTE}`],
+    [`note: plugins/lab: ${NOTE}`],
   );
-  assert.deepEqual(JSON.parse(cli("check", "--json").stdout).notes, [{ path: "plugins/play", reason: NOTE }]);
+  assert.deepEqual(JSON.parse(cli("check", "--json").stdout).notes, [{ path: "plugins/lab", reason: NOTE }]);
 
-  write("skills/play/play-unslop/SKILL.md", "---\nname: play-unslop\ndescription: unslop\n---\nunslop\n");
+  write("skills/lab/unslop/SKILL.md", "---\nname: unslop\ndescription: unslop\n---\nunslop\n");
   assert.equal(cli("build", "--quiet").status, 0);
-  assert.ok(fs.existsSync(path.join(root, "plugins", "play", "skills", "play-unslop", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(root, "plugins", "lab", "skills", "unslop", "SKILL.md")));
   assert.ok(
-    json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.some(
-      (p: { name: string }) => p.name === "play",
-    ),
+    json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.some((p: { name: string }) => p.name === "lab"),
   );
-  library.commit("first play skill");
-  fs.rmSync(path.join(root, "skills", "play"), { recursive: true });
+  library.commit("first lab skill");
+  fs.rmSync(path.join(root, "skills", "lab"), { recursive: true });
   const stale = cli("check");
   assert.equal(stale.status, 1, "the committed package is drift once its group is empty");
-  assert.ok(stale.stdout.includes(`plugins/play: ${NOTE}; build would remove it`), stale.stdout);
+  assert.ok(stale.stdout.includes(`plugins/lab: ${NOTE}; build would remove it`), stale.stdout);
   const emptied = cli("build", "--json");
   assert.equal(emptied.status, 0, emptied.stdout);
   assert.deepEqual(
     actions(emptied)
-      .filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/play"))
+      .filter((a) => a.path.split(path.sep).join("/").endsWith("plugins/lab"))
       .map((a) => [a.kind, a.note]),
     [["delete", NOTE]],
     "one line: the removal, with the reason",
   );
-  assert.ok(!fs.existsSync(path.join(root, "plugins", "play")));
+  assert.ok(!fs.existsSync(path.join(root, "plugins", "lab")));
   assert.deepEqual(
     json(path.join(root, ".claude-plugin", "marketplace.json")).plugins.map((p: { name: string }) => p.name),
     ["oneezy", "up"],
@@ -1043,8 +831,8 @@ test("a package that cannot be built is a conflict that fails the run: a source 
     .sort();
   assert.deepEqual(
     paths,
-    [".agents/plugins/marketplace.json", ".claude-plugin/marketplace.json", "plugins/src"],
-    "the catalogs gained an entry; the package cannot be built",
+    [".claude-plugin/marketplace.json", "plugins/src"],
+    "the catalog gained an entry; the package cannot be built",
   );
   const r = cli("build", "--json");
   assert.equal(r.status, 1, "a conflict fails build too");
@@ -1197,79 +985,6 @@ test("commit dates are written one way whatever git printed: UTC as Z (git 2.45 
   assert.equal(isoDate(null), null);
 });
 
-test("the Hermes rendering keeps only the string entries of a skill's metadata (block or flow map), drops the map when nothing is left, sets name to the folder whatever the source says, and leaves every other line as written; a skill Hermes would still skip is written with one note; the package copy is not changed by any of it", () => {
-  write(
-    "skills/oneezy/own-three/SKILL.md",
-    [
-      "---",
-      "name: Own Three",
-      "description: three",
-      "metadata:",
-      "  author: justin",
-      "  version: 2",
-      "  internal: false",
-      "  tags:",
-      "    - a",
-      "  nested:",
-      "    k: v",
-      '  quoted: "yes"',
-      "  wrapped: >-",
-      "    a folded",
-      "    string",
-      "license: MIT",
-      "---",
-      "three",
-      "",
-    ].join("\n"),
-  );
-  write(
-    "skills/oneezy/own-four/SKILL.md",
-    `---\nname: own-four\ndescription: ${"x".repeat(1025)}\nmetadata: { author: justin, internal: true, n: 1 }\n---\nfour\n`,
-  );
-  library.commit("more skills");
-  const r = cli("build", "--json");
-  assert.equal(r.status, 0, r.stderr);
-  assert.equal(
-    read("dist/hermes/oneezy/skills/own-three/SKILL.md"),
-    [
-      "---",
-      "name: own-three",
-      "description: three",
-      "metadata:",
-      "  author: justin",
-      '  quoted: "yes"',
-      "  wrapped: >-",
-      "    a folded",
-      "    string",
-      "license: MIT",
-      "---",
-      "three",
-      "",
-    ].join("\n"),
-  );
-  assert.ok(
-    read("plugins/oneezy/skills/own-three/SKILL.md").includes("name: Own Three"),
-    "the package copy keeps its name",
-  );
-  assert.ok(read("plugins/oneezy/skills/own-three/SKILL.md").includes("  internal: true"), "and is marked internal");
-  assert.equal(
-    read("dist/hermes/oneezy/skills/own-four/SKILL.md"),
-    `---\nname: own-four\ndescription: ${"x".repeat(1025)}\nmetadata: { author: "justin" }\n---\nfour\n`,
-  );
-  const notes = actions(r).filter((a) => a.kind === "note" && /Hermes would skip/.test(a.note ?? ""));
-  assert.deepEqual(
-    notes.map((a) => [path.relative(root, a.path).split("\\").join("/"), a.note]),
-    [
-      [
-        "dist/hermes/oneezy/skills/own-four/SKILL.md",
-        "Hermes would skip this skill: description must be 1 to 1024 characters",
-      ],
-    ],
-  );
-  assert.equal(cli("build", "--check").status, 0, "the rendering is what --check expects");
-  assert.deepEqual(changes(cli("build", "--json")), [], "and a second build rewrites nothing");
-});
-
 test("the compatibility bump helper returns only the explicitly supplied version", async () => {
   const { bump } = await import("../src/build.js");
   const head = {
@@ -1290,12 +1005,11 @@ function workspace(): string {
   return path.dirname(root);
 }
 
-test("build --root <workspace> writes into the workspace: dist/plugins/<id>, dist/hermes/<id>, and the Claude Code catalog at its root listing ./dist/plugins/<id>; the Codex catalog only when --catalog names it; nothing inside the library", () => {
+test("build --root <workspace> writes into the workspace: dist/plugins/<id> and the Claude Code catalog at its root listing ./dist/plugins/<id>; no Codex catalog; nothing inside the library", () => {
   const ws = workspace();
   const r = cli("build", "--root", ws, "--json");
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.deepEqual(fs.readdirSync(path.join(ws, "dist", "plugins")).sort(), ["oneezy", "up"]);
-  assert.deepEqual(fs.readdirSync(path.join(ws, "dist", "hermes")).sort(), ["oneezy", "up"]);
   const claude = json(path.join(ws, ".claude-plugin", "marketplace.json"));
   assert.equal(claude.name, "oneezy-skills");
   assert.deepEqual(
@@ -1305,18 +1019,9 @@ test("build --root <workspace> writes into the workspace: dist/plugins/<id>, dis
       ["up", "./dist/plugins/up"],
     ],
   );
-  assert.ok(!fs.existsSync(path.join(ws, ".agents")), "no Codex catalog unless asked");
-  for (const rel of ["plugins", "dist", ".claude-plugin", ".agents/plugins"])
+  assert.ok(!fs.existsSync(path.join(ws, ".agents")), "no Codex catalog");
+  for (const rel of ["plugins", "dist", ".claude-plugin"])
     assert.ok(!fs.existsSync(path.join(root, rel)), `nothing under the library's ${rel}`);
-
-  const both = cli("build", "--root", ws, "--catalog", "claude,codex", "--json");
-  assert.equal(both.status, 0, both.stderr + both.stdout);
-  const codex = json(path.join(ws, ".agents", "plugins", "marketplace.json"));
-  assert.deepEqual(
-    codex.plugins.map((p: { source: string }) => p.source),
-    ["./dist/plugins/oneezy", "./dist/plugins/up"],
-  );
-  assert.ok(!fs.existsSync(path.join(root, ".agents", "plugins")));
 });
 
 test("check --root checks the workspace layout as build --check --root does: a fresh workspace build is clean, a hand edit under dist/plugins is a problem named relative to the workspace, exit 1; the library's own layout is not looked at", () => {
@@ -1324,7 +1029,7 @@ test("check --root checks the workspace layout as build --check --root does: a f
   assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
   const clean = cli("check", "--root", ws);
   assert.equal(clean.status, 0, clean.stdout + clean.stderr);
-  assert.match(clean.stdout, /^check: clean, 3 own skills, 0 flows, \d+ generated files as built$/m);
+  assert.match(clean.stdout, /^check: clean, 3 own skills, \d+ generated files as built$/m);
   write("../dist/plugins/up/skills/a/SKILL.md", "hand edited\n");
   const edited = cli("check", "--root", ws);
   assert.equal(edited.status, 1, edited.stdout);
@@ -1350,7 +1055,6 @@ test("in a workspace an own package's NOTICE names no library commit, a source's
   );
   assert.deepEqual(Object.keys(built), Object.keys(standalone), "and the same files");
   assert.equal(own, standalone["oneezy/NOTICE.md"].replace(/^- Commit: .*\n/m, ""), "only by its Commit line");
-  assert.equal(tree(path.join(ws, "dist", "hermes"))["oneezy/NOTICE.md"], own);
 
   library.git("commit", "-q", "--allow-empty", "-m", "another HEAD, the same inputs");
   assert.deepEqual(changes(cli("build", "--root", ws, "--json")), [], "a new HEAD rewrites nothing");
@@ -1366,12 +1070,12 @@ test("in a workspace an own package's NOTICE names no library commit, a source's
     changes(edited)
       .map((a) => path.relative(ws, a.path).split(path.sep).join("/"))
       .sort(),
-    ["dist/hermes/oneezy/skills/own-one/SKILL.md", "dist/plugins/oneezy/skills/own-one/SKILL.md"],
-    "the edited skill's copies and nothing else: no NOTICE names the new HEAD",
+    ["dist/plugins/oneezy/skills/own-one/SKILL.md"],
+    "the edited skill's copy and nothing else: no NOTICE names the new HEAD",
   );
 });
 
-test("build --check --root checks the workspace layout: drift is listed relative to the workspace and exits 1, a fresh build is clean; the library's own layout is not looked at; --root must hold the library and --catalog names only claude and codex", () => {
+test("build --check --root checks the workspace layout: drift is listed relative to the workspace and exits 1, a fresh build is clean; the library's own layout is not looked at; --root must hold the library", () => {
   const ws = workspace();
   const missing = cli("build", "--check", "--root", ws, "--json");
   assert.equal(missing.status, 1);
@@ -1384,21 +1088,11 @@ test("build --check --root checks the workspace layout: drift is listed relative
   assert.match(clean.stdout, /build --check: clean/);
 
   write("../dist/plugins/up/skills/a/SKILL.md", "hand edited\n");
-  write("../dist/hermes/old/plugin.json", "{}\n");
   fs.rmSync(path.join(ws, ".claude-plugin", "marketplace.json"));
   const drifted = cli("build", "--check", "--root", ws, "--json");
   assert.equal(drifted.status, 1);
-  assert.deepEqual(drift(drifted), [
-    ".claude-plugin/marketplace.json",
-    "dist/hermes/old",
-    "dist/plugins/up/skills/a/SKILL.md",
-  ]);
+  assert.deepEqual(drift(drifted), [".claude-plugin/marketplace.json", "dist/plugins/up/skills/a/SKILL.md"]);
   assert.ok(!fs.existsSync(path.join(root, "plugins")), "--check wrote nothing");
-  assert.equal(
-    cli("build", "--check", "--root", ws, "--catalog", "codex", "--catalogs").status,
-    1,
-    "no Codex catalog yet",
-  );
   assert.equal(cli("build", "--root", ws, "--quiet").status, 0);
   assert.equal(cli("build", "--check", "--root", ws).status, 0, "clean again");
 
@@ -1408,7 +1102,4 @@ test("build --check --root checks the workspace layout: drift is listed relative
   assert.equal(outside.status, 1);
   assert.match(outside.stderr, /--root .*not a folder the library .* sits in/);
   assert.ok(!fs.existsSync(path.join(elsewhere, "dist")));
-  const bad = cli("build", "--root", ws, "--catalog", "claude,cursor");
-  assert.equal(bad.status, 1);
-  assert.match(bad.stderr, /--catalog takes claude, codex or claude,codex, not cursor/);
 });

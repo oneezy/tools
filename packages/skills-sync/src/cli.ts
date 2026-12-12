@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { addSource } from "./add.js";
 import { build, type BuildResult } from "./build.js";
-import { parseCatalogs, type CatalogName, type LayoutOptions } from "./layout.js";
+import type { LayoutOptions } from "./layout.js";
 import { check, unusedReason } from "./check.js";
 import { readLocal, writeLocal, type LinkMode, type Local } from "./config.js";
 import { isDir, linkMode, real, setLinkMode, under } from "./fs.js";
@@ -49,8 +49,8 @@ Project commands
                    tools folder never gets one; a project's own skills folder is left alone). In
                    .claude/settings.local.json, "<plugin>@synced": false for every library plugin that is not on and
                    every name under "off", so the account's copy stays out of this project's chats. All of it,
-                   the list included, is kept out of git by a marked block in .git/info/exclude. A link from an older
-                   version of this tool is replaced; a path this tool did not make is reported and left alone
+                   the list included, is kept out of git by a marked block in .git/info/exclude. A link into the tools
+                   folder that no longer matches is replaced; a path this tool did not make is reported and left alone
                    (exit 1). --plan shows the changes and makes none
   unlink           take all of that back out of this project; the list stays
   dev              link, then watch the tools folder's skills: a saved change to one of Justin's own skills rebuilds
@@ -83,7 +83,7 @@ Library commands
                    resolve the named sources (every one when none is named) at the tip of their ref, or at the version
                    skills-sync.json holds them at (a pinned skill at its pin), and their upstream version (release tag,
                    else plugin or package manifest): snapshot under upstream/, rebuild the third-party working set, write
-                   skills-sync.lock.json (a skills-lock.json from 0.4.0 is migrated). A source not named keeps its lock
+                   skills-sync.lock.json. A source not named keeps its lock
                    entry exactly. Reports each source that moved, from and to (version, commit, commits past it), and
                    the sections of its upstream CHANGELOG.md between the two versions (a downgrade: the ones it undoes).
                    A source that selects by a list or a map gets one "not selected upstream: <names>" line naming every
@@ -115,8 +115,7 @@ Library commands
                    after them is a "forbidden <path>:<line>" line and fails --check; a rule that matches nothing is a
                    note
   check            is what is committed consistent? every own skill's frontmatter (name is its folder's name and a
-                   valid id, description present), every flow.yaml beside one (schemas/flow.schema.json, unique step
-                   ids, after/parallel/join naming steps that exist), and generated-file drift (what build --check
+                   valid id, description present), and generated-file drift (what build --check
                    computes, plus skills-sync.lock.json against the snapshots, and a version skills-sync.json holds a
                    source at that the lock does not have), and every forbid term a source's adapt rules leave in a
                    package file (file, line, term; an allow pattern accepts a line); an adapt rule that matches
@@ -131,11 +130,9 @@ Build
                          (INSTALL_INTERNAL_SKILLS=1 re-exposes the copies). A source package uses its locked upstream version;
                          unversioned sources omit it. Own packages use the explicit library.version unchanged.
                          Builds never bump a version or append a commit hash; release policy owns authored bumps
-  --catalogs             .claude-plugin/marketplace.json and .agents/plugins/marketplace.json, listing ./plugins/<id>
-  --catalog <names>      which catalogs --catalogs writes and checks: claude, codex or claude,codex (default: both; claude
-                         alone with --root)
+  --catalogs             .claude-plugin/marketplace.json, listing ./plugins/<id>
   --root <workspace>     build, for a library inside a monorepo: write at the root of the workspace that holds it, not
-                         in the library: dist/plugins/<id>/ and the catalogs listing ./dist/plugins/<id>. An own
+                         in the library: dist/plugins/<id>/ and the catalog listing ./dist/plugins/<id>. An own
                          package's NOTICE.md then names no library commit, so the same inputs build the same bytes at
                          any HEAD; a source package keeps its locked commit. --check, and check, check that layout,
                          paths relative to it
@@ -173,32 +170,10 @@ Options
   --symlinks             make directory symlinks only (default: a symlink, or a junction when Windows refuses one)
   --junctions            Windows: make junctions only
   -h, --help
-
-Gone
-  sync, hook and status did the machine install this tool no longer has. They do nothing and exit 0, so an older
-  session-start script or setup line that still calls one keeps working. develop is now dev.
 `;
 
 /** The library commands: inside a checkout. */
 const LIBRARY_COMMANDS = new Set(["update", "refresh", "versions", "add", "remove", "build", "check"]);
-/**
- * The machine install's commands. Older session-start scripts, setup lines and skill copies still call them, so each
- * does nothing and exits 0, whatever flags it is given.
- */
-const GONE: Record<string, string> = {
-  sync: "sync: gone. Skills Sync installs nothing on a machine any more. In a project, run: skills-sync dev",
-  status: "status: gone. Skills Sync installs nothing on a machine any more. In a project, run: skills-sync list",
-  hook: "",
-};
-/** Retired commands: one line saying what replaced each. */
-const RETIRED: Record<string, string> = {
-  develop: "develop: retired; run skills-sync dev in the project (on <plugin> and off <plugin> pick its plugins)",
-  "migrate-aliases": "migrate-aliases: retired; nothing links skills into a harness's own folders any more",
-  "rollback-aliases": "rollback-aliases: retired; nothing links skills into a harness's own folders any more",
-  projects: "projects: retired; a project links its own plugins: run skills-sync dev there",
-  "adopt-brain": "adopt-brain: retired; the /oneezy:brain skill owns Brain routing",
-  "rollback-brain": "rollback-brain: retired; the /oneezy:brain skill owns Brain routing",
-};
 
 interface Args {
   command: string;
@@ -218,8 +193,6 @@ interface Args {
   /** build: which outputs; all when none is set */
   plugins: boolean;
   catalogs: boolean;
-  /** build: which catalogs --catalogs writes; the layout's default when unset */
-  catalogNames?: CatalogName[];
   artifacts: boolean;
   /** build: diff in memory, write nothing, exit 1 on drift */
   check: boolean;
@@ -283,12 +256,7 @@ function parseArgs(argv: string[]): Args {
       }
     } else if (x === "--plugins") a.plugins = true;
     else if (x === "--catalogs") a.catalogs = true;
-    else if (x === "--catalog") {
-      const v = next();
-      const r = parseCatalogs(v);
-      if (!r.ok) bail(`--catalog takes claude, codex or claude,codex, not ${r.unknown}`);
-      a.catalogNames = r.catalogs;
-    } else if (x === "--artifacts") a.artifacts = true;
+    else if (x === "--artifacts") a.artifacts = true;
     else if (x === "--check") a.check = true;
     else if (x === "--own") a.own = true;
     else if (x === "--repo") a.repo = next();
@@ -309,17 +277,9 @@ function bail(msg: string): never {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  if (args.command in GONE) {
-    if (GONE[args.command] && !args.quiet && !args.json) process.stdout.write(GONE[args.command] + "\n");
-    return;
-  }
   if (args.command === "start" || args.command === "push") {
     process.exitCode = await (args.command === "start" ? runStart() : runPush());
     return;
-  }
-  if (RETIRED[args.command]) {
-    process.stderr.write(RETIRED[args.command] + "\n");
-    process.exit(2);
   }
   if (args.unknown.length) {
     process.stderr.write(`unknown option ${args.unknown[0]}\n${HELP}`);
@@ -546,7 +506,7 @@ function runVersions(lib: Library, args: Args, log: (m: string) => void): void {
       `versions: ${id ? `no source ${id}` : "which source?"} in ${path.basename(lib.configFile)} (sources: ${ids.join(", ") || "none"})`,
     );
   const src = config.sources[id];
-  const prior = lockedSource(readLock(lib.root, config), id, src);
+  const prior = lockedSource(readLock(lib.root), id, src);
   const r = releasesOf(cloneUrl(src.repo), src.ref, src.root, prior?.commit ?? null, log);
   if (!r.ok) bail(`versions: ${id}: ${r.error}`);
   const current: Position | null = prior
@@ -639,7 +599,7 @@ function runAdd(lib: Library, args: Args, log: (m: string) => void, report: Repo
 
 /**
  * remove: add in reverse. The source and the plugins that package it leave the config; its lock entry, snapshot and
- * working-set copies go; then the build drops its packages, their Hermes renderings and its catalog entries from the
+ * working-set copies go; then the build drops its packages and its catalog entries from the
  * config as written, so check is clean after. --plan builds from the config as it would be and writes nothing.
  */
 function runRemove(lib: Library, args: Args, log: (m: string) => void, report: Report): void {
@@ -742,16 +702,15 @@ function runBuild(lib: Library, args: Args, log: (m: string) => void, report: Re
 }
 
 /**
- * Where build writes: the workspace --root names (a folder holding the library), else the library itself;
- * --catalog picks the catalogs.
+ * Where build writes: the workspace --root names (a folder holding the library), else the library itself.
  */
 function buildLayout(lib: Library, args: Args): LayoutOptions {
-  if (args.root === undefined) return { catalogs: args.catalogNames };
+  if (args.root === undefined) return {};
   const root = path.resolve(args.root);
   if (!isDir(root)) bail(`--root ${args.root}: not a folder`);
   if (!under(lib.root, real(root)))
     bail(`--root ${args.root}: not a folder the library ${lib.root} sits in; --root names the workspace that holds it`);
-  return { root, catalogs: args.catalogNames };
+  return { root };
 }
 
 /**
@@ -778,7 +737,7 @@ function runCheck(lib: Library, args: Args): void {
   if (args.json) {
     process.stdout.write(
       JSON.stringify(
-        { check: true, problems: r.problems, notes: r.notes, skills: r.skills, flows: r.flows, generated: r.generated },
+        { check: true, problems: r.problems, notes: r.notes, skills: r.skills, generated: r.generated },
         null,
         2,
       ) + "\n",
@@ -792,7 +751,7 @@ function runCheck(lib: Library, args: Args): void {
     process.stdout.write(`check: ${[count(r.problems.length, "problem"), ...r.fixes].join("; ")}\n`);
   else if (!args.quiet)
     process.stdout.write(
-      `check: clean, ${count(r.skills, "own skill")}, ${count(r.flows, "flow")}, ${count(r.generated, "generated file")} as built\n`,
+      `check: clean, ${count(r.skills, "own skill")}, ${count(r.generated, "generated file")} as built\n`,
     );
 }
 

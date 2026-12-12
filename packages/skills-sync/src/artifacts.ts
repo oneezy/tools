@@ -4,7 +4,7 @@ import path from "node:path";
 import { isDir, isLink } from "./fs.js";
 import { Library } from "./library.js";
 import { Report } from "./plan.js";
-import { cmp, type Config, type Release } from "./sources.js";
+import { cmp, type Config } from "./sources.js";
 import { zip } from "./zip.js";
 
 /** One package as build computed it: what its archive is made from. */
@@ -27,19 +27,16 @@ interface ArchiveRecord {
   version: string | null;
   versionScheme: "authored" | "upstream";
   commit: string | null;
-  /** the archive's entries: what to record as `files` of the release once it is uploaded */
+  /** the archive's entries */
   files: string[];
-  /** the last upload the config records for this plugin; null when there is none */
-  release: Release | null;
 }
 
-/** An archive of a plugin at any version of the rule, and a changes note: the files a build may remove from artifacts/; group 1 is the plugin id. */
+/** An archive of a plugin at any version of the rule: the files a build may remove from artifacts/; group 1 is the plugin id. */
 const ARCHIVE_RE = /^(.+)-(?:\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?|unversioned)\.zip$/;
-const CHANGES_RE = /^(.+)\.changes\.md$/;
 
 /**
- * The actions that make artifacts/ hold this build's archives, record and notes: a write for each file that differs
- * or is missing, a delete for an older archive or a note that no longer applies, a skip for the rest. A plugin of the
+ * The actions that make artifacts/ hold this build's archives and record: a write for each file that differs or is
+ * missing, a delete for an archive this build does not produce, a skip for the rest. A plugin of the
  * config that could not be built this run keeps what it has there, as its package is kept under plugins/.
  */
 export function archives(lib: Library, config: Config, built: Built[], report: Report): void {
@@ -55,7 +52,6 @@ export function archives(lib: Library, config: Config, built: Built[], report: R
     const entries = new Map([...b.files].map(([rel, bytes]) => [`${b.id}/${rel}`, bytes]));
     const bytes = zip(entries);
     const name = `${b.id}-${b.version ?? "unversioned"}.zip`;
-    const release = config.releases?.[b.id] ?? null;
     const names = [...entries.keys()].sort(cmp);
     expected.set(name, bytes);
     plugins[b.id] = {
@@ -65,11 +61,7 @@ export function archives(lib: Library, config: Config, built: Built[], report: R
       versionScheme: b.versionScheme,
       commit: b.commit,
       files: names,
-      release,
     };
-    const gone = release ? lacking(b.id, release, names) : [];
-    if (gone.length)
-      expected.set(`${b.id}.changes.md`, Buffer.from(changesText(b.id, release!, plugins[b.id], gone), "utf8"));
   }
   expected.set("releases.json", Buffer.from(JSON.stringify({ plugins }, null, 2) + "\n", "utf8"));
 
@@ -84,46 +76,7 @@ export function archives(lib: Library, config: Config, built: Built[], report: R
   for (const n of fs.readdirSync(dir).sort(cmp)) {
     if (expected.has(n) || isDir(path.join(dir, n))) continue;
     const archive = ARCHIVE_RE.exec(n);
-    const note = CHANGES_RE.exec(n);
-    if (unbuilt.has((archive ?? note)?.[1] ?? "")) continue;
-    if (archive)
-      report.add({ kind: "delete", path: path.join(dir, n), note: "an archive this build does not produce" });
-    else if (note)
-      report.add({
-        kind: "delete",
-        path: path.join(dir, n),
-        note: "the recorded release holds no file the archive lacks",
-      });
+    if (!archive || unbuilt.has(archive[1])) continue;
+    report.add({ kind: "delete", path: path.join(dir, n), note: "an archive this build does not produce" });
   }
-}
-
-/**
- * The files the recorded release names that the new archive does not hold: removed since, or renamed (the old name is
- * gone). A recorded path counts with or without the leading <id>/ folder, so a list copied from releases.json and one
- * written relative to the package both work.
- */
-function lacking(id: string, release: Release, names: string[]): string[] {
-  const inside = (p: string) => (p.startsWith(`${id}/`) ? p.slice(id.length + 1) : p);
-  const have = new Set(names.map(inside));
-  return (release.files ?? []).filter((f) => !have.has(inside(f.split("\\").join("/")))).sort(cmp);
-}
-
-/** <id>.changes.md: removed files requiring an explicitly authorized, guarded cloud update. */
-function changesText(id: string, release: Release, record: ArchiveRecord, gone: string[]): string {
-  return [
-    `# ${id}: review removed files before updating`,
-    "",
-    `The recorded release \`${release.release_id}\` of plugin \`${release.plugin_id}\` (${release.date}, sha256 \`${release.sha256}\`) holds ${gone.length === 1 ? "a file" : "files"} that \`${record.archive}\` no longer has, removed or renamed since:`,
-    "",
-    ...gone.map((f) => `- \`${f}\``),
-    "",
-    "A ChatGPT plugin update overlays uploaded files. Omitted files remain unless explicitly listed in the current API’s delete_paths; omission is not deletion.",
-    "",
-    `Read the current files of \`${release.plugin_id}\` through Plugin Creator and retain its current release. After explicit deletion authorization, update with \`${record.archive}\`, guarded by expected_release_id, and pass only verified exact plugin-root-relative paths in delete_paths. Strip a leading \`${id}/\` archive folder where present; directories and globs are not accepted. Reconcile a changed release before retrying.`,
-    "",
-    "Verify the updated release and affected file inventory. If this host’s API lacks deletion, report that exact unsupported operation; do not automatically create a replacement or uninstall the existing plugin.",
-    "",
-    `After verified delivery, record the returned release id, sha256 and files under \`releases.${id}\` in the config, preserving plugin identity and scope.`,
-    "",
-  ].join("\n");
 }

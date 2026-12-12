@@ -36,7 +36,7 @@ function commandsUnder(help: string, heading: string): string[] {
     .map((l) => l.trim().split(/\s+/)[0]);
 }
 
-test("--help lists every command and flag; an unknown option or command exits 2 with the same help; a retired command says what replaced it", () => {
+test("--help lists every command and flag; an unknown option or command exits 2 with the same help", () => {
   const help = cli("--help").stdout;
   assert.deepEqual(commandsUnder(help, "Project commands"), ["list", "on", "off", "link", "unlink", "dev"]);
   assert.deepEqual(commandsUnder(help, "Hooks"), ["start", "push"]);
@@ -52,7 +52,7 @@ test("--help lists every command and flag; an unknown option or command exits 2 
     "check",
   ]);
   const flags = [
-    ["--plugins", "--catalogs", "--catalog <names>", "--root <workspace>", "--artifacts", "--check"],
+    ["--plugins", "--catalogs", "--root <workspace>", "--artifacts", "--check"],
     [
       "--to <version>|previous|latest",
       "--frozen",
@@ -104,51 +104,12 @@ test("--help lists every command and flag; an unknown option or command exits 2 
     assert.equal(r.stderr, `${args[0]}: takes no argument (got ${args.slice(1).join(" ")})\n`);
     assert.equal(r.stdout, "");
   }
-  for (const [command, replaced] of [
-    ["develop", /skills-sync dev/],
-    ["migrate-aliases", /nothing links skills into a harness's own folders/],
-    ["rollback-aliases", /nothing links skills into a harness's own folders/],
-    ["projects", /skills-sync dev/],
-    ["adopt-brain", /\/oneezy:brain/],
-    ["rollback-brain", /\/oneezy:brain/],
-  ] as const) {
-    const r = cli(command, "--repo", PACKAGE, "--receipt", "receipt.json", "--watch");
-    assert.equal(r.status, 2, command);
-    assert.equal(r.stdout, "");
-    assert.equal(r.stderr.trimEnd().split("\n").length, 1, r.stderr);
-    assert.match(r.stderr, new RegExp(`^${command}: retired; `));
-    assert.match(r.stderr, replaced);
-  }
 });
 
-test("sync, hook and status, the machine install's commands, do nothing and exit 0 whatever flags an older caller passes", () => {
-  for (const args of [
-    ["hook"],
-    ["hook", "--library", "oneezy/tools"],
-    ["sync", "--quiet"],
-    ["sync", "--plan", "--json"],
-    ["status", "--json"],
-    ["sync", "--agents", "codex", "--no-wsl", "-y", "--quiet"],
-  ]) {
-    const r = cli(...args);
-    assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""], args.join(" "));
-  }
-  for (const [command, instead] of [
-    ["sync", "skills-sync dev"],
-    ["status", "skills-sync list"],
-  ]) {
-    const r = cli(command);
-    assert.equal(r.status, 0, command);
-    assert.equal(r.stdout.trimEnd().split("\n").length, 1, r.stdout);
-    assert.ok(r.stdout.startsWith(`${command}: gone. `) && r.stdout.includes(instead), r.stdout);
-  }
-});
-
-test("the package ships the built CLI, the three schemas (the flow schema among them) and the README, and its bin is the built CLI", () => {
+test("the package ships the built CLI, the two schemas and the README, and its bin is the built CLI", () => {
   assert.deepEqual(manifest.files, ["dist/src", "schemas", "scripts", "README.md"]);
   assert.deepEqual(manifest.bin, { "skills-sync": "dist/src/cli.js" });
   assert.deepEqual(fs.readdirSync(path.join(PACKAGE, "schemas")).sort(), [
-    "flow.schema.json",
     "skills-sync.local.schema.json",
     "skills-sync.schema.json",
   ]);

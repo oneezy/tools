@@ -19,8 +19,8 @@
 #   Both events exist only once this file is on the default branch (main): nothing can be dispatched, and nothing is
 #   scheduled, before the promotion; after it, the schedule runs as a plan until the variable is set.
 #
-# Steps: install the tool from npm (.github/actions/skills-sync-cli: @latest, ADR-0008) and refuse a version whose
-# --help has no `branches` (a word the tool does not know falls through to its default, `sync`; nothing runs), then the
+# Steps: install the tool from npm (.github/actions/skills-sync-cli: @latest) and refuse a version whose
+# --help has no `branches` (nothing runs), then the
 # token check (.github/scripts/branches-targets.sh): the repositories the run will touch, each one's permissions.push
 # under the token, "skipped: cannot write <repo>" for one it cannot write (never attempted), layerdbiz/* refused by name
 # (outside the token's reach, ADR-0013), and nothing run when nothing passes; then `branches --json` over the ones that
@@ -109,7 +109,7 @@ jobs:
             */true) echo "dispatch: plan (the plan input is on)" ;;
             *) echo "dispatch: real run (the plan input is off)" ;;
           esac
-          # the published version must know the command: an unknown word would run the default, sync, on this runner
+          # the published version must know the command
           if ! node "$CLI" --help | grep -E '^  branches( |$)' > /dev/null; then
             echo "::error title=branches::@oneezy/skills-sync@$TOOL_VERSION has no branches command; nothing run" >&2
             exit 1

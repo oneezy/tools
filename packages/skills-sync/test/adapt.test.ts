@@ -14,7 +14,7 @@ let up: Repo;
 let library: Repo;
 
 const CLI = path.resolve(import.meta.dirname, "..", "dist", "src", "cli.js");
-const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "HERMES_HOME"] as const;
+const HARNESS_ENV = ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME"] as const;
 const GIT = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"];
 /**
  * Every git this file starts, its own and the CLI's, reads no global or system config: a core.autocrlf there (input, or
@@ -103,8 +103,7 @@ const RULES = [
 
 const CONFIG = (adapt?: Record<string, unknown>) => ({
   version: 1,
-  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/skills" },
-  renderings: { hermes: "dist/hermes" },
+  library: { version: "0.1.0", name: "skills", owner: "oneezy", homepage: "https://github.com/oneezy/tools" },
   sources: {
     up: {
       repo: up.dir,
@@ -150,7 +149,7 @@ beforeEach(() => {
   library.commit("library");
 });
 
-test("rules apply in order to every text file of the source's skills as build copies them: each rule sees the one before it, $1 and flags work, the frontmatter description too; the Hermes rendering carries the same text; NOTICE.md says the copies are adapted", () => {
+test("rules apply in order to every text file of the source's skills as build copies them: each rule sees the one before it, $1 and flags work, the frontmatter description too; NOTICE.md says the copies are adapted", () => {
   const r = cli("build");
   assert.equal(r.status, 0, r.stderr + r.stdout);
   assert.equal(
@@ -168,7 +167,6 @@ test("rules apply in order to every text file of the source's skills as build co
     ].join("\n"),
   );
   assert.equal(read("plugins/up/skills/a/references/notes.md"), "Never ask; use your question tool.\n");
-  assert.match(read("dist/hermes/up/skills/a/SKILL.md"), /Spawn a subagent with your harness's subagent tool\./);
   assert.match(read("plugins/up/NOTICE.md"), /^- Adapted: .*5 find\/replace rules.*sources\.up\.adapt/m);
   assert.equal(
     read("plugins/up/skills/b/SKILL.md"),
@@ -258,7 +256,6 @@ test("the build is deterministic: the same input gives byte-identical output, so
   config({ rules: RULES, forbid: ["AskQuestion"] });
   assert.equal(cli("build").status, 0);
   const first = tree(path.join(root, "plugins"));
-  const hermes = tree(path.join(root, "dist"));
   const again = cli("build", "--json");
   assert.equal(again.status, 0);
   assert.deepEqual(
@@ -267,7 +264,6 @@ test("the build is deterministic: the same input gives byte-identical output, so
     "nothing to write the second time",
   );
   assert.deepEqual(tree(path.join(root, "plugins")), first);
-  assert.deepEqual(tree(path.join(root, "dist")), hermes);
   assert.equal(cli("build", "--check").status, 0);
   const check = cli("check");
   assert.equal(check.status, 0, check.stdout);

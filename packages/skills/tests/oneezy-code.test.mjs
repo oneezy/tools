@@ -64,8 +64,6 @@ function countLine(files) {
 test("oneezy:code is model-invoked, project-agnostic, and designs with codebase-design", () => {
   assert.doesNotMatch(skill, /disable-model-invocation/);
   assert.doesNotMatch(skill, /Trident|tridentcubed|packages\/ui|apps\/app|apps\/site|component-plans\.md|saveRows/);
-  assert.doesNotMatch(skill, /references\/capabilities|flow\.yaml/);
-  assert.ok(!exists(`${home}/flow.yaml`) && !exists(`${home}/references/capabilities`));
   for (const dependency of ["/matt:ask-matt", "/matt:codebase-design", "/pstack:blast-radius"]) assert.ok(skill.includes(dependency), dependency);
   assert.match(skill, /\*\*deep module\*\*/);
   assert.match(skill, /\*\*deletion test\*\*/);

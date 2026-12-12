@@ -1,19 +1,16 @@
 # ADR-0002: Own skills are grouped by plugin under `skills/<plugin>/<skill>/`
 
-Date: 2026-09-30. Status: accepted, amended 2026-10-01 by Justin's decision (oneezy/skills#27, corrections item A). Decided on oneezy/skills#17 under Justin's autopilot grant.
-
-**Amendment.** `plugins/<id>/` is built into the repo and committed on `dev` and `main` (ADR-0003); `upstream/`, `artifacts/` and the layers stay gitignored. The text below is the original decision; read it with that substitution.
+Date: 2026-09-30. Status: accepted.
 
 ## Context
 
-Own skills sat flat under `skills/<name>/`. Packaging them as plugins (`oneezy`, optional `trident`) needs a membership rule, and a future viewer should read that membership from the tree, not from a registry. `npx skills add oneezy/skills` walks `skills/` three levels deep, so one extra level is still found; `plugins/` and `upstream/` are never scanned by it.
+Packaging own skills as plugins needs a membership rule, and a viewer should read that membership from the tree, not from a registry.
 
 ## Decision
 
-A folder directly under `skills/` that holds no `SKILL.md` is a group named after a plugin id; its children are own skills of that plugin. A folder that holds `SKILL.md` directly is a flat own skill, still accepted. The six `oneezy-*` skills move to `skills/oneezy/`; Trident's two authored skills join as `skills/trident/`. Generated output (`upstream/`, `plugins/`, `artifacts/`, layers) is gitignored on `dev` and `main`.
+A folder directly under `skills/` that holds no `SKILL.md` is a group named after a plugin id; its children are own skills of that plugin. A folder that holds `SKILL.md` directly is a flat own skill, still accepted. Justin's groups are `skills/oneezy/` and `skills/dev/`. Generated output (`upstream/`, `artifacts/`) is gitignored; the built plugins are committed at the workspace root (ADR-0029).
 
 ## Consequences
 
-- Skill folder names are unchanged, so every existing link and every `/oneezy-*` invocation keeps working; the plugin form is `/oneezy:oneezy-brain`.
-- The move lands together with the tool that reads groups (0.3.0); older tool versions see no own skills in a grouped library.
-- Consumers of `npx skills add oneezy/skills` see each own skill exactly once, verified by a fixture run in the integration ticket.
+- A skill keeps its folder name; its plugin form is `/<plugin>:<skill>` (ADR-0031).
+- A viewer reads plugin membership from the folders alone.

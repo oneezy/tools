@@ -1,6 +1,6 @@
 {
   "name": "@oneezy/skills-sync",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Builds one skills library into plugins and links them into the projects that ask for them: one plugin link per project for Claude Code and Codex, a short on/off list, a watcher that rebuilds a plugin when one of its skills changes, and nothing written to a home folder. Also the library commands that declare, lock, update and build its third-party sources.",
   "license": "MIT",
   "repository": {

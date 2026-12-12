@@ -6,16 +6,7 @@ import { moved, type Moved } from "./changelog.js";
 import { isDir, isLink, isSkillDir } from "./fs.js";
 import { Library, RESERVED } from "./library.js";
 import { apply, Report } from "./plan.js";
-import {
-  hasOldLock,
-  LOCK_NAME,
-  lockedSource,
-  lockText,
-  readLock,
-  type Lock,
-  type LockedSkill,
-  type LockedSource,
-} from "./lock.js";
+import { LOCK_NAME, lockedSource, lockText, readLock, type Lock, type LockedSkill, type LockedSource } from "./lock.js";
 import {
   cloneUrl,
   cmp,
@@ -121,7 +112,7 @@ interface Resolved extends Selected {
 
 export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
   const config = readConfig(lib.configFile);
-  const old = readLock(lib.root, config);
+  const old = readLock(lib.root);
   const next: Record<string, LockedSource> = {};
   const wonSkillsBySource = new Map<string, Record<string, LockedSkill>>();
   const result: RefreshResult = {
@@ -336,7 +327,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       const knownAbsent = (meta?.absent ?? []).filter((f) => attribution.includes(f));
       const snapshotLacks = attribution.some((f) => !knownAbsent.includes(f) && !fs.existsSync(path.join(snapDir, f)));
       const sameCommit = meta?.commit === commit;
-      const fromLock = !!prior && !old!.migrated && prior.commit === commit;
+      const fromLock = !!prior && prior.commit === commit;
       const fromMeta = sameCommit && meta!.version !== undefined;
       const known: SourceVersion | null = fromLock
         ? {
@@ -381,7 +372,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
         }
       } else if (!opts.frozen) {
         keep();
-        if (next[id] && old!.migrated) next[id] = { ...next[id], version: v?.version ?? null, date };
       }
 
       for (const r of here) {
@@ -472,8 +462,6 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
       for (const [id, skills] of wonSkillsBySource)
         if (next[id] && (!opts.only || opts.only.includes(id))) next[id].skills = skills;
       writeIfChanged(report, lib.lockFile, lockText(next), "what this refresh resolved");
-      if (hasOldLock(lib.root))
-        report.add({ kind: "delete", path: lib.npxLockFile, note: `old lock format, migrated to ${LOCK_NAME}` });
     }
 
     apply(report, opts.plan);
@@ -491,7 +479,7 @@ export function refresh(lib: Library, opts: RefreshOptions): RefreshResult {
  */
 export function snapshotLock(lib: Library): Record<string, LockedSource> | null {
   const config = readConfig(lib.configFile);
-  const old = readLock(lib.root, config);
+  const old = readLock(lib.root);
   const next: Record<string, LockedSource> = {};
   const taken = new Set<string>();
   let snapshots = 0;

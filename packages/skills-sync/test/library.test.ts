@@ -23,9 +23,8 @@ function mk(name: string, marker: string | null, withSkills = true): string {
   return d;
 }
 
-test("a library is skills/ beside skills-sync.json, skills-lock.json or skills-sync.lock.json; nothing else is one", () => {
+test("a library is skills/ beside skills-sync.json or skills-sync.lock.json; nothing else is one", () => {
   assert.ok(looksLikeLibrary(mk("config-only", "skills-sync.json")), "config, no lock");
-  assert.ok(looksLikeLibrary(mk("lock-only", "skills-lock.json")), "lock, no config");
   assert.ok(looksLikeLibrary(mk("v2-lock-only", "skills-sync.lock.json")), "the skills-sync lock, no config");
   assert.ok(!looksLikeLibrary(mk("bare", null)), "skills/ alone is not a library");
   assert.ok(!looksLikeLibrary(mk("no-skills", "skills-sync.json", false)), "a config without skills/ is not a library");
@@ -44,7 +43,7 @@ test("findLibrary takes $SKILLS_REPO, else walks up past a dot-folder that looks
   makeLink(other, path.join(homeDir, ".skills-sync"));
   assert.equal(findLibrary(path.join(lib, "skills"), {}), lib);
   assert.equal(findLibrary(homeDir, {}), null, "from the home, with only ~/.skills-sync: no library");
-  const third = mk("third", "skills-lock.json");
+  const third = mk("third", "skills-sync.lock.json");
   assert.equal(findLibrary(path.join(lib, "skills"), { SKILLS_REPO: third }), path.resolve(third));
   assert.equal(findLibrary(path.join(lib, "skills"), { SKILLS_REPO: path.join(base, "nowhere") }), lib);
 });

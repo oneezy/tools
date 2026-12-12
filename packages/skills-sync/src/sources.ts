@@ -10,30 +10,8 @@ export interface Config {
   library?: { name?: string; owner?: string; homepage?: string; version?: string };
   /** the two forms, each behind a switch: the loose-skill layers and the plugin packages; both true when absent */
   generate: { skills: boolean; plugins: boolean };
-  /**
-   * renderings of the packages for harnesses that cannot load plugins/<id>/ as built, each behind the folder it goes to
-   * (library-relative, / separators); absent: build writes the packages and catalogs alone. hermes: the Hermes rendering
-   * at <folder>/<id>/ and the NOTICE paragraph that names it (tools#153); the machine sync installs from the folder the
-   * release's skills-sync.json names here (dist/hermes when it names none)
-   */
-  renderings?: { hermes?: string };
   sources: Record<string, Source>;
   plugins: Record<string, Plugin>;
-  /** the ChatGPT upload record per plugin id, written by hand after each upload; read by build --artifacts */
-  releases?: Record<string, Release>;
-  /** what every machine takes from this file at a release (read from GitHub by the machine commands): the harnesses served, the plugins each gets */
-  machines?: { harnesses?: string[]; plugins?: Record<string, string[]> };
-}
-
-/** What the last ChatGPT upload of a plugin returned, and the archive it was: the next build says whether it changed. */
-export interface Release {
-  plugin_id: string;
-  release_id: string;
-  sha256: string;
-  scope: "personal" | "workspace";
-  date: string;
-  /** the archive's entries at that upload, so a later build can list what a new archive lacks */
-  files?: string[];
 }
 
 export interface Source {
@@ -69,20 +47,6 @@ export interface Plugin {
 export function groupsOf(plugin: Plugin | undefined): string[] {
   const g = plugin?.group;
   return g === undefined ? [] : Array.isArray(g) ? g : [g];
-}
-
-/**
- * An entry of skills-lock.json: the npx skills local lock (version 1), keyed by the working-set name. skills-sync 0.4.0
- * wrote it for a config library with `commit`, the resolved commit the skill was taken at; lock.ts migrates that one.
- */
-export interface LockEntry {
-  source: string;
-  sourceUrl?: string;
-  ref?: string;
-  sourceType: string;
-  skillPath?: string;
-  computedHash?: string;
-  commit?: string;
 }
 
 /** One selected skill: its folder name upstream and the name it takes in the working set. */
@@ -224,11 +188,6 @@ export function githubSlug(repo: string): string | null {
   if (/^[\w.-]+\/[\w.-]+$/.test(repo) && !fs.existsSync(repo)) return repo.replace(/\.git$/, "");
   const m = /^(?:https?:\/\/|git@)github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(repo);
   return m ? m[1] : null;
-}
-
-/** What a version 1 lock entry holds as `source` for a config source: owner/repo for GitHub, else the repo as given. */
-export function lockSource(src: Source): string {
-  return githubSlug(src.repo) ?? src.repo;
 }
 
 /** SKILL.md with its frontmatter `name` set to `name`; every other byte as upstream wrote it. */
