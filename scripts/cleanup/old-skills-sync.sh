@@ -86,6 +86,8 @@ with_hook=0
 with_checkout=0
 backup=""
 library=""
+# the dry run's closing line repeats these, so --apply carries out the plan just shown
+asked=("$@")
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply) apply=1 ;;
@@ -1056,7 +1058,7 @@ fi
 if [[ $apply -eq 0 ]]; then
   if [[ $(count_kind edit) -gt 0 || $(count_kind move) -gt 0 ]]; then
     echo ""
-    echo "to carry out the edit and move lines, close Codex and Claude, then: bash $(show "$here")/old-skills-sync.sh --apply"
+    echo "to carry out the edit and move lines, close Codex and Claude, then: bash $(show "$here")/old-skills-sync.sh --apply$(printf ' %q' "${asked[@]+"${asked[@]}"}")"
   fi
   exit 0
 fi
