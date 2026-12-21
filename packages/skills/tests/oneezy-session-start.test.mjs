@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
-import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync} from 'node:fs';
+import {chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, delimiter, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {afterEach, test} from 'node:test';
 import {findBash} from '../../../scripts/git-bash.mjs';
 
-const SCRIPTS = fileURLToPath(new URL('../skills/oneezy/skills/scripts', import.meta.url));
-const SKILL_SCRIPTS = 'packages/skills/skills/oneezy/skills/scripts';
+const SCRIPTS = fileURLToPath(new URL('../skills/oneezy/git/scripts', import.meta.url));
+const SKILL_SCRIPTS = 'packages/skills/skills/oneezy/git/scripts';
 const BASH = findBash();
 const dirs = [];
 afterEach(() => {
-  // a job start.sh left running in the background can still hold a folder on Windows for a moment
+  // a job session-start.sh left running in the background can still hold a folder on Windows for a moment
   for (const dir of dirs.splice(0))
     try {
       rmSync(dir, {recursive: true, force: true, maxRetries: 3});
@@ -84,9 +84,9 @@ function advance(m, r, branch, file = `${branch}-more.txt`, text = 'more\n') {
   return sha;
 }
 
-function bash(m, script, args = [], {cwd = m.dev, input = '', env = {}} = {}) {
+function bash(m, script, args = [], {cwd = m.dev, input = '', env = {}, status = 0} = {}) {
   const r = spawnSync(BASH, [script, ...args], {cwd, input, env: {...m.env, ...env}, encoding: 'utf8', timeout: 60_000});
-  assert.equal(r.status, 0, `${basename(script)} exited ${r.status}: ${r.stderr}`);
+  assert.equal(r.status, status, `${basename(script)} exited ${r.status}: ${r.stderr}`);
   return r.stdout;
 }
 const branches = (m, args, opts) => bash(m, join(SCRIPTS, 'branches.sh'), args, opts);
@@ -110,7 +110,7 @@ function tools(m) {
   git(m, t.seed, 'push', '-q', 'origin', 'dev');
   git(m, t.work, 'pull', '-q', '--ff-only');
   cpSync(SCRIPTS, join(t.work, SKILL_SCRIPTS), {recursive: true});
-  write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/skills/\npackages/skills-sync/dist/\n');
+  write(join(t.work, '.git/info/exclude'), 'packages/skills/skills/oneezy/git/\npackages/skills-sync/dist/\n');
   git(m, t.work, 'remote', 'set-url', 'origin', 'https://github.com/oneezy/tools.git');
   git(m, t.work, 'config', `url.${t.origin}.insteadOf`, 'https://github.com/oneezy/tools.git');
   return {...t, scripts: join(t.work, SKILL_SCRIPTS)};
@@ -411,17 +411,17 @@ test('a session started outside any repository installs in the repositories insi
   write(join(never.work, 'pnpm-lock.yaml'), 'lockfileVersion: 9\n');
   const calls = join(m.root, 'vp-calls');
   stub(m, 'vp', `echo "\${PWD##*/}" >> '${calls.replaceAll('\\', '/')}'\ntouch node_modules/.modules.yaml`);
-  assert.equal(bash(m, join(t.scripts, 'start.sh'), ['--last']), 'session start: no run recorded on this machine yet\n');
-  const out = bash(m, join(t.scripts, 'start.sh'), [], {cwd: m.dev});
+  assert.equal(bash(m, join(t.scripts, 'session-start.sh'), ['--last']), 'session start: no run recorded on this machine yet\n');
+  const out = bash(m, join(t.scripts, 'session-start.sh'), [], {cwd: m.dev});
   assert.match(out, /\/worked: dependencies installed \(pnpm-lock\.yaml changed/);
   assert.doesNotMatch(out, /\/never: dependencies/);
   assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), ['worked']);
-  const last = bash(m, join(t.scripts, 'start.sh'), ['--last']);
+  const last = bash(m, join(t.scripts, 'session-start.sh'), ['--last']);
   assert.match(last, /^session start: last ran at \S+ in /m);
   assert.match(last, /\/worked: dependencies installed/);
 });
 
-test('start.sh runs the session and the repositories beside it, installs after the branches moved, and runs no skills sync', () => {
+test('session-start.sh runs the session and the repositories beside it, installs after the branches moved, runs no Skills Sync and sends no skill edits', () => {
   const m = machine();
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
@@ -430,8 +430,10 @@ test('start.sh runs the session and the repositories beside it, installs after t
   stub(m, 'vp', 'mkdir -p node_modules && touch node_modules/.modules.yaml');
   const ranTheTool = join(m.root, 'tool-ran');
   stub(m, 'npx', `touch '${ranTheTool.replaceAll('\\', '/')}'`);
+  const sent = fakeGh(m);
+  write(join(t.work, 'packages/skills/skills/oneezy/x/SKILL.md'), 'line one\nan edit waiting in the tools folder\nline three\n');
   const start = () =>
-    bash(m, join(t.scripts, 'start.sh'), [], {
+    bash(m, join(t.scripts, 'session-start.sh'), [], {
       cwd: app.work,
       input: '{"session_id":"x","source":"startup","hook_event_name":"SessionStart"}',
     });
@@ -444,9 +446,12 @@ test('start.sh runs the session and the repositories beside it, installs after t
   assert.match(out, /\/other: .*switched from dev to next/);
   assert.doesNotMatch(out + start(), /sync/);
   assert.equal(existsSync(ranTheTool), false);
+  assert.equal(existsSync(sent), false);
+  assert.equal(git(m, t.origin, 'for-each-ref', 'refs/heads/skills/'), '');
+  assert.match(git(m, t.work, 'status', '--porcelain'), /oneezy\/x\/SKILL\.md/);
 });
 
-test('a job still running when the budget is spent is one warning line, and start.sh ends on time', () => {
+test('a job still running when the budget is spent is one warning line, and session-start.sh ends on time', () => {
   const m = machine();
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
@@ -456,31 +461,17 @@ test('a job still running when the budget is spent is one warning line, and star
   const budgetThatLeavesInstallItsTenSecondsAfterSlowWindowsBranches = 30;
   const started = Date.now();
   const env = {ONEEZY_SESSION_START_BUDGET: String(budgetThatLeavesInstallItsTenSecondsAfterSlowWindowsBranches)};
-  const out = bash(m, join(t.scripts, 'start.sh'), [], {cwd: app.work, env});
+  const out = bash(m, join(t.scripts, 'session-start.sh'), [], {cwd: app.work, env});
   assert.ok(Date.now() - started < 38_000, `took ${Date.now() - started} ms`);
   assert.match(out, /warning: this repository's branches and install did not finish in 30 s; the next session start runs it again/);
 });
 
-test('in a cloud session start.sh does nothing', () => {
+test('in a cloud session session-start.sh does nothing', () => {
   const m = machine();
   const t = tools(m);
   const app = repo(m, 'app', {on: 'dev'});
-  assert.equal(bash(m, join(t.scripts, 'start.sh'), [], {cwd: app.work, env: {CLAUDE_CODE_REMOTE: 'true'}}), '');
+  assert.equal(bash(m, join(t.scripts, 'session-start.sh'), [], {cwd: app.work, env: {CLAUDE_CODE_REMOTE: 'true'}}), '');
   assert.equal(head(m, app.work), 'dev');
-});
-
-test("the hook entry's npx line runs skills-sync start, which runs the tools folder's start.sh, which tends the branches", {skip: process.platform === 'win32'}, async () => {
-  const cli = fileURLToPath(new URL('../../skills-sync/dist/src/cli.js', import.meta.url));
-  const {HOOK_COMMAND} = await import(new URL('../../skills-sync/dist/src/commands/start.js', import.meta.url).href);
-  const m = machine();
-  tools(m);
-  const app = repo(m, 'app', {on: 'dev'});
-  // npx's own flags and the package spec go; the rest is the built CLI's
-  stub(m, 'npx', `while [ "\${1#-}" != "$1" ]; do shift; done\nshift\nexec '${process.execPath}' '${cli}' "$@"`);
-  const r = spawnSync('sh', ['-c', HOOK_COMMAND], {cwd: app.work, input: '{"source":"startup"}', env: m.env, encoding: 'utf8', timeout: 60_000});
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /\/app: .*switched from dev to next/);
-  assert.equal(head(m, app.work), 'next');
 });
 
 function fakeGh(m, {open = ''} = {}) {
@@ -496,7 +487,7 @@ function fakeGh(m, {open = ''} = {}) {
   return calls;
 }
 
-test("push-skills.sh sends tools' skill edits to dev as a pull request and leaves the tools folder as it was", () => {
+test("send-skill-edits.sh sends tools' skill edits to dev as a pull request and leaves the tools folder as it was", () => {
   const m = machine();
   const t = tools(m);
   const project = repo(m, 'app', {on: 'next'});
@@ -505,7 +496,7 @@ test("push-skills.sh sends tools' skill edits to dev as a pull request and leave
   write(skill, 'line one\nline two, edited\nline three\n');
   write(join(t.work, 'packages/skills/skills/oneezy/x/references/new.md'), 'new reference\n');
   const before = git(m, t.work, 'status', '--porcelain');
-  const out = bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work});
+  const out = bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work});
   assert.match(out, /skills: 2 skill files from .* sent to tools dev in https:\/\/github.com\/oneezy\/tools\/pull\/8/);
   assert.equal(git(m, t.work, 'status', '--porcelain'), before);
   assert.equal(head(m, t.work), 'dev');
@@ -526,33 +517,33 @@ test("push-skills.sh sends tools' skill edits to dev as a pull request and leave
   assert.equal(git(m, t.work, 'status', '--porcelain'), '');
 });
 
-test('pushing again while the pull request is open adds a commit to the same branch, without a force', () => {
+test('sending again while the pull request is open adds a commit to the same branch, without a force', () => {
   const m = machine();
   const t = tools(m);
   const project = repo(m, 'app', {on: 'next'});
   fakeGh(m);
   const skill = join(t.work, 'packages/skills/skills/oneezy/x/SKILL.md');
   write(skill, 'line one\nfirst edit\nline three\n');
-  bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work});
+  bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work});
   const branch = git(m, t.origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads/skills/');
   const first = git(m, t.origin, 'rev-parse', branch);
   const calls = fakeGh(m, {open: 'https://github.com/oneezy/tools/pull/7'});
   writeFileSync(calls, '');
   write(skill, 'line one\nsecond edit\nline three\n');
-  const out = bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work});
+  const out = bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work});
   assert.match(out, /added to https:\/\/github.com\/oneezy\/tools\/pull\/7/);
   assert.equal(git(m, t.origin, 'rev-parse', `${branch}^`), first);
   assert.doesNotMatch(readFileSync(calls, 'utf8'), /POST/);
-  assert.match(bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work}), /already wait in/);
+  assert.match(bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work}), /already wait in/);
 });
 
-test('push-skills.sh sends nothing when tools is clean or off dev, and leaves a retry when the edits conflict', () => {
+test('send-skill-edits.sh sends nothing when tools is clean or off dev, and exits 1 with a warning, leaving nothing to retry, when the edits conflict', () => {
   const m = machine();
   const t = tools(m);
   const project = repo(m, 'app', {on: 'next'});
   fakeGh(m);
-  const run = () => bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work});
-  assert.equal(run(), '');
+  const run = (opts = {}) => bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work, ...opts});
+  assert.match(run(), /^skills: no skill edits waiting in .*\/tools\n$/);
 
   write(join(t.work, 'packages/skills/skills/oneezy/x/SKILL.md'), 'line one\nmine\nline three\n');
   git(m, t.work, 'checkout', '-q', '-b', 'feat/9-skill');
@@ -560,13 +551,43 @@ test('push-skills.sh sends nothing when tools is clean or off dev, and leaves a 
   git(m, t.work, 'checkout', '-q', 'dev');
 
   advance(m, t, 'dev', 'packages/skills/skills/oneezy/x/SKILL.md', 'line one\ntheirs\nline three\n');
-  assert.match(run(), /warning: skills: the skill edits in .* conflict with tools dev/);
+  assert.match(run({status: 1}), /^warning: skills: the skill edits in .* conflict with tools dev; merge them there by hand\n$/);
   const pending = git(m, t.work, 'rev-parse', '--path-format=absolute', '--git-path', 'oneezy-skill-edits.pending');
-  assert.ok(existsSync(pending));
+  assert.equal(existsSync(pending), false);
   assert.equal(git(m, t.origin, 'for-each-ref', 'refs/heads/skills/'), '');
 });
 
-test('push-skills.sh brings the built plugins up to date first and sends them with the skills', () => {
+test('send-skill-edits.sh sends from the tools folder itself, and says so and sends nothing in a cloud session or with no tools folder', () => {
+  const m = machine();
+  const t = tools(m);
+  fakeGh(m);
+  const send = join(t.scripts, 'send-skill-edits.sh');
+  write(join(t.work, 'packages/skills/skills/oneezy/x/SKILL.md'), 'line one\nline two, edited\nline three\n');
+  assert.match(bash(m, send, [], {cwd: t.work, env: {CLAUDE_CODE_REMOTE: 'true'}}), /^skills: a cloud session has no tools folder of Justin's/);
+  assert.equal(git(m, t.origin, 'for-each-ref', 'refs/heads/skills/'), '');
+  assert.match(bash(m, send, [], {cwd: t.work}), /skills: 1 skill files from .* sent to tools dev in https:\/\/github.com\/oneezy\/tools\/pull\/8/);
+
+  const alone = join(m.root, 'alone');
+  cpSync(SCRIPTS, join(alone, 'scripts'), {recursive: true});
+  const out = bash(m, join(alone, 'scripts/send-skill-edits.sh'), [], {cwd: alone, status: 1});
+  assert.match(out, /^warning: skills: no tools folder here or beside .*; nothing sent\n$/);
+});
+
+test("run from the built plugin a project's symlink points at, send-skill-edits.sh finds the tools folder the plugin sits in", {skip: process.platform === 'win32'}, () => {
+  const m = machine();
+  const t = tools(m);
+  fakeGh(m);
+  const built = join(t.work, 'dist/plugins/oneezy');
+  cpSync(SCRIPTS, join(built, 'skills/git/scripts'), {recursive: true});
+  const project = join(m.root, 'elsewhere/app');
+  mkdirSync(join(project, '.claude/skills'), {recursive: true});
+  symlinkSync(built, join(project, '.claude/skills/oneezy'), 'dir');
+  const out = bash(m, join(project, '.claude/skills/oneezy/skills/git/scripts/send-skill-edits.sh'), [], {cwd: project});
+  // the built scripts this test copied in are the edits it finds there
+  assert.match(out, /^skills: \d+ skill files from .*\/dev\/tools sent to tools dev in /);
+});
+
+test('send-skill-edits.sh brings the built plugins up to date first and sends them with the skills', () => {
   const m = machine();
   const t = tools(m);
   const project = repo(m, 'app', {on: 'next'});
@@ -584,8 +605,8 @@ test('push-skills.sh brings the built plugins up to date first and sends them wi
     ].join('\n'),
   );
   write(join(t.work, 'packages/skills-sync/dist/src/package.json'), '{"type":"commonjs"}\n');
-  const run = () => bash(m, join(t.scripts, 'push-skills.sh'), [], {cwd: project.work});
-  assert.equal(run(), '');
+  const run = () => bash(m, join(t.scripts, 'send-skill-edits.sh'), [], {cwd: project.work});
+  assert.match(run(), /no skill edits waiting/);
   assert.equal(existsSync(calls), false, 'nothing to build while no skill is edited');
   write(join(t.work, 'packages/skills/skills/oneezy/x/SKILL.md'), 'line one\nline two, edited\nline three\n');
   assert.match(run(), /skills: 2 skill files from .* sent to tools dev/);

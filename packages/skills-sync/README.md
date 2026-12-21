@@ -58,7 +58,7 @@ Every link is a directory symlink; on Windows, a junction when the system refuse
 
 `dev` is `link` plus a watcher, for a terminal that stays open:
 
-1. It brings the tools folder's branches and its install up to date (`branches.sh` and `install.sh` of the library's `oneezy:skills` skill), then links.
+1. It links. It pulls nothing and installs nothing: the tools folder is used as it is.
 2. A saved change to any skill under `packages/skills/skills` rebuilds that plugin into `dist/plugins` and links again: Justin's own (`build --own`, the same bytes a release build writes) and a restored third-party plugin, whose edit is a test the next update wipes. A change to the list links again.
 3. Ctrl+C stops it. It also stops when the process that started it goes away, so a project's task runner never leaves one behind.
 
@@ -69,21 +69,20 @@ It never fails the task beside it: every problem is one line and the exit code i
 ```jsonc
 // package.json of the project
 {
-  "devDependencies": { "@oneezy/skills-sync": "^1.0.0" },
+  "devDependencies": { "@oneezy/skills-sync": "^2.0.0" },
   "scripts": {
     "dev": "…the project's own dev tasks, with `skills-sync dev` run beside them…"
   }
 }
 ```
 
-Then once, in the project: `skills-sync on oneezy matt` (the plugins that project needs). A pre-push hook that runs `skills-sync push` sends skill edits made from that project (see [Hooks](#hooks)).
+Then once, in the project: `skills-sync on oneezy matt` (the plugins that project needs).
 
-## Hooks
+## Old hook lines
 
-Two commands exist for hooks. Both find the tools folder, run a shell script the library's `oneezy:skills` skill ships there (Git Bash by its full path on Windows), do nothing without a tools folder, and always exit 0.
+`start` and `push` do nothing and print nothing, and exit 0 whatever the flags. Until 2.0.0 a session-start entry ran `start` and a project's pre-push hook ran `push`; both stay so that such a line cannot fail.
 
-- **`start`** is what the session-start entry runs: `npx --fetch-retries=0 @oneezy/skills-sync@latest start`. It runs `start.sh`, which brings the branches of the session's repository and of the ones beside it up to date and installs their packages, inside 90 s of the hook's 120 s. It links and installs no skill. The tool never writes the entry; Justin keeps it in each harness's own hooks file.
-- **`push`** is what a project's pre-push hook runs. It runs `push-skills.sh`: when the tools folder holds uncommitted skill edits, their plugins are rebuilt and both go to tools `dev` as one pull request per machine, without touching the checkout.
+The session start (branches pulled, packages installed) and the send of skill edits to tools `dev` are scripts of the library's `oneezy:git` skill now, and the send runs only when Justin asks for it: see `packages/skills/DEVELOPMENT.md` and ADR-0033 there.
 
 ## The library
 
@@ -334,7 +333,8 @@ A library without a config has no generated files to check; its frontmatter stil
 - A project command writes only inside the project (the links, the view, the list, `.claude/settings.local.json`, the marked block in `.git/info/exclude`) and, for `dev`, the tools folder's `dist/plugins`. Nothing in a home folder, nothing installed into a harness.
 - A project command changes only what it made: a path it did not make is reported and left alone. `unlink` takes back exactly what `link` made.
 - In a cloud session or without a tools folder, a project command changes nothing.
-- `start`, `push` and `dev` never fail the session, push or task that runs them: exit 0.
+- `dev` never fails the task that runs it, and `start` and `push` do nothing: exit 0.
+- Nothing here pulls a branch, installs a package or sends a skill edit: the tool only links and builds.
 - `build` applies a source's `adapt` rules only to the Markdown and text files it copies into a package: never to a script, the snapshot, the working set or the lock, and with no model or network.
 - `build` writes only `plugins/<id>/` and the catalogs, inside the library (with `--root`, `dist/plugins/<id>/` and the catalogs `--catalog` picks, at the workspace root), plus `artifacts/` when `--artifacts` asks; `build --check` and `check` write nothing at all. A package is rewritten only when its inputs changed. `build` never follows a link: one inside `plugins/<id>` is a conflict and the package is left alone.
 - `check` never touches the network and never clones a library to have one to check.
@@ -351,7 +351,7 @@ Nothing prompts.
 list (default), link, unlink:    --plan  --quiet  --json  --root <project>
 on | off <plugin>...:            --plan  --quiet  --root <project>
 dev:                             --quiet  --root <project>
-start, push:                     (no flag)
+start, push:                     do nothing; any flag is ignored
 branches [owner/repo ...]:       --plan  --quiet  --json
 update | refresh: [<source>...]  --to <version>|previous|latest  --frozen  --retry  --json
 versions <source>: --json

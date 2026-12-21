@@ -9,7 +9,6 @@ import { readLocal, writeLocal, type LinkMode, type Local } from "./config.js";
 import { isDir, linkMode, real, setLinkMode, under } from "./fs.js";
 import { runBranches } from "./commands/branches.js";
 import { PROJECT_COMMANDS, runProject, type ProjectCommand } from "./commands/project.js";
-import { HOOK_COMMAND, runPush, runStart } from "./commands/start.js";
 import { findLibrary, Library, libraryConfig, looksLikeLibrary } from "./library.js";
 import { apply, line, Report } from "./plan.js";
 import { byDirection, type Moved, type Position } from "./changelog.js";
@@ -55,17 +54,15 @@ Project commands
   unlink           take all of that back out of this project; the list stays
   dev              link, then watch the tools folder's skills: a saved change to one of Justin's own skills rebuilds
                    its plugin into dist/plugins, the same bytes a release build writes, and links again; a change to
-                   ${LIST_NAME} links again. First it brings the tools folder's branches and its install up
-                   to date. Ctrl+C stops it. An open Claude chat picks a change up with /reload-plugins; Codex with
+                   ${LIST_NAME} links again. It pulls nothing and installs nothing: the tools folder is used
+                   as it is. Ctrl+C stops it. An open Claude chat picks a change up with /reload-plugins; Codex with
                    a new chat. Never fails: a project runs it beside its own dev tasks
 
-Hooks
-  start            what the session-start entry runs (\`${HOOK_COMMAND}\`): the tools
-                   folder's start.sh, which brings the branches of the session's repository and of the ones beside it
-                   up to date. It installs and links nothing. With no tools folder it does nothing. Always exit 0
-  push             what a project's pre-push hook runs: the tools folder's push-skills.sh, which sends the skill edits
-                   waiting in the tools folder (its skills and their rebuilt plugins) to its dev branch as a pull
-                   request. With no tools folder it does nothing. Always exit 0, so it never blocks a push
+Kept for old hook lines
+  start            does nothing and prints nothing (exit 0, whatever the flags). A session-start entry used to run it.
+                   The session start is the git skill's session-start.sh now
+  push             does nothing and prints nothing (exit 0, whatever the flags). A pre-push hook used to run it. Skill
+                   edits go to dev only when Justin asks for it through /oneezy:git
 
 GitHub
   branches [owner/repo ...]
@@ -109,7 +106,7 @@ Library commands
                    skills-sync.json has generate.plugins on: --plugins and --catalogs pick the committed outputs (both
                    when neither is named), --artifacts writes the upload archives; --check diffs instead of writing.
                    --own writes only the plugins made of the library's own skills, which needs no third-party
-                   working set (what dev runs at each save, and push-skills.sh before it sends).
+                   working set (what dev runs at each save, and send-skill-edits.sh before it sends).
                    A source's adapt rules (find/replace, in order) are applied to the Markdown and text files of its
                    skills as they are copied (never a script, the snapshot or the working set); a forbid term left
                    after them is a "forbidden <path>:<line>" line and fails --check; a rule that matches nothing is a
@@ -277,10 +274,8 @@ function bail(msg: string): never {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
-  if (args.command === "start" || args.command === "push") {
-    process.exitCode = await (args.command === "start" ? runStart() : runPush());
-    return;
-  }
+  // An old session-start entry still runs start and an old pre-push hook push: both do nothing, whatever the flags.
+  if (args.command === "start" || args.command === "push") return;
   if (args.unknown.length) {
     process.stderr.write(`unknown option ${args.unknown[0]}\n${HELP}`);
     process.exit(2);

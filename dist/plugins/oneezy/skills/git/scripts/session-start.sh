@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The session start: each harness's hook entry runs `npx @oneezy/skills-sync@latest start`, which runs this script from
-# the tools folder with Git Bash on Windows. It brings branches up to date and nothing else: this repository
-# (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, install.sh where installed
-# before, push-skills.sh --retry) run side by side inside the budget, naming a job still running. It installs no plugin
-# and links no skill. A cloud session has no branches of Justin's to tend: it exits at once. Always exits 0.
-#   bash start.sh              (stdin: the harness's SessionStart JSON; its "source" startup or resume)
-#   bash start.sh --last       what the last session start printed
-# ONEEZY_SESSION_START_BUDGET: seconds for the jobs (100; skills-sync start gives 90 of the hook's 120).
+# The session start: brings the branches on this computer up to date, and nothing else. A harness's session-start
+# hook entry runs it from the session's folder, and /oneezy:git runs it when Justin asks to catch up now. This
+# repository (branches.sh --only, then install.sh) and the ones beside it (branches.sh --others, install.sh where
+# installed before) run side by side inside the budget, naming a job still running. It sends nothing, installs no
+# plugin and links no skill. A cloud session has no branches of Justin's to tend: it exits at once. Always exits 0.
+#   bash session-start.sh          (stdin: the harness's SessionStart JSON; its "source" startup or resume)
+#   bash session-start.sh --last   what the last session start printed
+# ONEEZY_SESSION_START_BUDGET: seconds for the jobs (100, which fits a hook entry with a 120 second timeout).
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
@@ -51,11 +51,8 @@ session() {
 
 # A repository beside this one installs only where it was installed before: one never installed is not worked in here.
 others() {
-  local tools repo
+  local repo
   "$BASH" "$scripts/branches.sh" --others --budget $((budget * 6 / 10)) "$dir"
-  tools=$(tools_checkout "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || echo "$dir")")
-  [ -n "$tools" ] && [ -e "$(git -C "$tools" rev-parse --path-format=absolute --git-path oneezy-skill-edits.pending)" ] &&
-    "$BASH" "$scripts/push-skills.sh" --retry
   while IFS= read -r repo; do
     "$BASH" "$scripts/install.sh" --if-installed --budget $((deadline - $(now) - 3)) "$repo"
   done < <("$BASH" "$scripts/branches.sh" --list --others "$dir")
@@ -77,7 +74,7 @@ while [ "$(now)" -lt "$deadline" ]; do
   sleep 0.5
 done
 
-# What this start printed is kept for start.sh --last: a delete or a switch in a repository is never only on a screen.
+# What this start printed is kept for session-start.sh --last: a delete or a switch in a repository is never only on a screen.
 {
   for job in "${jobs[@]}"; do
     cat "${out[$job]}"

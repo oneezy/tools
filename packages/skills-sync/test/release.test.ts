@@ -39,7 +39,7 @@ function commandsUnder(help: string, heading: string): string[] {
 test("--help lists every command and flag; an unknown option or command exits 2 with the same help", () => {
   const help = cli("--help").stdout;
   assert.deepEqual(commandsUnder(help, "Project commands"), ["list", "on", "off", "link", "unlink", "dev"]);
-  assert.deepEqual(commandsUnder(help, "Hooks"), ["start", "push"]);
+  assert.deepEqual(commandsUnder(help, "Kept for old hook lines"), ["start", "push"]);
   // .github/workflows/branches.yml refuses a version whose --help has no line starting "  branches"
   assert.deepEqual(commandsUnder(help, "GitHub"), ["branches"]);
   assert.deepEqual(commandsUnder(help, "Library commands"), [
@@ -77,7 +77,9 @@ test("--help lists every command and flag; an unknown option or command exits 2 
   assert.match(help, /main, dev and any \*-keep, research\/\* or prototype\/\* branch are never\s+deleted/);
   assert.match(help, /tagged\s+archive\/<name> at its head, then deleted/);
   assert.match(help, /--plan lists every tag and delete\s+without making them/);
-  assert.match(help, /`npx --fetch-retries=0 @oneezy\/skills-sync@latest start`/);
+  assert.match(help, /start\s+does nothing and prints nothing/);
+  assert.match(help, /push\s+does nothing and prints nothing/);
+  assert.match(help, /It pulls nothing and installs nothing/);
   assert.match(help, /It installs nothing: no plugin, no file and no setting outside the project/);
   assert.match(help, /Needs no history: clean in a shallow clone/);
   assert.match(help, /Builds never bump a version or append a commit hash/);

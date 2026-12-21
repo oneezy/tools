@@ -1,5 +1,5 @@
 interface:
   display_name: "Oneezy Git"
-  short_description: "Git and GitHub jobs: merge into dev, or release dev to main"
+  short_description: "Git jobs: merge, release, send skill edits, catch up branches"
 policy:
   allow_implicit_invocation: true

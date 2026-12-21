@@ -40,12 +40,14 @@ The tools folder is linked like any other project, with every library plugin on 
 
 Proven so far in cloud checks of Claude Code and Codex 0.175.0: a project link beats the account's copy of the same plugin, and Codex lists a linked plugin's skills with the plugin's name. The proof in the Windows desktop apps is still to run.
 
-## Hooks
+## Session start and skill edits
 
-- The session-start entry Justin keeps, `npx --fetch-retries=0 @oneezy/skills-sync@latest start`, runs `skills/oneezy/skills/scripts/start.sh` from the tools folder: it brings the branches of the session's repository and the ones beside it up to date. It links and installs nothing.
-- A linked project's pre-push hook runs `skills-sync push`: `push-skills.sh` from the same folder rebuilds the plugins of the skills that changed and sends the waiting edits to tools `dev` as one pull request per machine, which automerge lands.
+Both are scripts of the `oneezy:git` skill, `skills/oneezy/git/scripts`, and no part of Skills Sync (ADR-0033).
 
-Both do nothing in the cloud or without a tools folder, and both always exit 0.
+- **Session start**: `session-start.sh` brings the branches of the session's repository and the ones beside it up to date and installs their packages. It sends, links and installs nothing of the skills, does nothing in the cloud and always exits 0. The session-start entry Justin keeps by hand in a harness's settings runs it, `node <tools folder>/scripts/git-bash.mjs <tools folder>/packages/skills/skills/oneezy/git/scripts/session-start.sh` with forward slashes and a 120 second timeout, and `/oneezy:git catch up` runs it on his ask.
+- **Skill edits**: an edit made through a project's `skills` symlink waits, uncommitted, in the tools folder. `/oneezy:git skills` sends it: `send-skill-edits.sh` rebuilds the plugins of the skills that changed and sends both to tools `dev` as one ready pull request per machine, which automerge lands. Nothing else sends it: no push, no merge and no session start. It exits 1 with one `warning:` line when it could not send.
+
+`skills-sync start` and `skills-sync push` do nothing since 2.0.0. They stay so a hook line that still runs one cannot fail.
 
 ## Generated output and validation
 

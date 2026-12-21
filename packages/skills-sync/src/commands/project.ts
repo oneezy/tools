@@ -4,7 +4,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { watchProject } from "../dev.js";
 import { isFile, lexists, real, under } from "../fs.js";
-import { findBash } from "../git-bash.js";
 import { line, type Report } from "../plan.js";
 import {
   findTools,
@@ -16,7 +15,6 @@ import {
   projectList,
   projectState,
   switchPlugins,
-  toolsScript,
   type PluginList,
 } from "../project.js";
 
@@ -55,8 +53,8 @@ const STOP_WITH_CALLER = "SKILLS_SYNC_STOP_WITH_CALLER";
 
 /**
  * Run the tools folder's own copy of this command, so the links and the builds always come from the code that matches
- * the library beside it, whatever version a project installed. `dev` first brings the tools folder up to date, as a
- * session start does, and its watcher stops with this process however this process ends. Returns the exit code, or
+ * the library beside it, whatever version a project installed. The tools folder is used as it is: nothing is pulled or
+ * installed there. The watcher of `dev` stops with this process however this process ends. Returns the exit code, or
  * null when the tools folder has no built command and none could be built.
  */
 async function runInTools(
@@ -67,18 +65,6 @@ async function runInTools(
 ): Promise<number | null> {
   const env = args.env ?? process.env;
   const at = (rel: string) => path.join(tools, ...rel.split("/"));
-  const bash = findBash({ env });
-  if (args.command === "dev" && bash)
-    for (const [name, ...rest] of [["branches.sh", "--only"], ["install.sh"]]) {
-      const script = toolsScript(tools, name);
-      if (script)
-        spawnSync(bash, [script.replace(/\\/g, "/"), ...rest, tools.replace(/\\/g, "/")], {
-          cwd: project,
-          env,
-          stdio: "inherit",
-          windowsHide: true,
-        });
-    }
   const built = spawnSync("vp run --cache @oneezy/skills-sync#build", {
     cwd: tools,
     env,
