@@ -389,8 +389,8 @@ test('the check, migrate and the session start derive plugins, skills and reposi
   const files = [
     'skills/oneezy/migrate/SKILL.md',
     'skills/oneezy/migrate/scripts/check.ts',
-    'skills/oneezy/skills/scripts/start.sh',
-    'skills/oneezy/skills/scripts/branches.sh',
+    'skills/oneezy/git/scripts/session-start.sh',
+    'skills/oneezy/git/scripts/branches.sh',
     'skills/oneezy/git/references/release.md',
     'skills/oneezy/status/references/skills-sync.md',
     'scripts/release-ready.ts',

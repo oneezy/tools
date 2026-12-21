@@ -20,8 +20,6 @@ const VIEW = "skills";
 const CLAUDE_SETTINGS = ".claude/settings.local.json";
 /** Where the library sits in the tools folder, / separators. */
 const LIBRARY = "packages/skills";
-/** Where the tools folder keeps the scripts this tool runs, / separators. */
-const SCRIPT_FOLDER = `${LIBRARY}/skills/oneezy/skills/scripts`;
 /** The id suffix Claude Code gives a plugin switched on in the claude.ai account. */
 const ACCOUNT = "@synced";
 
@@ -137,12 +135,6 @@ function libraryConfigAt(tools: string): Config {
 /** The library's plugin ids, in the config's order (then Justin's folders no plugin names yet). */
 export function libraryPlugins(tools: string): string[] {
   return Object.keys(libraryConfigAt(tools).plugins);
-}
-
-/** One of the scripts the tools folder keeps for this tool (start.sh, push-skills.sh ...); null when it has none. */
-export function toolsScript(tools: string, name: string): string | null {
-  const script = at(tools, `${SCRIPT_FOLDER}/${name}`);
-  return isFile(script) ? script : null;
 }
 
 /**

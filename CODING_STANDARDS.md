@@ -31,7 +31,7 @@ One exception, for Justin to overrule: `skills/oneezy/apps/scripts/windows_insta
 
 A script that runs on its own (a session-start hook, a git hook, a task inside `pnpm dev`) never stands in the way of what started it:
 
-- Every step that can hang has a time limit, and the run its hook waits for ends inside the hook's timeout. Work that needs longer runs detached under a limit of its own and reports at the next run, as the session start's skills sync does.
+- Every step that can hang has a time limit, and the run its hook waits for ends inside the hook's timeout. Work that needs longer runs detached under a limit of its own and reports at the next run, as the session start's install does.
 - A problem is one line starting `warning:`, saying what was left undone; the script still exits 0.
 - It leaves work alone: a folder on a feature branch or with changes stays as it is, and it never rebases, forces, stashes, resets or runs `git clean`. It deletes only what is provably elsewhere, and prints how to get it back.
 - It is tested in `pnpm test` against throwaway repositories, run through bash as the hook runs it.

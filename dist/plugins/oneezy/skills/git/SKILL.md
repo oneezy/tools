@@ -1,7 +1,7 @@
 ---
 name: git
-description: "Run a git or GitHub job on Justin's word, starting with merge: open a pull request for review, merge the current branch into a branch, or release dev to main, then report with /oneezy:status. Use when Justin's own message asks for the job: /oneezy:git with a job, such as 'merge to dev' or 'merge release', anywhere in his message, or plain words such as 'release this'. Never on an agent's own judgment."
-argument-hint: "'merge' or 'merge this pr' to open for review; 'merge into dev' to merge; 'merge release' (or 'merge dev and main') to merge into dev and promote to main; 'merge release all' to promote every repo after a yes; or another git or GitHub job"
+description: "Run a git or GitHub job on Justin's word, then report with /oneezy:status: open a pull request for review, merge the current branch into a branch, release dev to main, send his skill edits to tools dev, or catch up this computer's branches. Use when Justin's own message asks for the job: /oneezy:git with a job, such as 'merge to dev', 'merge release' or 'skills', anywhere in his message, or plain words such as 'release this' or 'send my skill edits'. Never on an agent's own judgment."
+argument-hint: "'merge' or 'merge this pr' to open for review; 'merge into dev' to merge; 'merge release' (or 'merge dev and main') to merge into dev and promote to main; 'merge release all' to promote every repo after a yes; 'skills' to send his skill edits to tools dev; 'catch up' to run the session start now; or another git or GitHub job"
 metadata:
   internal: true
 ---
@@ -15,8 +15,10 @@ Read the repo's `AGENTS.md` first: where its rules on landing, merging or `main`
 The first word of Justin's ask names the job; the rest of its words are its arguments. When his ask sits inside a longer message, its words are the ones about this job, and the rest of the message is not an argument.
 
 1. If (the first word is `merge`, or his words are only merge words such as `release` or `into dev`): run **Merge** with the rest of his words. Running it authorizes committing and pushing this session's files for the mode it picks.
-2. Else if (he names another git or GitHub job, such as a branch, a rebase, a tag or an issue): do it with git and `gh api` REST under the Git rules of his global rules, then report with `/oneezy:status`. `main` and any `--force` wait for his typed yes; a branch or tag deletion follows **Branch deletion** there.
-3. Else (no words): Merge's open mode.
+2. Else if (the first word is `skills`, or he asks to send his skill edits): run **Send skill edits**.
+3. Else if (the first words are `catch up`, or he asks to bring his branches up to date or run the session start now): run **Catch up**.
+4. Else if (he names another git or GitHub job, such as a branch, a rebase, a tag or an issue): do it with git and `gh api` REST under the Git rules of his global rules, then report with `/oneezy:status`. `main` and any `--force` wait for his typed yes; a branch or tag deletion follows **Branch deletion** there.
+5. Else (no words): Merge's open mode.
 
 ## Merge
 
@@ -78,3 +80,19 @@ Each step names its calls. Run nothing exploratory between them; one schema load
 **Releases** are cut by each repo's main workflow; report what it released. Publishing packages by hand, tagging by hand and writing release notes belong to a release skill. A step only a person can do, such as a Codex hook review or a sign-in, goes in Next Up once everything else has run.
 
 Done when the mode's checks and the containment and tree checks pass, or the status report names the action that failed or was skipped.
+
+## Send skill edits
+
+On his computer Justin edits a skill from any project through its `skills` symlink, so the edit waits, uncommitted, in the **tools folder** (the oneezy/tools checkout). This job is the one route that sends it to tools `dev`. A push, a merge of another repo and the session start all leave it waiting.
+
+1. **Send**, one shell call from the project's folder: `bash scripts/send-skill-edits.sh`, run the way `/oneezy:agents` runs a skill script. It rebuilds the plugins of the edited skills and puts both in one ready pull request into tools `dev`, which automerge lands on green checks; while that pull request is open, a second send adds to it. The tools folder stays as it was. Done when it prints its line.
+2. **Report** with `/oneezy:status`, handing it that line. A `warning:` line (exit 1) means nothing was sent, and the report quotes it. Once the pull request has merged, the edit reaches cloud chats with his next `/oneezy:git merge release`.
+
+In a cloud session the script sends nothing and says so: a skill change there lands as an **Authored change** of `/oneezy:skills`.
+
+## Catch up
+
+`scripts/session-start.sh` is the **session start**. For the session's repository and the ones beside it, it fast-forwards `main`, `dev` and `next`, deletes local branches already merged, and installs packages where the lockfile moved. It sends nothing and installs no plugin or skill. A session-start hook entry that Justin keeps by hand runs it; this job runs it on his ask.
+
+1. **Run**, one shell call from the session's folder: `bash scripts/session-start.sh`. Done when it exits. `bash scripts/session-start.sh --last` prints what the last one printed, for when he asks what it did.
+2. **Report** with `/oneezy:status`, handing it every line the script printed.

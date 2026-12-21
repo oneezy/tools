@@ -10,7 +10,7 @@ Third-party skills come from the sources in `skills-sync.json` (`matt-pocock`, `
 
 Nothing is installed on a machine (ADR-0030). A cloud chat gets the library from the plugins of the claude.ai account, which follow the latest release. On Justin's PC a project that added `@oneezy/skills-sync` links the plugins on its list from the tools folder. The tool has two kinds of command:
 
-- **Project commands** act on the project they run in: `list` (the default), `on`, `off`, `link`, `unlink`, `dev`, with `--plan`, `--json` and `--quiet`. They run the tools folder's own build of the tool, and do nothing in the cloud or without a tools folder. `start` and `push` are what the session-start entry and a project's pre-push hook run; `branches` applies the branch rules on GitHub.
+- **Project commands** act on the project they run in: `list` (the default), `on`, `off`, `link`, `unlink`, `dev`, with `--plan`, `--json` and `--quiet`. They run the tools folder's own build of the tool, and do nothing in the cloud or without a tools folder. `start` and `push` do nothing and stay so an old hook line cannot fail (ADR-0033); `branches` applies the branch rules on GitHub.
 - **Library commands** change the library: `update`, `add`, `remove`, `versions`, and `build`, `check`, `refresh`. They run in a checkout.
 
 `skills-sync list` is the one answer to "is this project linked": the plugins that are on, the ones that are off, and what `link` would still change. `/oneezy:skills` runs the commands; `/oneezy:status` reports them.

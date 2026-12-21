@@ -9,7 +9,6 @@ import { cli, cliEnv, destroy, pretendMachine, snapshot, write, type PretendMach
 
 const PACKAGE = path.resolve(import.meta.dirname, "..");
 const BUILT = path.join(PACKAGE, "dist", "src");
-const SCRIPTS = "packages/skills/skills/oneezy/skills/scripts";
 
 const machines: PretendMachine[] = [];
 afterEach(() => {
@@ -71,8 +70,6 @@ function workspace(options: { builtTool?: boolean } = {}): Workspace {
     write(path.join(tools, "packages/skills-sync/package.json"), JSON.stringify({ type: "module" }));
     makeLink(path.join(PACKAGE, "node_modules"), path.join(tools, "packages/skills-sync/node_modules"));
   }
-  for (const script of ["branches.sh", "install.sh"])
-    write(path.join(tools, SCRIPTS, script), `echo "${script} $*" >> "${log.replace(/\\/g, "/")}"\n`);
   const record = `echo "vp $*" >> "${log.replace(/\\/g, "/")}"`;
   if (process.platform === "win32") write(path.join(m.bin, "vp.cmd"), `@echo vp %* >> "${log}"\r\n`);
   else {
@@ -249,17 +246,12 @@ function dev(w: Workspace) {
   };
 }
 
-test("dev brings the tools folder up to date, links the project, rebuilds a saved skill into its built plugin, and stops on Ctrl+C", async () => {
+test("dev links the project, rebuilds a saved skill into its built plugin, stops on Ctrl+C, and pulls and installs nothing", async () => {
   const w = workspace();
   write(path.join(w.project, LIST_NAME), JSON.stringify({ on: ["oneezy"] }));
   const running = dev(w);
   await running.heard(/skills: watching your skills\. Ctrl\+C stops it\.\n/);
-  const tools = w.tools.replace(/\\/g, "/");
-  assert.deepEqual(w.ran(), [
-    `branches.sh --only ${tools}`,
-    `install.sh ${tools}`,
-    "vp run --cache @oneezy/skills-sync#build",
-  ]);
+  assert.deepEqual(w.ran(), ["vp run --cache @oneezy/skills-sync#build"]);
   assert.ok(pointsAt(path.join(w.project, ".claude/skills/oneezy"), path.join(w.tools, "dist/plugins/oneezy")));
   // the built plugins of this workspace are stand-ins, so the rebuild dev starts with writes Justin's own for real
   assert.match(running.printed(), /skills: rebuilt oneezy \(\d+ files\), dev \(\d+ files\)\. Type \/reload-plugins/);

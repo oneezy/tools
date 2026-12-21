@@ -1,4 +1,4 @@
-# Helpers the session-start, dev-mode and push scripts share: sourced by them, never run on its own.
+# Helpers the session start and the send script share: sourced by them, never run on its own.
 # bash started as sh is in POSIX mode, which these scripts are not written for. Scripts run each other with "$BASH": a
 # bare bash on Windows can be WSL's.
 set +o posix
@@ -23,11 +23,13 @@ last_line() { printf '%s\n' "$1" | sed '/^[[:space:]]*$/d' | tail -n 1; }
 
 in_cloud() { [ "${CLAUDE_CODE_REMOTE:-}" = true ]; }
 
-# Six levels up from packages/skills/skills/oneezy/skills/scripts is the checkout's root.
+# The tools folder: the one these scripts sit in, else $ONEEZY_TOOLS, else the one beside the project. Six levels up
+# from this folder is its root, in the library (packages/skills/skills/oneezy/git/scripts) and in the built plugin a
+# project loads (dist/plugins/oneezy/skills/git/scripts). -P follows the project's symlink to that plugin.
 tools_checkout() {
   local c
   for c in "$scripts/../../../../../.." "${ONEEZY_TOOLS:-}" "${1:-.}/../tools"; do
-    [ -n "$c" ] && [ -f "$c/packages/skills/skills-sync.json" ] && [ -d "$c/.git" ] && { (cd "$c" && pwd); return; }
+    [ -n "$c" ] && [ -f "$c/packages/skills/skills-sync.json" ] && [ -d "$c/.git" ] && { (cd -P "$c" && pwd -P); return; }
   done
 }
 

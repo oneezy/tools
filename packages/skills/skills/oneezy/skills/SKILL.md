@@ -23,17 +23,15 @@ bash <skill-folder>/scripts/skills-sync.sh [command] [options]
 
 - The **project commands** (`list`, `on`, `off`, `link`, `unlink`, `dev`) run in a project on a computer that has the tools folder. In a cloud session, or with no tools folder, they change nothing: chats there use the release.
 - The **library commands** (`update`, `add`, `remove`, `versions`, `refresh`, `build`, `check`) run in a clone and take `--repo`.
-- `branches` needs no checkout. Leave `start` and `push` to the hooks that run them.
+- `branches` needs no checkout. `start` and `push` do nothing: they stay only so an old hook line cannot fail.
 
 To run a reviewed local build in place of the published one, set `SKILLS_SYNC_CLI` to its built `dist/src/cli.js`.
 
-## Session start, dev and push
+## Dev
 
-- `scripts/start.sh` is the session start each harness's hook entry runs through `npx @oneezy/skills-sync@latest start`. It only brings branches up to date: the session's repository and the ones beside it (`scripts/branches.sh`), then the install (`scripts/install.sh`). It installs no plugin and links no skill. `scripts/start.sh --last` shows what the last one printed. Run `start.sh` from the session's folder when Justin asks to catch up now.
-- `skills-sync dev`, run by a project's `pnpm dev`, links the project and watches the tools folder: a saved change to any skill in the `skills` symlink rebuilds its plugin there. An edit to a third-party plugin (`skills/matt`, `skills/pstack`) is a test: the next update wipes it.
-- `scripts/push-skills.sh`, run by a project's pre-push hook as `skills-sync push`, sends the skill edits waiting in the tools folder, and the plugins rebuilt from them, to tools `dev` as a pull request.
+`skills-sync dev`, run by a project's `pnpm dev`, links the project and watches the tools folder: a saved change to any skill in the `skills` symlink rebuilds its plugin there. It pulls nothing and installs nothing. An edit to a third-party plugin (`skills/matt`, `skills/pstack`) is a test: the next update wipes it.
 
-Each script's header says what it does and what it leaves alone.
+An edit to one of Justin's own skills waits in the tools folder until he asks to send it. Sending it, and the session start that brings branches up to date, are jobs of `/oneezy:git`.
 
 ## Requests
 
@@ -45,7 +43,8 @@ Each script's header says what it does and what it leaves alone.
 | reload my skills, Oneezy skills reload | **Reload** |
 | take the skills out of this project | `unlink --plan`, show it, then `unlink` on his yes |
 | a skill he asks for is not here, my skills are missing | **Missing skill** |
-| update my skills, update my Oneezy skills, update everything | **Change**: `update` (every third-party plugin to latest; its result lists the test edits it wiped), then send his own skill edits waiting in the tools folder with them in the same pull request |
+| update my skills, update my Oneezy skills, update everything | **Change**: `update` (every third-party plugin to latest; its result lists the test edits it wiped). His own skill edits stay where they are |
+| send my skill edits | `/oneezy:git skills` |
 | update or upgrade X (the Matt Pocock skills, or any source) | **Change**: `update <source> --to latest` |
 | upgrade X to 1.4.0, downgrade X to 1.3.0 | **Change**: `update <source> --to <version>` |
 | downgrade X, go back to the previous release | **Change**: `update <source> --to previous` |
@@ -71,7 +70,7 @@ After `on`, `off`, `link` or a **Reload**, tell Justin to type `/reload-plugins`
 **Missing skill.** Work out where the chat gets its skills, then fix that place:
 
 1. **A cloud chat, claude.ai or the desktop app's chat**: the skill comes from the release. Its plugin must be switched on at https://claude.ai/customize/plugins, which only Justin can do. A chat keeps the plugins it started with, so the skill appears in a new chat.
-2. **Claude Code or Codex in a project on the computer**: run `list` there. A plugin that is off there goes on with `on <plugin>`. A plugin that is on with nothing pending is loaded from the tools folder: bring the tools folder up to date (`scripts/start.sh`), then **Reload**.
+2. **Claude Code or Codex in a project on the computer**: run `list` there. A plugin that is off there goes on with `on <plugin>`. A plugin that is on with nothing pending is loaded from the tools folder: bring the tools folder up to date (`bash ../git/scripts/session-start.sh` beside this skill, run in the tools folder), then **Reload**.
 3. **A skill no release has**: it is a change to the library. Follow the row above that fits.
 
 The ChatGPT line, for Justin to type in a ChatGPT chat:
@@ -89,11 +88,11 @@ Inside ChatGPT no script runs. There, update and missing-skill requests follow `
 - **The list is Justin's.** A project gets only the plugins he names. Never turn one on or off, or start a list, that he did not ask for.
 - **One flat skills folder.** Every folder under the library's `skills/` is one plugin. A third-party plugin's folder (`matt`, `pstack`, `diagram-design`, `frontend-design`) is restored by Skills Sync and never committed; a source comes in only through **Add**. Every other folder there is Justin's own, like `oneezy` and `dev`: a folder he makes ships as a plugin of its own name.
 - A source moves only through **Change**, when Justin asks, always to latest: never hold a version he did not name. Keep `disable-model-invocation` and dirty work exactly as they are.
-- A **review-only** request is one where Justin asks to see the work first or says not to publish. Do the source, build and tests, open a draft pull request, and stop there: nothing lands or uploads.
+- **Every pull request is ready.** A change goes straight to `dev` as a ready pull request; this skill opens no draft.
 
 ## Finish
 
 1. **Migrate.** A **Change**, **Add**, **Playground** or **Authored change** runs `/oneezy:migrate` as `references/changes.md` step 5 says. Keep its report.
 2. **Status.** After every run, a failed one too, end with `/oneezy:status` in Skills Sync mode, handing it the output of the commands this run made, `list --json` for a run in a project, and the migrate report.
 
-Done when every requested change has landed in `dev` or is held as review-only, every project this run touched has nothing pending in `list` or a named blocker, `/oneezy:migrate` has reported where a library change was made, and `/oneezy:status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.
+Done when every requested change has landed in `dev`, every project this run touched has nothing pending in `list` or a named blocker, `/oneezy:migrate` has reported where a library change was made, and `/oneezy:status` has reported. Inside ChatGPT, done is `references/chatgpt-update.md`'s report.

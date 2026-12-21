@@ -4,7 +4,7 @@ This report has its own shape; the five-call budget and the length rule of `STAT
 
 - each command the run made, its exit code and what it printed;
 - for a run in a project on a computer, the project's current `list --json` from Skills Sync. `list` reads only, so it is safe here;
-- the skill name check: the JSON and the report the migrate skill handed over, else, beside this skill, the check script in the migrate skill's `scripts` folder with the folders `bash ../skills/scripts/branches.sh --list` prints, over the checkouts as they are.
+- the skill name check: the JSON and the report the migrate skill handed over, else, beside this skill, the check script in the migrate skill's `scripts` folder with the folders `bash ../git/scripts/branches.sh --list` prints, over the checkouts as they are.
 
 Fill missing evidence through the tool's own readbacks. Never rerun a change to make the report look successful.
 
@@ -40,7 +40,7 @@ Skill names (release-17): ❌ 2 to change in 1 repo
 
 One line after the project lines: `Skill names (<release tag>): ✅ no repo names a dropped or renamed skill`, or ❌ with `counts.change` and the repos they are in. Under a ❌, one line per repo: migrate's pull request (or `inReview`), held note or `not reached`, else its first finding (`file:line match → replacement`). Then, in one line, the `leave` count, the idle and empty repos `owned` counts, and each `unknown` name outside `leave` with its repo. An `owned.error` is a red line in the tool's words.
 
-On a computer, add what the last session start printed: `bash ../skills/scripts/start.sh --last` beside this skill, quoted as it prints.
+On a computer, add what the last session start printed: `bash ../git/scripts/session-start.sh --last` beside this skill, quoted as it prints.
 
 ## Run evidence
 
@@ -50,7 +50,7 @@ On a computer, add what the last session start printed: `bash ../skills/scripts/
 
 Name the checkouts in reach and their state. Keep the source library's HEAD and each upstream source's version or SHA, before → after, separate from the built plugin versions and from what a chat has loaded. A version nobody queried is unknown. Pins and dirty work keep their bytes. Use full SHAs and real release tags, never a guessed latest label.
 
-After the run evidence, give the tests and their actual outcomes, draft PR links and the remaining blockers. Held review work needs a new merge or release approval. A link is not proof that a chat loaded the plugin, and a merged pull request is not proof that a release shipped it: say which of the two was checked.
+After the run evidence, give the tests and their actual outcomes, the pull request links and the remaining blockers. A link is not proof that a chat loaded the plugin, and a merged pull request is not proof that a release shipped it: say which of the two was checked.
 
 ## Left for Justin
 

@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Send the uncommitted skill edits in the oneezy/tools main folder, while it is on dev, to tools dev: the skills and
-# the built plugins `skills-sync dev` rebuilt from them, as one commit built in a temporary index (the folder is never
-# switched, staged or reverted), pushed without a force to this machine's branch skills/edits-<host>, with a pull
-# request automerge lands. A failure leaves a marker start.sh retries from.
-# Run by a project's pre-push hook as `skills-sync push`; never blocks the push: always exits 0.
-#   bash push-skills.sh [--retry]
-#   --retry   the session start's retry: also runs where the project is tools itself
+# the built plugins rebuilt from them, as one commit built in a temporary index (the folder is never switched, staged or
+# reverted), pushed without a force to this computer's branch skills/edits-<host>, with a ready pull request automerge
+# lands. Runs only when Justin asks to send his skill edits (/oneezy:git skills): no hook and no session start runs it.
+# Exits 0 when the edits were sent, already wait in the pull request, or there are none; 1 with a "warning:" line when
+# they could not be sent.
+#   bash send-skill-edits.sh     from the tools folder, or from a project beside it
 set -u
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$scripts/lib.sh"
 
-retry=0
-[ "${1:-}" = --retry ] && retry=1
-in_cloud && exit 0
+if in_cloud; then
+  echo "skills: a cloud session has no tools folder of Justin's; it lands a skill change as its own pull request"
+  exit 0
+fi
 project=$(git rev-parse --show-toplevel 2>/dev/null) && project=$(cd "$project" && pwd) || project=$PWD
 tools=$(tools_checkout "$project")
-[ -n "$tools" ] || exit 0
-[ "$tools" != "$project" ] || [ $retry = 1 ] || exit 0
+[ -n "$tools" ] || { echo "warning: skills: no tools folder here or beside $project; nothing sent"; exit 1; }
 g() { git -C "$tools" "$@"; }
 # the library, and what a build of it writes; a third-party plugin's build stays behind, since its test edits never ship
 sent_paths=(packages/skills dist/plugins .claude-plugin)
@@ -25,14 +25,11 @@ if command -v node >/dev/null 2>&1; then
     [ -n "$id" ] && sent_paths+=(":(exclude)dist/plugins/$id")
   done < <(node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));for(const[id,p]of Object.entries(c.plugins??{}))if(p.source)console.log(id)' "$tools/packages/skills/skills-sync.json" 2>/dev/null)
 fi
-pending=$(g rev-parse --path-format=absolute --git-path oneezy-skill-edits.pending)
 fail() {
-  : >"$pending"
-  echo "warning: skills: $*; the next session start tries again"
-  exit 0
+  echo "warning: skills: $*"
+  exit 1
 }
 sent() {
-  rm -f "$pending"
   echo "skills: $*"
   exit 0
 }
@@ -42,13 +39,9 @@ cli=$tools/packages/skills-sync/dist/src/cli.js
 if [ -n "$(g status --porcelain -- packages/skills)" ] && [ -f "$cli" ] && command -v node >/dev/null 2>&1; then
   with_timeout 60 node "$cli" build --own --repo "$tools/packages/skills" --root "$tools" --quiet >/dev/null 2>&1
 fi
-[ -n "$(g status --porcelain -- "${sent_paths[@]}")" ] || { rm -f "$pending"; exit 0; }
+[ -n "$(g status --porcelain -- "${sent_paths[@]}")" ] || sent "no skill edits waiting in $tools"
 on=$(g symbolic-ref -q --short HEAD)
-if [ "$on" != dev ]; then
-  rm -f "$pending"
-  echo "skills: tools is on ${on:-a detached HEAD}, so its skill edits belong to that branch; not sent"
-  exit 0
-fi
+[ "$on" = dev ] || sent "tools is on ${on:-a detached HEAD}, so its skill edits belong to that branch; not sent"
 host=$(hostname 2>/dev/null | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9\n' '-' | sed 's/^-*//; s/-*$//')
 branch=skills/edits-${host:-pc}
 url=$(g config --get remote.origin.url)
@@ -80,7 +73,7 @@ while IFS= read -r -d '' f; do
   files=$((files + 1))
 done < <(g ls-files -z --others --exclude-standard -- "${sent_paths[@]}")
 tree=$(GIT_INDEX_FILE=$index g write-tree 2>/dev/null) || fail "the skill edits in $tools conflict with tools dev; merge them there by hand"
-[ "$tree" != "$(g rev-parse "$base^{tree}")" ] || { rm -f "$pending"; exit 0; }
+[ "$tree" != "$(g rev-parse "$base^{tree}")" ] || sent "the skill edits in $tools are already on tools dev"
 
 api() {
   local method=$1 path=$2 json=${3:-}
@@ -104,7 +97,7 @@ if [ -n "$prev" ]; then
   g merge-base --is-ancestor "$base" "$prev" || parents+=(-p "$base")
 fi
 title="🔧 chore(skills): skill edits from $host"
-body="Skill edits made on $host while skills-sync dev ran, sent by push-skills.sh when $(basename "$project") was pushed. automerge lands this on green checks."
+body="Skill edits made on $host, sent on Justin's ask (/oneezy:git skills) from $(basename "$project"). automerge lands this on green checks."
 commit=$(printf '%s\n\n%s\n' "$title" "$body" | g commit-tree "$tree" "${parents[@]}") || fail "could not make the commit"
 out=$(with_timeout 60 git -C "$tools" push --quiet origin "$commit:refs/heads/$branch" 2>&1) ||
   fail "push of $branch to tools failed: $(first_line "$out")"
