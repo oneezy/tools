@@ -5,16 +5,19 @@
 #   bash scripts/cleanup/old-skills-sync.sh --apply         list the same findings, then carry the planned actions out
 #   bash scripts/cleanup/old-skills-sync.sh --apply --backup-dir <dir>
 #                                                           keep what is taken out in <dir> (default below)
-#   --with-session-hook                                     also take out today's documented Skills Sync session hook
-#                                                           line, which is otherwise reported and kept
+#   --with-session-hook                                     also take out the exact start hook line Skills Sync 0.20
+#                                                           and later document, which is otherwise reported and kept
+#   --marketplace <name>                                    the library's marketplace, when this checkout has no
+#                                                           .claude-plugin/marketplace.json to read it from
 #
 # Run it with Git Bash on Windows (never WSL's bash, which sees WSL's home), or with bash inside WSL for WSL's home.
 #
 # What it acts on, and only when every input is readable and unambiguous:
 #   edit  ~/.codex/config.toml: the [marketplaces.<library>] and [plugins."<id>@<library>"] tables
-#   edit  ~/.codex/hooks.json and ~/.claude/settings.json: the SessionStart handlers of old Skills Sync forms (any
-#         `@oneezy/skills-sync ... hook` or `start` line other than today's HOOK_COMMAND in
-#         packages/skills-sync/src/commands/start.ts); today's line only with --with-session-hook
+#   edit  ~/.codex/hooks.json and ~/.claude/settings.json: SessionStart handlers whose command is exactly a form
+#         Skills Sync 0.19 or older wrote (`npx --yes @oneezy/skills-sync@latest hook`, or a 0.18/0.19 start.sh
+#         locator); the exact 0.20+ line `npx --fetch-retries=0 @oneezy/skills-sync@latest start` only with
+#         --with-session-hook. Any other line naming the package is reported, not touched.
 #   edit  ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md, ~/.codex/AGENTS.override.md: the skills-sync marker blocks
 #   move  ~/.codex/plugins/cache/<library> and ~/.codex/.tmp/marketplaces/<library>
 # <library> is the marketplace named in this checkout's .claude-plugin/marketplace.json, plus its old -dev and
@@ -24,7 +27,7 @@
 # (default ~/.cleanup-backups/old-skills-sync-<UTC time>), at its path under the home folder, with manifest.tsv
 # listing each one and the mv line that puts it back. The Recycle Bin is not used: only a Windows API reaches it.
 #
-# What it only reports (candidate lines), never touches: today's session hook line (without --with-session-hook), a
+# What it only reports (candidate lines), never touches: the `start` session hook line (without --with-session-hook), a
 # hand-made sync-dev.sh hook, Claude Code's own plugin records (remove those with the
 # claude plugin commands it prints), Codex hook trust records, Codex skill paths that no longer exist, other
 # marketplaces' copies of the library's plugins (account copies such as created-by-me-remote), skill links that
@@ -50,10 +53,16 @@ helper="$here/old-skills-sync-json.mts"
 apply=0
 with_hook=0
 backup=""
+library=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --apply) apply=1 ;;
     --with-session-hook) with_hook=1 ;;
+    --marketplace)
+      [[ $# -ge 2 && "$2" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "error: --marketplace needs a marketplace name" >&2; exit 2; }
+      library="$2"
+      shift
+      ;;
     --backup-dir)
       [[ $# -ge 2 && -n "$2" ]] || { echo "error: --backup-dir needs a folder" >&2; exit 2; }
       backup="$2"
@@ -87,17 +96,16 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 json() { node "$helper" "$@"; }
 
-library=$(json marketplace "$root/.claude-plugin/marketplace.json" 2>/dev/null)
-if [[ $? -ne 0 || -z "$library" || "$library" == unsupported* ]]; then
-  echo "error: cannot read the library's marketplace name from $root/.claude-plugin/marketplace.json" >&2
-  exit 2
+library_from="--marketplace"
+if [[ -z "$library" ]]; then
+  library_from="$root/.claude-plugin/marketplace.json"
+  library=$(json marketplace "$library_from" 2>/dev/null)
+  if [[ $? -ne 0 || -z "$library" || "$library" == unsupported* ]]; then
+    echo "error: cannot read the library's marketplace name from $library_from; pass --marketplace <name>" >&2
+    exit 2
+  fi
 fi
-hook_line=$(json hook-line "$root/packages/skills-sync/src/commands/start.ts" 2>/dev/null)
-if [[ $? -ne 0 || -z "$hook_line" ]]; then
-  echo "error: cannot read today's session hook line from $root/packages/skills-sync/src/commands/start.ts" >&2
-  exit 2
-fi
-hook_args=("$hook_line")
+hook_args=()
 [[ $with_hook -eq 1 ]] && hook_args+=(--with-current)
 
 # -dev and -development are the marketplaces the old tool's two development modes registered beside the release's
@@ -112,6 +120,8 @@ if command -v sha256sum >/dev/null 2>&1; then
 else
   sha() { shasum -a 256 <"$1" | cut -c1-64; }
 fi
+
+crs() { tr -cd '\r' <"$1" | wc -c | tr -d ' '; }
 
 final_newline() { [[ ! -s "$1" || -z "$(tail -c1 "$1")" ]] && echo 1 || echo 0; }
 
@@ -197,13 +207,31 @@ function brackets(s,    i, c, q, n) {
   }
   return n
 }
-function count(s, t,    n, i) { n = 0; while ((i = index(s, t)) > 0) { n++; s = substr(s, i + length(t)) } return n }
+# The delimiter of a multi-line string the line opens and leaves open, outside quotes and the comment; "" for none.
+function ml_open(s,    i, c, q, t, k) {
+  q = ""
+  for (i = 1; i <= length(s); i++) {
+    c = substr(s, i, 1)
+    if (q == "\"") { if (c == "\\") i++; else if (c == "\"") q = ""; continue }
+    if (q == "'") { if (c == "'") q = ""; continue }
+    t = substr(s, i, 3)
+    if (t == "\"\"\"" || t == "'''") {
+      k = index(substr(s, i + 3), t)
+      if (!k) return t
+      i = i + k + 4
+      continue
+    }
+    if (c == "#") return ""
+    if (c == "\"" || c == "'") q = c
+  }
+  return ""
+}
 BEGIN { split(markets, tmp, " "); for (i in tmp) MKT[tmp[i]] = 1 }
 {
   line[NR] = $0; raw = $0; sub(/\r$/, "", raw)
   if (ml != "") {
     kind[NR] = "content"; table[NR] = cur
-    if (count(raw, ml) % 2 == 1) ml = ""
+    if (index(raw, ml)) ml = ""
     next
   }
   if (depth > 0) {
@@ -229,8 +257,7 @@ BEGIN { split(markets, tmp, " "); for (i in tmp) MKT[tmp[i]] = 1 }
   if (raw ~ /^[ \t]*#/) { kind[NR] = "comment"; next }
   kind[NR] = "content"
   depth += brackets(raw); if (depth < 0) depth = 0
-  if (count(raw, "\"\"\"") % 2 == 1) ml = "\"\"\""
-  else if (count(raw, "'''") % 2 == 1) ml = "'''"
+  ml = ml_open(raw)
   if (!(cur in target) || !target[cur]) {
     key = raw; eq = index(key, "="); if (eq) key = substr(key, 1, eq - 1)
     if (names_market(key)) bad[NR] = "a key naming the library marketplace outside its own table"
@@ -239,6 +266,7 @@ BEGIN { split(markets, tmp, " "); for (i in tmp) MKT[tmp[i]] = 1 }
 }
 END {
   n = NR
+  if (ml != "") bad[n] = "a multi-line string that never closes"
   for (i = 1; i <= n; i++) if (kind[i] == "header" && target[i]) {
     last = i
     for (j = i + 1; j <= n && kind[j] != "header"; j++) if (kind[j] == "content") last = j
@@ -311,8 +339,10 @@ END {
 }
 AWK
 
-toml() { awk -v mode="$1" -v markets="${markets[*]}" -v final_nl="$(final_newline "$2")" "$TOML_AWK" "$2"; }
-blocks() { awk -v mode="$1" -v final_nl="$(final_newline "$2")" "$BLOCK_AWK" "$2"; }
+# BINMODE=3 asks gawk for binary reads and writes where its build defaults to text mode, which drops each \r; other
+# awks ignore it. edit_file still refuses a result that lost the file's \r line endings.
+toml() { awk -v BINMODE=3 -v mode="$1" -v markets="${markets[*]}" -v final_nl="$(final_newline "$2")" "$TOML_AWK" "$2"; }
+blocks() { awk -v BINMODE=3 -v mode="$1" -v final_nl="$(final_newline "$2")" "$BLOCK_AWK" "$2"; }
 
 scan_codex_config() {
   local f="$codex_home/config.toml" why rows tables=() bad=() row n
@@ -348,7 +378,7 @@ scan_hooks() {
   why=$(blocked "$f")
   [[ -z "$why" && ! -f "$f" ]] && why="not a plain file"
   if [[ -n "$why" ]]; then plan unsupported "$f" "$why; left alone"; return; fi
-  rows=$(json hooks "$f" "${hook_args[@]}")
+  rows=$(json hooks "$f" "${hook_args[@]+"${hook_args[@]}"}")
   code=$?
   if [[ $code -ne 0 && $code -ne 3 ]]; then plan unsupported "$f" "the JSON reader failed (exit $code); left alone"; return; fi
   while IFS=$'\t' read -r kind a b; do
@@ -356,7 +386,8 @@ scan_hooks() {
     [[ "$a" =~ ^([0-9]+)\.([0-9]+)$ ]] && where="SessionStart group $((BASH_REMATCH[1] + 1)) handler $((BASH_REMATCH[2] + 1))"
     case "$kind" in
       remove) removes+=("$where: $b") ;;
-      current) plan candidate "$f" "$where: today's Skills Sync session hook line, kept (--with-session-hook takes it out): $b" ;;
+      current) plan candidate "$f" "$where: the Skills Sync start hook line (0.20 and later), kept (--with-session-hook takes it out): $b" ;;
+      unknown) plan candidate "$f" "$where: a Skills Sync hook in a form this script does not know, kept: $b" ;;
       handmade) plan candidate "$f" "$where: a hand-made sync-dev.sh hook, kept: $b" ;;
       empty) empty=1 ;;
       unsupported) plan unsupported "$f" "$a; left alone"; return ;;
@@ -495,13 +526,25 @@ scan_old_state
 
 echo "old Skills Sync cleanup: $([[ $apply -eq 1 ]] && echo "apply" || echo "dry run, nothing changed")"
 echo "home: $home"
-echo "library marketplaces: ${markets[*]} (from $(show "$root")/.claude-plugin/marketplace.json)"
+echo "library marketplaces: ${markets[*]} (from $(show "$library_from"))"
+if [[ ${#plugin_ids[@]} -eq 0 ]]; then
+  echo "INCOMPLETE: no $(show "$root")/dist/plugins here, so the library's plugin ids are unknown; copies of its plugins"
+  echo "  under other marketplaces and Hermes plugin folders were NOT checked (run from a checkout that has dist/plugins)"
+fi
 echo ""
 count_kind() { local k n=0; for k in "${P_KIND[@]+"${P_KIND[@]}"}"; do [[ "$k" == "$1" ]] && n=$((n + 1)); done; echo $n; }
 for i in "${!P_KIND[@]}"; do printf '%-11s %s: %s\n' "${P_KIND[$i]}" "$(show "${P_PATH[$i]}")" "${P_WHAT[$i]}"; done
-[[ ${#P_KIND[@]} -eq 0 ]] && echo "clean       nothing of the old Skills Sync found"
+if [[ ${#P_KIND[@]} -eq 0 ]]; then
+  if [[ ${#plugin_ids[@]} -gt 0 ]]; then
+    echo "clean       nothing of the old Skills Sync found"
+  else
+    echo "clean       nothing found by the checks that ran (see INCOMPLETE above)"
+  fi
+fi
 echo ""
-echo "summary: $(count_kind edit) edit, $(count_kind move) move, $(count_kind candidate) candidate, $(count_kind unsupported) unsupported"
+incomplete=""
+[[ ${#plugin_ids[@]} -gt 0 ]] || incomplete=", identification INCOMPLETE"
+echo "summary: $(count_kind edit) edit, $(count_kind move) move, $(count_kind candidate) candidate, $(count_kind unsupported) unsupported$incomplete"
 
 claude_cmds=()
 for i in "${!P_KIND[@]}"; do
@@ -552,7 +595,7 @@ move_out() {
 }
 
 edit_file() {
-  local f=$1 how=$2 tmp dest code
+  local f=$1 how=$2 planned=$3 tmp dest code
   dest=$(kept_at "$f")
   tmp="$f.cleanup-$$.tmp"
   # a copy first, so the rewrite keeps the original's mode (a config.toml holding tokens may be 0600)
@@ -560,15 +603,26 @@ edit_file() {
   case "$how" in
     toml) toml apply "$f" >"$tmp" ;;
     block) blocks apply "$f" >"$tmp" ;;
-    hooks) json hooks-payload "$f" "${hook_args[@]}" >"$tmp" ;;
+    hooks) json hooks-payload "$f" "${hook_args[@]+"${hook_args[@]}"}" >"$tmp" ;;
   esac
   code=$?
   if [[ $code -ne 0 ]]; then rm -f -- "$tmp"; fail "$f" "edit could not be made; left alone"; return; fi
+  if [[ $(crs "$f") -gt 0 && $(crs "$tmp") -eq 0 && -s "$tmp" ]]; then
+    rm -f -- "$tmp"
+    fail "$f" "the edit would turn its CRLF line endings into LF; left alone"
+    return
+  fi
   [[ -e "$dest" ]] && { rm -f -- "$tmp"; fail "$f" "$(show "$dest") already exists"; return; }
   mkdir -p "$(dirname "$dest")" && cp -p -- "$f" "$dest" || { rm -f -- "$tmp"; fail "$f" "could not keep a copy; left alone"; return; }
   [[ "$(sha "$dest")" == "$(sha "$f")" ]] || { rm -f -- "$tmp"; fail "$f" "the kept copy differs from the file; left alone"; return; }
   local want
   want=$(sha "$tmp")
+  # last look before the write: a harness that rewrote the file while the edit was built wins
+  if [[ "$(sha "$f")" != "$planned" || "$(sha "$dest")" != "$planned" ]]; then
+    rm -f -- "$tmp" "$dest"
+    fail "$f" "changed while the edit was made; left alone"
+    return
+  fi
   mv -f -- "$tmp" "$f" || { rm -f -- "$tmp"; fail "$f" "write refused (in use?)"; return; }
   [[ "$(sha "$f")" == "$want" ]] || { fail "$f" "read back differs from what was written"; return; }
   record edit "$f" "$dest"
@@ -593,7 +647,7 @@ for i in "${!P_KIND[@]}"; do
   fi
   why=$(blocked "$p")
   [[ -z "$why" ]] || { fail "$p" "$why; left alone"; continue; }
-  if [[ "$kind" == move ]]; then move_out "$p"; else edit_file "$p" "${P_HOW[$i]}"; fi
+  if [[ "$kind" == move ]]; then move_out "$p"; else edit_file "$p" "${P_HOW[$i]}" "${P_SHA[$i]}"; fi
 done
 echo ""
 echo "backup: $(show "$backup") (manifest.tsv lists each item and the mv line that puts it back)"

@@ -9,8 +9,27 @@ import { fileURLToPath } from "node:url";
 import { findBash } from "../git-bash.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const script = path.join(here, "old-skills-sync.sh");
 const bash = findBash();
+
+/**
+ * A checkout of its own for the script, so the tests read nothing from the real one: the two script files, a
+ * marketplace.json naming oneezy-skills, and dist/plugins with matt and oneezy.
+ */
+const root = fs.mkdtempSync(path.join(tmpdir(), "cleanup-root-"));
+fs.mkdirSync(path.join(root, "scripts", "cleanup"), { recursive: true });
+for (const f of ["old-skills-sync.sh", "old-skills-sync-json.mts"])
+  fs.copyFileSync(path.join(here, f), path.join(root, "scripts", "cleanup", f));
+fs.mkdirSync(path.join(root, ".claude-plugin"));
+fs.writeFileSync(path.join(root, ".claude-plugin", "marketplace.json"), '{ "name": "oneezy-skills" }\n');
+for (const id of ["matt", "oneezy"]) fs.mkdirSync(path.join(root, "dist", "plugins", id), { recursive: true });
+const script = path.join(root, "scripts", "cleanup", "old-skills-sync.sh");
+
+/** process.env with `overrides`, every key the overrides name dropped first in any case (Windows has Path, not PATH). */
+function envWith(overrides, drop = []) {
+  const names = [...Object.keys(overrides), ...drop].map((k) => k.toLowerCase());
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !names.includes(k.toLowerCase())));
+  return { ...env, ...overrides };
+}
 
 /** The awks a run can meet: Git Bash ships gawk, Ubuntu's WSL mawk. Each one found on this machine is tested. */
 const awks = ["gawk", "mawk"].filter(
@@ -28,12 +47,16 @@ function pathWith(awk) {
     );
     dirs.unshift(bin);
   }
-  return [...dirs, process.env.PATH].join(path.delimiter);
+  return [...dirs, process.env.PATH ?? ""].join(path.delimiter);
 }
 
-function run(home, args = [], { awk, tmp } = {}) {
-  const env = { ...process.env, HOME: home, PATH: pathWith(awk), TMPDIR: tmp ?? tmpdir() };
-  for (const k of ["CODEX_HOME", "CLAUDE_CONFIG_DIR", "HERMES_HOME", "LOCALAPPDATA"]) delete env[k];
+function run(home, args = [], { awk, tmp, extra = {} } = {}) {
+  const env = envWith({ HOME: home, PATH: pathWith(awk), TMPDIR: tmp ?? tmpdir(), ...extra }, [
+    "CODEX_HOME",
+    "CLAUDE_CONFIG_DIR",
+    "HERMES_HOME",
+    "LOCALAPPDATA",
+  ]);
   const r = spawnSync(bash, [script, ...args], { env, encoding: "utf8" });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -42,6 +65,14 @@ function run(home, args = [], { awk, tmp } = {}) {
 const OLD_HOOK = "npx --yes @oneezy/skills-sync@latest hook";
 /** Today's documented hook line, kept unless --with-session-hook. */
 const HOOK = "npx --fetch-retries=0 @oneezy/skills-sync@latest start";
+
+/** The 0.18/0.19 start.sh locator in the form Codex ran it off Windows. */
+const LOCATOR =
+  "sh -c 'IFS=; f=; for s in '\\''/home/x/.claude'\\''/plugins/synced/*/oneezy/skills/oneezy-skills/scripts/start.sh " +
+  "'\\''/home/x/.codex'\\''/plugins/cache/*/oneezy/*/skills/oneezy-skills/scripts/start.sh; do test -f $s && f=$s; done; " +
+  "case $f in ?*) exec ${BASH:-bash} $f codex;; esac; exec npx @oneezy/skills-sync@latest hook'";
+/** A line naming the package in a form no Skills Sync wrote: reported, never removed. */
+const UNKNOWN = "npx @oneezy/skills-sync@0.21.0 start";
 
 /** Windows makes links only with Developer Mode or as an administrator: those cases run where a link can be made. */
 const canLink = (() => {
@@ -117,7 +148,12 @@ const SETTINGS = {
     SessionStart: [
       {
         matcher: "startup|resume",
-        hooks: [handler(OLD_HOOK, { timeout: 120 }), handler("echo mine"), handler("bash ~/dev/x/sync-dev.sh")],
+        hooks: [
+          handler(OLD_HOOK, { timeout: 120 }),
+          handler("echo mine"),
+          handler("bash ~/dev/x/sync-dev.sh"),
+          handler(UNKNOWN),
+        ],
       },
     ],
     Stop: [{ hooks: [handler("echo stop")] }],
@@ -127,10 +163,24 @@ const SETTINGS = {
 const SETTINGS_AFTER = {
   ...SETTINGS,
   hooks: {
-    SessionStart: [{ matcher: "startup|resume", hooks: [handler("echo mine"), handler("bash ~/dev/x/sync-dev.sh")] }],
+    SessionStart: [
+      {
+        matcher: "startup|resume",
+        hooks: [handler("echo mine"), handler("bash ~/dev/x/sync-dev.sh"), handler(UNKNOWN)],
+      },
+    ],
     Stop: SETTINGS.hooks.Stop,
   },
 };
+
+const CODEX_START = {
+  matcher: "startup|resume",
+  hooks: [handler(HOOK, { statusMessage: "Skills Sync", timeout: 120 })],
+};
+const CODEX_HOOKS = {
+  hooks: { SessionStart: [CODEX_START, { matcher: "startup|resume", hooks: [handler(LOCATOR, { timeout: 120 })] }] },
+};
+const CODEX_HOOKS_AFTER = { hooks: { SessionStart: [CODEX_START] } };
 
 const BLOCK = `<!-- skills-sync:skills:start built-in sha256:${"0".repeat(64)} -->\n## How Justin works\ntext\n<!-- skills-sync:skills:end -->\n`;
 
@@ -142,16 +192,7 @@ function fixture() {
     fs.writeFileSync(path.join(home, rel), text);
   };
   put(".codex/config.toml", CONFIG);
-  put(
-    ".codex/hooks.json",
-    json({
-      hooks: {
-        SessionStart: [
-          { matcher: "startup|resume", hooks: [handler(HOOK, { statusMessage: "Skills Sync", timeout: 120 })] },
-        ],
-      },
-    }),
-  );
+  put(".codex/hooks.json", json(CODEX_HOOKS));
   put(".claude/settings.json", json(SETTINGS));
   put(".claude/CLAUDE.md", `# Mine\n\nWorktree naming notes.\n\n${BLOCK}`);
   put(".codex/AGENTS.md", "<!-- skills-sync:brain:start -->\nold\n<!-- skills-sync:brain:end -->\n");
@@ -207,6 +248,7 @@ for (const awk of awks.length ? awks : [undefined]) {
       'edit        ~/.codex/config.toml: remove lines 14-15 [plugins."matt@oneezy-skills"]',
       'edit        ~/.codex/config.toml: remove lines 17-19 [plugins."oneezy@oneezy-skills"]',
       "edit        ~/.codex/config.toml: remove lines 24-25 [plugins.'dev@oneezy-skills-dev']",
+      `edit        ~/.codex/hooks.json: remove SessionStart group 2 handler 1: ${LOCATOR}`,
       `edit        ~/.claude/settings.json: remove SessionStart group 1 handler 1: ${OLD_HOOK}`,
       "edit        ~/.claude/CLAUDE.md: remove lines 5-8 skills-sync:skills block",
     ]);
@@ -224,7 +266,8 @@ for (const awk of awks.length ? awks : [undefined]) {
       'enabledPlugins "matt@oneezy-skills"',
       'installed plugin "matt@oneezy-skills"',
       'known marketplace "oneezy-skills"',
-      `~/.codex/hooks.json: SessionStart group 1 handler 1: today's Skills Sync session hook line, kept (--with-session-hook takes it out): ${HOOK}`,
+      `~/.codex/hooks.json: SessionStart group 1 handler 1: the Skills Sync start hook line (0.20 and later), kept (--with-session-hook takes it out): ${HOOK}`,
+      `~/.claude/settings.json: SessionStart group 1 handler 4: a Skills Sync hook in a form this script does not know, kept: ${UNKNOWN}`,
       "~/.claude/settings.json: SessionStart group 1 handler 3: a hand-made sync-dev.sh hook, kept: bash ~/dev/x/sync-dev.sh",
       ...(canLink ? ["~/.agents/skills/tdd"] : []),
     ])
@@ -245,6 +288,7 @@ for (const awk of awks.length ? awks : [undefined]) {
     assert.equal(r.code, 0, r.out + r.err);
     assert.equal(read(home, ".codex/config.toml"), CONFIG_AFTER);
     assert.equal(read(home, ".claude/settings.json"), json(SETTINGS_AFTER));
+    assert.equal(read(home, ".codex/hooks.json"), json(CODEX_HOOKS_AFTER));
     assert.equal(read(home, ".claude/CLAUDE.md"), "# Mine\n\nWorktree naming notes.\n");
     for (const gone of [
       ".codex/AGENTS.md",
@@ -256,12 +300,11 @@ for (const awk of awks.length ? awks : [undefined]) {
       ".codex/plugins/cache/created-by-me-remote/oneezy/0.63.0/SKILL.md",
       ".claude/plugins/installed_plugins.json",
       ".codex/AGENTS-backup-20261011-221500.md",
-      ".codex/hooks.json",
       "V/dev/tools/.claude/skills/keep.md",
     ])
       assert.equal(snapshot(home)[kept], before[kept], kept);
     const manifest = read(backup, "manifest.tsv").trim().split("\n").slice(1);
-    assert.equal(manifest.length, 6);
+    assert.equal(manifest.length, 7);
     for (const row of manifest) {
       const restore = row.split("\t")[3];
       const s = spawnSync(bash, ["-c", restore.replace(/^mv -- /, "mv -f -- ")], { encoding: "utf8" });
@@ -287,6 +330,7 @@ for (const awk of awks.length ? awks : [undefined]) {
     const r = run(home, ["--apply", "--with-session-hook"], { awk });
     assert.equal(r.code, 0, r.out + r.err);
     assert.match(r.out, /move {8}~\/\.codex\/hooks\.json: holds only Skills Sync hooks/);
+    assert.match(r.out, /a Skills Sync hook in a form this script does not know, kept/);
     assert.ok(!fs.existsSync(path.join(home, ".codex/hooks.json")));
     assert.equal(read(home, ".claude/settings.json"), json(SETTINGS_AFTER));
   });
@@ -300,6 +344,27 @@ for (const awk of awks.length ? awks : [undefined]) {
     );
     assert.equal(run(home, ["--apply"], { awk }).code, 0);
     assert.equal(read(home, ".codex/config.toml"), "[keep]\na = 1\n");
+  });
+
+  await test(`triple quotes inside a string or a comment do not hide the tables after them${label}`, () => {
+    const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
+    fs.mkdirSync(path.join(home, ".codex"));
+    fs.writeFileSync(
+      path.join(home, ".codex/config.toml"),
+      `[plugins."matt@oneezy-skills"]\nenabled = true # use """ here\nnote = "''' in a string"\n\n[keep]\na = 1\n\n[other]\nb = 2\n`,
+    );
+    assert.equal(run(home, ["--apply"], { awk }).code, 0);
+    assert.equal(read(home, ".codex/config.toml"), "[keep]\na = 1\n\n[other]\nb = 2\n");
+  });
+
+  await test(`a multi-line string that never closes makes the file unsupported${label}`, () => {
+    const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
+    fs.mkdirSync(path.join(home, ".codex"));
+    const text = 'x = """\nopen\n[plugins."matt@oneezy-skills"]\nenabled = true\n';
+    fs.writeFileSync(path.join(home, ".codex/config.toml"), text);
+    const r = run(home, ["--apply"], { awk });
+    assert.match(r.out, /unsupported ~\/\.codex\/config\.toml: line 4: a multi-line string that never closes/);
+    assert.equal(read(home, ".codex/config.toml"), text);
   });
 
   await test(`CRLF line endings and a missing final newline are kept${label}`, () => {
@@ -344,22 +409,19 @@ for (const awk of awks.length ? awks : [undefined]) {
     assert.deepEqual([...lines(r.out, "edit"), ...lines(r.out, "move")], []);
   });
 
-  await test(
-    `a harness folder reached through a link is left alone${label}`,
-    { skip: !canLink && "no links here" },
-    () => {
-      const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
-      const real = fs.mkdtempSync(path.join(tmpdir(), "real-codex-"));
-      fs.mkdirSync(path.join(real, "plugins/cache/oneezy-skills"), { recursive: true });
-      fs.writeFileSync(path.join(real, "config.toml"), '[plugins."matt@oneezy-skills"]\nenabled = true\n');
-      fs.symlinkSync(real, path.join(home, ".codex"));
-      const before = snapshot(real);
-      const r = run(home, ["--apply"], { awk });
-      assert.deepEqual(snapshot(real), before);
-      assert.match(r.out, /unsupported ~\/\.codex\/config\.toml: a link at ~\/\.codex; left alone/);
-      assert.match(r.out, /unsupported ~\/\.codex\/plugins\/cache\/oneezy-skills: a link at ~\/\.codex; left alone/);
-    },
-  );
+  await test(`a harness folder reached through a link or junction is left alone${label}`, () => {
+    const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
+    const real = fs.mkdtempSync(path.join(tmpdir(), "real-codex-"));
+    fs.mkdirSync(path.join(real, "plugins/cache/oneezy-skills"), { recursive: true });
+    fs.writeFileSync(path.join(real, "config.toml"), '[plugins."matt@oneezy-skills"]\nenabled = true\n');
+    // a junction on Windows: Git Bash sees it as a link, and making one needs no Developer Mode
+    fs.symlinkSync(real, path.join(home, ".codex"), process.platform === "win32" ? "junction" : "dir");
+    const before = snapshot(real);
+    const r = run(home, ["--apply"], { awk });
+    assert.deepEqual(snapshot(real), before);
+    assert.match(r.out, /unsupported ~\/\.codex\/config\.toml: a link at ~\/\.codex; left alone/);
+    assert.match(r.out, /unsupported ~\/\.codex\/plugins\/cache\/oneezy-skills: a link at ~\/\.codex; left alone/);
+  });
 
   await test(`a clean home reports nothing and creates no backup folder in a dry run${label}`, () => {
     const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
@@ -370,32 +432,100 @@ for (const awk of awks.length ? awks : [undefined]) {
   });
 }
 
-await test("--apply leaves a file alone when it changed after it was read", () => {
+/** A file of bash functions for BASH_ENV: a function outranks every command, and Git's bash.exe puts /usr/bin first on PATH. */
+function shim(body) {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), "shim-"));
+  const file = path.join(dir, "env.sh");
+  fs.writeFileSync(file, body(dir.replace(/\\/g, "/")));
+  return { dir, env: file.replace(/\\/g, "/") };
+}
+
+function oneTable() {
   const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
   const config = path.join(home, ".codex", "config.toml");
   fs.mkdirSync(path.dirname(config));
-  fs.writeFileSync(config, '[plugins."matt@oneezy-skills"]\nenabled = true\n');
-  const bin = fs.mkdtempSync(path.join(tmpdir(), "sha-"));
-  const real = spawnSync(bash, ["-c", "command -v sha256sum"], { encoding: "utf8" }).stdout.trim();
-  // the second hash is the one --apply takes just before it writes: change the file first, as a harness might
   fs.writeFileSync(
-    path.join(bin, "sha256sum"),
-    `#!/bin/sh\nn=$(cat "${bin}/n" 2>/dev/null || echo 0); n=$((n + 1)); echo $n >"${bin}/n"\n[ $n -eq 2 ] && echo 'x = 1' >>"${config}"\nexec "${real}" "$@"\n`,
-    { mode: 0o755 },
+    config,
+    '[plugins."matt@oneezy-skills"]\nenabled = true\n[plugins."oneezy@oneezy-skills"]\nenabled = true\n',
   );
-  const r = spawnSync(bash, [script, "--apply"], {
-    env: { ...process.env, HOME: home, PATH: [bin, pathWith()].join(path.delimiter) },
-    encoding: "utf8",
-  });
-  assert.equal(r.status, 1, r.stdout + r.stderr);
-  assert.match(r.stdout, /failed {6}~\/\.codex\/config\.toml: changed since it was read; left alone/);
-  assert.equal(fs.readFileSync(config, "utf8"), '[plugins."matt@oneezy-skills"]\nenabled = true\nx = 1\n');
+  return { home, config, posix: config.replace(/\\/g, "/") };
+}
+
+await test("--apply leaves a file alone when it changed between the scan and the apply", () => {
+  const { home, config, posix } = oneTable();
+  const backup = path.join(home, "..", `${path.basename(home)}-bk`);
+  // the first hash once the backup folder exists is the apply loop's check: the file changes just before it
+  const s = shim(
+    (dir) =>
+      `sha256sum() {\n  if [ -e '${backup.replace(/\\/g, "/")}/manifest.tsv' ] && [ ! -e '${dir}/ran' ]; then\n    echo 'x = 1' >>'${posix}'; : >'${dir}/ran'\n  fi\n  command sha256sum "$@"\n}\n`,
+  );
+  const r = run(home, ["--apply", "--backup-dir", backup], { extra: { BASH_ENV: s.env } });
+  assert.ok(fs.existsSync(path.join(s.dir, "ran")), "the shim changed the file");
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /failed {6}~\/\.codex\/config\.toml: changed since it was read; left alone/);
+  assert.match(fs.readFileSync(config, "utf8"), /x = 1\n$/);
+  assert.deepEqual(fs.readdirSync(path.dirname(config)), ["config.toml"]);
+});
+
+await test("--apply leaves a file alone when it changed while the edit was being made", () => {
+  const { home, config, posix } = oneTable();
+  // the apply-mode awk builds the new text: the file changes while it runs, after the loop's check passed
+  const s = shim(
+    (dir) =>
+      `awk() {\n  case " $* " in *" mode=apply "*) echo 'x = 1' >>'${posix}'; : >'${dir}/ran' ;; esac\n  command awk "$@"\n}\n`,
+  );
+  const r = run(home, ["--apply"], { extra: { BASH_ENV: s.env } });
+  assert.ok(fs.existsSync(path.join(s.dir, "ran")), "the shim changed the file");
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /failed {6}~\/\.codex\/config\.toml: changed while the edit was made; left alone/);
+  assert.match(fs.readFileSync(config, "utf8"), /x = 1\n$/);
+  assert.deepEqual(fs.readdirSync(path.dirname(config)), ["config.toml"]);
+});
+
+await test("an awk that drops \\r (Git Bash's gawk in text mode) cannot turn CRLF into LF", () => {
+  const home = fs.mkdtempSync(path.join(tmpdir(), "old-skills-sync-"));
+  const config = path.join(home, ".codex", "config.toml");
+  fs.mkdirSync(path.dirname(config));
+  const text = 'a = 1\r\n\r\n[plugins."matt@oneezy-skills"]\r\nenabled = true\r\n';
+  fs.writeFileSync(config, text);
+  const env = path.join(fs.mkdtempSync(path.join(tmpdir(), "awk-cr-")), "env.sh");
+  fs.writeFileSync(env, "awk() { command awk \"$@\" | tr -d '\\r'; }\n");
+  const r = run(home, ["--apply"], { extra: { BASH_ENV: env.replace(/\\/g, "/") } });
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out, /config\.toml: the edit would turn its CRLF line endings into LF; left alone/);
+  assert.equal(fs.readFileSync(config, "utf8"), text);
+  assert.deepEqual(fs.readdirSync(path.dirname(config)), ["config.toml"]);
+});
+
+await test("without a marketplace.json the name comes from --marketplace, and nothing runs until it does", () => {
+  const bare = fs.mkdtempSync(path.join(tmpdir(), "cleanup-bare-"));
+  fs.mkdirSync(path.join(bare, "scripts", "cleanup"), { recursive: true });
+  for (const f of ["old-skills-sync.sh", "old-skills-sync-json.mts"])
+    fs.copyFileSync(path.join(here, f), path.join(bare, "scripts", "cleanup", f));
+  const home = fixture();
+  const go = (args) =>
+    spawnSync(bash, [path.join(bare, "scripts", "cleanup", "old-skills-sync.sh"), ...args], {
+      env: envWith({ HOME: home, PATH: pathWith() }, ["CODEX_HOME", "CLAUDE_CONFIG_DIR"]),
+      encoding: "utf8",
+    });
+  const missing = go([]);
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /pass --marketplace <name>/);
+  const named = go(["--marketplace", "oneezy-skills"]);
+  assert.equal(named.status, 0, named.stderr);
+  assert.match(
+    named.stdout,
+    /library marketplaces: oneezy-skills oneezy-skills-dev oneezy-skills-development \(from --marketplace\)/,
+  );
+  assert.match(named.stdout, /INCOMPLETE: no .*dist\/plugins here/);
+  assert.match(named.stdout, /identification INCOMPLETE/);
+  assert.match(named.stdout, /move {8}~\/\.codex\/plugins\/cache\/oneezy-skills/);
 });
 
 await test("a backup folder must be absolute and outside the checkout and the harness folders", () => {
   const home = fixture();
   const before = snapshot(home);
-  for (const dir of ["bk", path.join(home, ".codex", "bk"), path.resolve(here, "..", "..", "bk")]) {
+  for (const dir of ["bk", path.join(home, ".codex", "bk"), path.join(root, "bk")]) {
     const r = run(home, ["--apply", "--backup-dir", dir]);
     assert.equal(r.code, 2, dir);
     assert.match(r.err, /must be an absolute path|may not be inside/);
