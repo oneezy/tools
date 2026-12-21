@@ -488,7 +488,11 @@ for (const awk of awks.length ? awks : [undefined]) {
     const t2 = run(h2, ["--apply"], { awk });
     assert.equal(t2.code, 0, t2.out);
     assert.deepEqual(lines(t2.out, "edit"), [], t2.out);
-    assert.match(t2.out, /\.\.\/elsewhere\) is not the library's repo/);
+    // Git Bash's path conversion may fold the .. away: either way the source is outside this checkout
+    assert.match(
+      t2.out,
+      /\[marketplaces\.oneezy-skills-dev\]: its source \(local [^)]*elsewhere\) is not the library's repo/,
+    );
     assert.equal(read(h2, ".codex/config.toml"), tricky);
     // an unproven sub-table keeps the whole marketplace, and a config.toml with a second name is only reported
     const sub = `${MARKET}[marketplaces.oneezy-skills.extra]\nsource = "elsewhere"\n`;
@@ -927,7 +931,7 @@ await test("--apply leaves a folder alone when it changed between the scan and t
   const target = path.join(home, ".codex/.tmp/marketplaces/oneezy-skills").replace(/\\/g, "/");
   const s = shim(
     (dir) =>
-      `find() {\n  case "$*" in *"${target} -mindepth 1 -type l"*)\n    if [ -e '${backup.replace(/\\/g, "/")}/manifest.tsv' ] && [ ! -e '${dir}/ran' ]; then echo x >'${target}/new.txt'; : >'${dir}/ran'; fi ;;\n  esac\n  command find "$@"\n}\n`,
+      `find() {\n  case "$*" in *"/.codex/.tmp/marketplaces/oneezy-skills -mindepth 1 -type l"*)\n    if [ -e '${backup.replace(/\\/g, "/")}/manifest.tsv' ] && [ ! -e '${dir}/ran' ]; then echo x >'${target}/new.txt'; : >'${dir}/ran'; fi ;;\n  esac\n  command find "$@"\n}\n`,
   );
   const r = run(home, ["--apply", "--with-codex-checkout", "--backup-dir", backup], { extra: { BASH_ENV: s.env } });
   assert.ok(fs.existsSync(path.join(s.dir, "ran")), "the shim changed the folder");
@@ -1323,10 +1327,10 @@ await test("--apply re-proves the checkout by its bytes: a same-size change with
   const home = fixture();
   const backup = path.join(home, "..", `${path.basename(home)}-bk`);
   const target = path.join(home, ".codex/.tmp/marketplaces/oneezy-skills").replace(/\\/g, "/");
-  // first_link's find in move_out runs after the apply began: README.md gets other bytes of the same size, same time
+  // first_link's find in move_out runs after the apply began (matched by the path's end: Git Bash shows /tmp paths): README.md gets other bytes of the same size, same time
   const s = shim(
     (dir) =>
-      `find() {\n  case "$*" in *"${target} -mindepth 1 -type l"*)\n    if [ -e '${backup.replace(/\\/g, "/")}/manifest.tsv' ] && [ ! -e '${dir}/ran' ]; then touch -r '${target}/README.md' '${dir}/ref'; printf 'clonx\\n' >'${target}/README.md'; touch -r '${dir}/ref' '${target}/README.md'; : >'${dir}/ran'; fi ;;\n  esac\n  command find "$@"\n}\n`,
+      `find() {\n  case "$*" in *"/.codex/.tmp/marketplaces/oneezy-skills -mindepth 1 -type l"*)\n    if [ -e '${backup.replace(/\\/g, "/")}/manifest.tsv' ] && [ ! -e '${dir}/ran' ]; then touch -r '${target}/README.md' '${dir}/ref'; printf 'clonx\\n' >'${target}/README.md'; touch -r '${dir}/ref' '${target}/README.md'; : >'${dir}/ran'; fi ;;\n  esac\n  command find "$@"\n}\n`,
   );
   const r = run(home, ["--apply", "--with-codex-checkout", "--backup-dir", backup], { extra: { BASH_ENV: s.env } });
   assert.ok(fs.existsSync(path.join(s.dir, "ran")), "the shim changed the file");
