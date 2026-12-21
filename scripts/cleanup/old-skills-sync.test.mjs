@@ -920,6 +920,9 @@ await test("a marketplace checkout moves only when it is the library's, unchange
     /every file as committed, plus Codex's install record; kept \(--with-codex-checkout moves it\)/,
   );
   assert.deepEqual(snapshot(home), before);
+  // the dry run's last line repeats its flags, so its --apply moves what it showed
+  const dry = run(home, ["--with-codex-checkout"]);
+  assert.match(dry.out, /then: bash \S+old-skills-sync\.sh --apply --with-codex-checkout\n$/);
   const r = run(home, ["--apply", "--with-codex-checkout"]);
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /moved {7}~\/\.codex\/\.tmp\/marketplaces\/oneezy-skills -> /);
